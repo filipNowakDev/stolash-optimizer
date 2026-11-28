@@ -3,8 +3,11 @@ import type { Solver } from '../core/columns';
 import { calculateVersions } from '../core/job';
 import { isMapComplete, parseRows, proposeMap, type Encoding, type Table } from '../core/parse';
 import { FACTORY_SETTINGS } from '../core/settings';
-import type { Settings } from '../core/types';
+import { newBox, type Box } from '../design/core/box';
+import { DesignView } from '../design/ui/DesignView';
+import type { Part, Settings } from '../core/types';
 import { detectLocale, t, type Locale } from '../i18n';
+import { LocalLibrary, type LibraryStore } from '../store/LibraryStore';
 import type { ProjectStore } from '../store/ProjectStore';
 import { ColumnsTab, type Draft } from './ColumnsTab';
 import { GenerateBar, type GenerateState } from './GenerateBar';
@@ -35,7 +38,13 @@ const stable = (value: unknown) =>
       : v,
   );
 
-export function App({ store }: { store: ProjectStore }) {
+interface Props {
+  store: ProjectStore;
+  library?: LibraryStore;
+}
+
+export function App({ store, library: given }: Props) {
+  const [library] = useState(() => given ?? new LocalLibrary(window.localStorage));
   const [locale, setLocale] = useState<Locale>(
     () => store.loadLocale() ?? detectLocale(navigator.language),
   );
@@ -44,6 +53,12 @@ export function App({ store }: { store: ProjectStore }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [tab, setTab] = useState<SetupTab>('elements');
   const [resets, setResets] = useState(0);
+  const [page, setPage] = useState<'cutLists' | 'design'>('cutLists');
+  const [box, setBox] = useState<Box>(() => library.loadDraft() ?? newBox(crypto.randomUUID()));
+  const changeBox = (next: Box) => {
+    setBox(next);
+    void library.saveDraft(next).catch(console.error);
+  };
   const results = useRef<HTMLElement>(null);
   const scrollToResults = useRef(false);
 
@@ -84,6 +99,21 @@ export function App({ store }: { store: ProjectStore }) {
   const load = (table: Table, encoding: Encoding | null) => {
     setTab('elements');
     read({ table, encoding, ...proposeMap(table, store.loadColumnMap()) }, {});
+  };
+
+  /** A designed cabinet replaces the part list, as a file does. */
+  const loadDesign = (parts: Part[], grainLock: Record<string, boolean>) => {
+    setDraft(null);
+    changeSession({
+      parts,
+      skipped: [],
+      excluded: [],
+      grainLock,
+      doubledGroups: {},
+      generated: null,
+    });
+    setTab('elements');
+    setPage('cutLists');
   };
 
   const generated = session?.generated;
@@ -213,6 +243,8 @@ export function App({ store }: { store: ProjectStore }) {
             draft={draft}
             onChange={(map) => read({ ...draft, map }, session?.grainLock ?? {})}
           />
+        ) : session ? (
+          <p className="muted">{t(locale, 'design.loaded')}</p>
         ) : (
           needsFile
         ),
@@ -229,6 +261,19 @@ export function App({ store }: { store: ProjectStore }) {
             </span>
             {t(locale, 'app.title')}
           </h1>
+          <nav className="ml-auto mr-3 flex gap-1">
+            {(['cutLists', 'design'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={page === id ? 'page' : undefined}
+                className="btn aria-[current=page]:border-indigo-500 aria-[current=page]:bg-indigo-50"
+                onClick={() => setPage(id)}
+              >
+                {t(locale, `nav.${id}`)}
+              </button>
+            ))}
+          </nav>
           <HeaderMenu
             locale={locale}
             onLocaleChange={(next) => {
@@ -247,7 +292,20 @@ export function App({ store }: { store: ProjectStore }) {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
+      {page === 'design' && (
+        <main className="mx-auto max-w-6xl p-4 print:hidden">
+          <DesignView
+            key={locale}
+            locale={locale}
+            library={library}
+            box={box}
+            onChange={changeBox}
+            onMakeCutLists={loadDesign}
+          />
+        </main>
+      )}
+
+      <main hidden={page !== 'cutLists'} className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
         <div className="flex flex-col gap-6 print:hidden">
           <section className="card">
             <h2 className="step">

@@ -1,0 +1,74 @@
+// Box library seam, apart from ProjectStore. Asynchronous so that IndexedDB or a
+// server can replace localStorage without touching the views.
+import { newBox, type Box } from '../design/core/box';
+
+export const LIBRARY_KEYS = {
+  library: 'stolash.library.v1',
+  draft: 'stolash.box.v1',
+} as const;
+
+export interface LibraryStore {
+  list(): Promise<Box[]>;
+  /** Adds the box, or replaces the one with the same id. */
+  save(box: Box): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** The box being edited, saved or not. Read synchronously for the first render. */
+  loadDraft(): Box | null;
+  saveDraft(box: Box): Promise<void>;
+}
+
+/** Fills in parameters added after the box was stored; null for anything else. */
+function restore(value: unknown): Box | null {
+  const box = value as Partial<Box> | null;
+  if (!box || box.schemaVersion !== 1 || typeof box.id !== 'string' || !box.params) return null;
+  const empty = newBox(box.id);
+  return { ...empty, ...box, params: { ...empty.params, ...box.params } };
+}
+
+export class LocalLibrary implements LibraryStore {
+  constructor(private readonly storage: Storage) {}
+
+  async list(): Promise<Box[]> {
+    return this.stored();
+  }
+
+  async save(box: Box): Promise<void> {
+    const boxes = this.stored();
+    const at = boxes.findIndex((b) => b.id === box.id);
+    if (at < 0) boxes.push(box);
+    else boxes[at] = box;
+    this.write(LIBRARY_KEYS.library, boxes);
+  }
+
+  async remove(id: string): Promise<void> {
+    this.write(
+      LIBRARY_KEYS.library,
+      this.stored().filter((b) => b.id !== id),
+    );
+  }
+
+  loadDraft(): Box | null {
+    return restore(this.read(LIBRARY_KEYS.draft));
+  }
+
+  async saveDraft(box: Box): Promise<void> {
+    this.write(LIBRARY_KEYS.draft, box);
+  }
+
+  private stored(): Box[] {
+    const value = this.read(LIBRARY_KEYS.library);
+    return Array.isArray(value) ? value.map(restore).filter((b) => b !== null) : [];
+  }
+
+  private read(key: string): unknown {
+    try {
+      return JSON.parse(this.storage.getItem(key) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  private write(key: string, value: unknown): void {
+    this.storage.setItem(key, JSON.stringify(value));
+  }
+}

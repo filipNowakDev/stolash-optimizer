@@ -1,0 +1,145 @@
+// A view of the model, nothing more. Loaded on demand: three.js stays out of the cut-list page.
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Board, MaterialSlot } from '../core/cabinet';
+
+const COLORS: Record<MaterialSlot, number> = { carcass: 0xd9b98c, front: 0xf1ead9, back: 0xa98c6a };
+const SELECTED = 0x6366f1;
+
+export type View = 'angle' | 'front' | 'side' | 'top';
+
+const DIRECTIONS: Record<View, [number, number, number]> = {
+  angle: [0.8, 0.5, 1],
+  front: [0, 0, 1],
+  side: [1, 0, 0],
+  // Not straight down, where the camera has no "up".
+  top: [0, 1, 0.001],
+};
+
+interface Props {
+  boards: Board[];
+  selected: string[];
+  view: { name: View; turn: number };
+  fallback: string;
+}
+
+interface Stage {
+  group: THREE.Group;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  render: () => void;
+}
+
+const clear = (group: THREE.Group) => {
+  group.traverse((object) => {
+    if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+      object.geometry.dispose();
+      (object.material as THREE.Material).dispose();
+    }
+  });
+  group.clear();
+};
+
+function createStage(host: HTMLDivElement): Stage & { dispose: () => void } {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  host.append(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 10, 100_000);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1);
+  sun.position.set(1, 2, 3);
+  scene.add(sun);
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  const render = () => renderer.render(scene, camera);
+  controls.addEventListener('change', render);
+
+  const resize = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = host;
+    renderer.setSize(clientWidth, clientHeight);
+    camera.aspect = clientWidth / clientHeight || 1;
+    camera.updateProjectionMatrix();
+    render();
+  });
+  resize.observe(host);
+
+  return {
+    group,
+    camera,
+    controls,
+    render,
+    dispose: () => {
+      resize.disconnect();
+      controls.dispose();
+      clear(group);
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}
+
+export default function Preview3D({ boards, selected, view, fallback }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const stage = useRef<Stage>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    try {
+      const created = createStage(host.current!);
+      stage.current = created;
+      return () => {
+        stage.current = null;
+        created.dispose();
+      };
+    } catch (error) {
+      console.warn(error);
+      setFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const current = stage.current;
+    if (!current) return;
+    clear(current.group);
+    for (const board of boards) {
+      const { position: p, size: s } = board;
+      const geometry = new THREE.BoxGeometry(s.x, s.y, s.z);
+      const color = selected.includes(board.id) ? SELECTED : COLORS[board.material];
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color }));
+      mesh.position.set(p.x + s.x / 2, p.y + s.y / 2, p.z + s.z / 2);
+      const outline = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geometry),
+        new THREE.LineBasicMaterial({ color: 0x4a3b28 }),
+      );
+      mesh.add(outline);
+      current.group.add(mesh);
+    }
+    current.render();
+  }, [boards, selected]);
+
+  // Frames the cabinet when a view is chosen, and otherwise leaves the camera alone.
+  useEffect(() => {
+    const current = stage.current;
+    if (!current) return;
+    const box = new THREE.Box3().setFromObject(current.group);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const distance = box.getSize(new THREE.Vector3()).length() * 2.1;
+    const direction = new THREE.Vector3(...DIRECTIONS[view.name]).normalize();
+    current.camera.position.copy(center).addScaledVector(direction, distance);
+    current.controls.target.copy(center);
+    current.controls.update();
+    current.render();
+  }, [view]);
+
+  return (
+    <div ref={host} className="h-[28rem] w-full overflow-hidden rounded-lg bg-slate-100">
+      {failed && <p className="muted p-4">{fallback}</p>}
+    </div>
+  );
+}

@@ -164,3 +164,82 @@ describe('App', () => {
     expect(sheet().classList.contains('mono')).toBe(true);
   });
 });
+
+describe('Design view', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it('turns a designed cabinet into the part list', () => {
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Width' }), { target: { value: '800' } });
+    expect(screen.getByRole('cell', { name: '796' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make cut lists' }));
+    expect(screen.getByRole('tab', { name: 'Elements (6/6)' })).toBeTruthy();
+  });
+
+  it('blocks the cut lists while a value is invalid', () => {
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Width/ }), { target: { value: '0' } });
+    expect(screen.getByText('Enter a number above 0.')).toBeTruthy();
+    const make = screen.getByRole('button', { name: 'Make cut lists' });
+    expect((make as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+  const value = (name: string) =>
+    (screen.getByRole('textbox', { name }) as HTMLInputElement).value;
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const open = () => {
+    const view = render(<App store={new LocalStore(localStorage)} />);
+    click('Design');
+    return view;
+  };
+
+  it('saves boxes to a library that survives a reload', async () => {
+    const first = open();
+    type('Box name', 'Base');
+    type('Width', '800');
+    click('Save');
+    await screen.findByText('Saved.');
+
+    type('Box name', 'Narrow');
+    type('Width', '400');
+    click('Save as new');
+    await screen.findByRole('button', { name: 'Delete: Narrow' });
+    first.unmount();
+
+    open();
+    expect(value('Box name')).toBe('Narrow');
+    fireEvent.click(await screen.findByRole('button', { name: /^Base/ }));
+    expect(value('Width')).toBe('800');
+    expect(screen.getByRole('button', { name: 'Base – Door' })).toBeTruthy();
+  });
+
+  it('asks before dropping unsaved changes or deleting', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    open();
+    type('Box name', 'Base');
+    click('Save');
+    await screen.findByText('Saved.');
+
+    type('Width', '700');
+    click('New box');
+    expect(value('Width')).toBe('700');
+    click('Delete: Base');
+    expect(screen.getByRole('button', { name: 'Delete: Base' })).toBeTruthy();
+
+    confirm.mockReturnValue(true);
+    click('Delete: Base');
+    await screen.findByText('No saved boxes yet.');
+    click('New box');
+    expect(value('Box name')).toBe('');
+    expect(value('Width')).toBe('600');
+    confirm.mockRestore();
+  });
+});
