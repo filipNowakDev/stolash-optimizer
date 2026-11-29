@@ -4,7 +4,8 @@ export type Axis = 'x' | 'y' | 'z';
 export type Face = '-x' | '+x' | '-y' | '+y' | '-z' | '+z';
 export type Vector = Record<Axis, number>;
 
-export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door' | 'panel' | 'blind';
+export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door' | 'panel' | 'blind'
+  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
 
 import type { Tilt } from './rotate';
@@ -28,6 +29,14 @@ export interface Board {
   points?: Point[];
   /** Turned off the square, about the middle of `position` and `size`. */
   tilt?: Tilt;
+  /** Shared by the boards of one drawer. */
+  drawer?: string;
+  /** Bought, not cut: drawn, but not a part. */
+  hardware?: boolean;
+  /** Which side a door hangs on. Absent, it hangs on the side of the box it is nearer. */
+  hinge?: 'left' | 'right';
+  /** Part of a drawer that sits behind a door. */
+  inner?: boolean;
 }
 
 export const CHOICES = {
@@ -105,6 +114,10 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   blindWidth: 300,
   blindMount: 'flush',
 };
+
+/** The side a door hangs on: as set, or outwards, so that a pair opens apart. */
+export const hingeOf = (door: Board, width: number): 'left' | 'right' =>
+  door.hinge ?? (door.position.x + door.size.x / 2 > width / 2 + 1 ? 'right' : 'left');
 
 export const HAS_GRAIN: Record<MaterialSlot, boolean> = { carcass: true, front: true, back: false };
 

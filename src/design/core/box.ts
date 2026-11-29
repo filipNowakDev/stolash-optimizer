@@ -63,6 +63,12 @@ export const toCustom = (box: CarcassBox, id: string): CustomBox => ({
   boards: carcassBoards(box.params),
 });
 
+/** A carcass with a back and nothing in it, ready to be divided on the drawing board. */
+export const newOpenCabinet = (id: string): CustomBox => ({
+  ...newCustomBox(id),
+  boards: carcassBoards({ ...FACTORY_CABINET, shelves: 0, doors: 0 }),
+});
+
 export function buildBox(box: Box): { boards: Board[] | null; errors: unknown[] } {
   return box.template === 'carcass'
     ? buildCabinet(box.params)

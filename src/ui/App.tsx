@@ -254,7 +254,9 @@ export function App({ store, library: given }: Props) {
   return (
     <div className="min-h-screen print:min-h-0">
       <header className="border-b border-slate-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <div
+          className={`mx-auto flex items-center justify-between px-4 py-3 ${page === 'design' ? 'max-w-[110rem]' : 'max-w-6xl'}`}
+        >
           <h1 className="text-xl font-semibold tracking-tight">
             <span aria-hidden="true" className="mr-2 text-indigo-600">
               ▤
@@ -293,7 +295,7 @@ export function App({ store, library: given }: Props) {
       </header>
 
       {page === 'design' && (
-        <main className="mx-auto max-w-6xl p-4 print:max-w-none print:p-0">
+        <main className="mx-auto max-w-[110rem] p-4 print:max-w-none print:p-0">
           <DesignView
             key={locale}
             locale={locale}

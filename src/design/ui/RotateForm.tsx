@@ -19,7 +19,7 @@ export function RotateForm({ locale, params, boards, board, onChange }: Props) {
 
   return (
     <fieldset className="col-span-2 grid grid-cols-2 items-end gap-3">
-      <legend className="mb-2 font-semibold">{t(locale, 'rotate.title')}</legend>
+      <legend className="sr-only">{t(locale, 'rotate.title')}</legend>
       <div className="col-span-2 flex flex-wrap gap-2">
         {VIEW_NAMES.map((view) => (
           <button

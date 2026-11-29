@@ -69,6 +69,7 @@ export function toParts(boards: Board[], names: Names): DesignedPart[] {
   const parts = new Map<string, DesignedPart>();
   const shapes: string[] = [];
   for (const board of boards) {
+    if (board.hardware) continue;
     const part = toPart(board, names);
     const shape = shapeOf(board);
     if (shape) {

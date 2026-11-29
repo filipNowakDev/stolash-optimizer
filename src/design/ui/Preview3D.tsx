@@ -8,6 +8,7 @@ import { middle } from '../core/solid';
 
 const COLORS: Record<MaterialSlot, number> = { carcass: 0xd9b98c, front: 0xf1ead9, back: 0xa98c6a };
 const SELECTED = 0x6366f1;
+const METAL = 0x9ca3af;
 
 export type View = 'angle' | 'front' | 'side' | 'top';
 
@@ -21,6 +22,8 @@ const DIRECTIONS: Record<View, [number, number, number]> = {
 
 interface Props {
   boards: Board[];
+  /** Swings the doors out on their hinges. */
+  open: boolean;
   selected: string[];
   view: { name: View; turn: number };
   fallback: string;
@@ -58,6 +61,17 @@ function tilt(geometry: THREE.BufferGeometry, board: Board) {
       new THREE.Quaternion().setFromAxisAngle(towards, -THREE.MathUtils.degToRad(angle)),
     )
     .translate(centre.x, centre.y, centre.z);
+}
+
+/** Turns a door about its hinge edge, out towards the viewer. */
+function swing(geometry: THREE.BufferGeometry, board: Board) {
+  const left = board.hinge === 'left';
+  const x = board.position.x + (left ? 0 : board.size.x);
+  const { z } = board.position;
+  geometry
+    .translate(-x, 0, -z)
+    .rotateY(THREE.MathUtils.degToRad(left ? -100 : 100))
+    .translate(x, 0, z);
 }
 
 interface Stage {
@@ -119,7 +133,7 @@ function createStage(host: HTMLDivElement): Stage & { dispose: () => void } {
   };
 }
 
-export default function Preview3D({ boards, selected, view, fallback, height }: Props) {
+export default function Preview3D({ boards, open, selected, view, fallback, height }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage>(null);
   const [failed, setFailed] = useState(false);
@@ -152,7 +166,12 @@ export default function Preview3D({ boards, selected, view, fallback, height }: 
             p.z + s.z / 2,
           );
       if (board.tilt) tilt(geometry, board);
-      const color = selected.includes(board.id) ? SELECTED : COLORS[board.material];
+      if (open && board.role === 'door' && board.hinge) swing(geometry, board);
+      const color = selected.includes(board.id)
+        ? SELECTED
+        : board.hardware
+          ? METAL
+          : COLORS[board.material];
       const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
       const outline = new THREE.LineSegments(
         new THREE.EdgesGeometry(geometry),
@@ -162,7 +181,7 @@ export default function Preview3D({ boards, selected, view, fallback, height }: 
       current.group.add(mesh);
     }
     current.render();
-  }, [boards, selected]);
+  }, [boards, open, selected]);
 
   // Frames the box when a view is chosen or its first board appears, and otherwise
   // leaves the camera alone.

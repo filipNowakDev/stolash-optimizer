@@ -1,0 +1,41 @@
+// What holds for a whole custom box: its size and board thicknesses.
+import { t, type Locale } from '../../i18n';
+import type { CustomBox } from '../core/box';
+import type { CustomError, CustomParams } from '../core/custom';
+import { NumberInput } from './NumberInput';
+
+interface Props {
+  locale: Locale;
+  box: CustomBox;
+  errors: CustomError[];
+  onChange: (box: CustomBox) => void;
+}
+
+export function BoxSettings({ locale, box, errors, onChange }: Props) {
+  const { params } = box;
+  const fields = (keys: (keyof CustomParams)[]) =>
+    keys.map((field) => (
+      <NumberInput
+        key={`${box.id}:${field}`}
+        locale={locale}
+        label={t(locale, `design.${field}`)}
+        value={params[field]}
+        error={errors.some((e) => e.field === field) ? t(locale, 'design.invalid.positive') : null}
+        onChange={(value) => onChange({ ...box, params: { ...params, [field]: value } })}
+      />
+    ));
+  return (
+    <>
+      <fieldset className="grid grid-cols-3 items-end gap-3">
+        <legend className="sr-only">{t(locale, 'panel.size')}</legend>
+        {fields(['W', 'H', 'D'])}
+      </fieldset>
+      <details open={errors.some((e) => e.field?.startsWith('T'))}>
+        <summary className="muted cursor-pointer">
+          {t(locale, 'panel.thickness')}: {params.T} / {params.Tf} / {params.Tb}
+        </summary>
+        <div className="mt-2 grid grid-cols-3 items-end gap-3">{fields(['T', 'Tf', 'Tb'])}</div>
+      </details>
+    </>
+  );
+}

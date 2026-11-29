@@ -81,7 +81,7 @@ export function ShapeForm({ locale, board, rect, onChange }: Props) {
 
   return (
     <fieldset className="col-span-2 grid grid-cols-2 items-end gap-3">
-      <legend className="mb-2 font-semibold">{t(locale, 'shape.title')}</legend>
+      <legend className="sr-only">{t(locale, 'shape.title')}</legend>
       {outline.map((vertex, i) => (
         <div key={i} className="col-span-2 grid grid-cols-2 items-end gap-3 border-b border-slate-100 pb-3">
           {coordinate(i, 'u')}

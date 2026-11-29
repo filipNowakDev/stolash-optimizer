@@ -195,6 +195,10 @@ describe('Design view', () => {
   const value = (name: string) =>
     (screen.getByRole('textbox', { name }) as HTMLInputElement).value;
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const setCount = (what: 'shelves' | 'drawers', count: number) => {
+    type(`Number of ${what}`, String(count));
+    click(`Set ${what}`);
+  };
   const open = () => {
     const view = render(<App store={new LocalStore(localStorage)} />);
     click('Design');
@@ -342,6 +346,191 @@ describe('Design view', () => {
     click('New box');
     expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
+  });
+
+  it('divides and fills compartments on the drawing board, with undo', () => {
+    open();
+    click('New cabinet to divide');
+    const saved = () => JSON.parse(localStorage.getItem('stolash.box.v1')!).boards as { role: string }[];
+    const count = (role: string) => saved().filter((b) => b.role === role).length;
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    // With nothing laid out, pointer coordinates are millimetres from the top left.
+    const pointer = (type: string, x: number, y: number) =>
+      fireEvent(svg, new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }));
+
+    // A line drawn downwards makes an upright.
+    pointer('pointerdown', 300, 200);
+    pointer('pointermove', 300, 400);
+    pointer('pointerup', 300, 400);
+    expect(count('side')).toBe(3);
+
+    // A click opens the compartment on the left.
+    pointer('pointerdown', 100, 300);
+    pointer('pointerup', 100, 300);
+    setCount('shelves', 2);
+    expect(count('shelf')).toBe(2);
+
+    pointer('pointerdown', 450, 300);
+    pointer('pointerup', 450, 300);
+    click('Door');
+    expect(count('door')).toBe(1);
+
+    click('Undo');
+    expect(count('door')).toBe(0);
+    click('Redo');
+    expect(count('door')).toBe(1);
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(count('door')).toBe(0);
+
+    // The first of the two is in the board list.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Divider' })[0]!);
+    click('Delete');
+    expect(count('side')).toBe(2);
+  });
+
+  it('fills a compartment with drawers', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    setCount('drawers', 3);
+    expect(screen.getAllByRole('button', { name: 'Drawer side' })).not.toHaveLength(0);
+    expect(screen.getAllByRole('button', { name: 'Drawer front' })).not.toHaveLength(0);
+  });
+
+  it('renames and reorders elements in the list', () => {
+    open();
+    click('New custom box');
+    click('+ Side');
+    click('+ Shelf');
+    const names = () =>
+      (JSON.parse(localStorage.getItem('stolash.box.v1')!).boards as { role: string; name?: string }[]).map(
+        (b) => b.name ?? b.role,
+      );
+
+    click('Rename Shelf');
+    const field = screen.getByRole('textbox', { name: 'New name' });
+    fireEvent.change(field, { target: { value: 'Plank' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(names()).toEqual(['side', 'Plank']);
+
+    // Escape leaves the name alone.
+    fireEvent.doubleClick(screen.getAllByRole('button', { name: 'Plank' })[0]!);
+    const again = screen.getByRole('textbox', { name: 'New name' });
+    fireEvent.change(again, { target: { value: 'Other' } });
+    fireEvent.keyDown(again, { key: 'Escape' });
+    expect(names()).toEqual(['side', 'Plank']);
+
+    click('Move Plank up');
+    expect(names()).toEqual(['Plank', 'side']);
+    const rows = screen.getByRole('list', { name: 'Boards' }).querySelectorAll(':scope > li');
+    fireEvent.dragStart(rows[0]!);
+    fireEvent.drop(rows[1]!);
+    expect(names()).toEqual(['side', 'Plank']);
+
+    click('Delete element Plank');
+    expect(names()).toEqual(['side']);
+  });
+
+  it('keeps a drawer together in the list', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    setCount('drawers', 2);
+    expect(screen.getByRole('button', { name: 'Drawer 2' })).toBeTruthy();
+    click('Delete element Drawer 1');
+    expect(screen.queryByRole('button', { name: 'Drawer 2' })).toBeNull();
+    expect(JSON.parse(localStorage.getItem('stolash.box.v1')!).boards).toHaveLength(5 + 6);
+  });
+
+  it('puts two doors over several picked compartments, hung on opposite sides', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    const pick = (y: number, shiftKey = false) => {
+      fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: y, shiftKey }));
+      fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    };
+    pick(300);
+    setCount('shelves', 2);
+    pick(600);
+    pick(360, true);
+    expect(screen.getByText('Picked: 2')).toBeTruthy();
+    expect(screen.getAllByTestId('picked')).toHaveLength(2);
+    // With several picked, only doors are on offer.
+    expect(screen.queryByRole('textbox', { name: 'Number of shelves' })).toBeNull();
+    click('Two doors');
+    const boards = JSON.parse(localStorage.getItem('stolash.box.v1')!).boards as {
+      role: string;
+      hinge?: string;
+    }[];
+    expect(boards.filter((b) => b.role === 'door').map((b) => b.hinge)).toEqual(['left', 'right']);
+    // The opening lines of the two meet at opposite edges.
+    const [first, second] = screen
+      .getAllByTestId('opening')
+      .map((line) => line.getAttribute('points')!.split(' ').map((p) => Number(p.split(',')[0])));
+    expect(first![1]).toBeLessThan(first![0]!);
+    expect(second![1]).toBeGreaterThan(second![0]!);
+  });
+
+  it('takes a typed number of shelves, and nought to remove them', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    const pick = () => {
+      fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+      fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    };
+    const shelves = () =>
+      (JSON.parse(localStorage.getItem('stolash.box.v1')!).boards as { role: string }[]).filter(
+        (b) => b.role === 'shelf',
+      ).length;
+
+    pick();
+    setCount('shelves', 6);
+    expect(shelves()).toBe(6);
+    // Picking one of the gaps still means all the shelves of the section.
+    pick();
+    expect(value('Number of shelves')).toBe('6');
+    type('Number of shelves', '99');
+    expect(screen.getByText('Does not fit')).toBeTruthy();
+    setCount('shelves', 0);
+    expect(shelves()).toBe(0);
+  });
+
+  it('makes drawers internal or external as chosen, and removes them with nought', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    const pick = () => {
+      fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+      fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    };
+    const select = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    const count = (role: string) =>
+      (JSON.parse(localStorage.getItem('stolash.box.v1')!).boards as { role: string }[]).filter(
+        (b) => b.role === role,
+      ).length;
+
+    pick();
+    select('Drawer type', 'M');
+    select('Drawer placement', 'inner');
+    setCount('drawers', 2);
+    expect([count('drawerBottom'), count('drawerFront')]).toEqual([2, 0]);
+
+    pick();
+    expect(value('Number of drawers')).toBe('2');
+    select('Drawer placement', 'outer');
+    setCount('drawers', 2);
+    expect([count('drawerBottom'), count('drawerFront')]).toEqual([2, 2]);
+
+    pick();
+    setCount('drawers', 0);
+    expect([count('drawerBottom'), count('drawerFront')]).toEqual([0, 0]);
   });
 });
 

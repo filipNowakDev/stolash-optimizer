@@ -1,11 +1,35 @@
 // Flat front, side and top views of a custom box, where boards and points are dragged.
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { t, type Locale } from '../../i18n';
+import { formatNumber } from '../../ui/format';
 import type { CustomBox } from '../core/box';
-import type { Axis, Board } from '../core/cabinet';
+import { hingeOf, type Axis, type Board } from '../core/cabinet';
 import { buildCustom, planeAxes, type CustomBoard } from '../core/custom';
+import {
+  compartmentAt,
+  compartments,
+  deleteBoard,
+  doorsOn,
+  sectionAt,
+  setShelves,
+  shelvesIn,
+  split,
+  type Compartment,
+} from '../core/compartments';
+import { MERIVOBOX_HEIGHTS } from '../core/blum';
+import {
+  addDoorsOver,
+  around,
+  doorsOver,
+  drawersIn,
+  slotAt,
+  slotKey,
+  type Slot,
+} from '../core/openings';
+import { addDrawers, type DrawerSystem } from '../core/drawers';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
+import { CountForm } from './CountForm';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
 import { VIEW_HEIGHT } from './viewHeight';
 
@@ -31,22 +55,50 @@ interface Drag {
   y: number;
   /** mm per screen pixel. */
   scale: number;
+  /** Whether this drag has altered the box yet: one drag is one step to undo. */
+  moved: boolean;
 }
+
+/** A line being drawn across a compartment, or a click on one until it moves. */
+interface Stroke {
+  field: Compartment;
+  /** Where it started, on screen and in the box. */
+  x: number;
+  y: number;
+  from: { x: number; y: number };
+  scale: number;
+  line: { axis: 'x' | 'y'; at: number } | null;
+  /** Adds to what is picked, or takes from it. */
+  adding: boolean;
+}
+
+/** How far the pointer goes, in screen pixels, before a click becomes a line. */
+const DRAW = 12;
 
 interface Props {
   locale: Locale;
   box: CustomBox;
+  /** Undo and redo, shown in the toolbar. */
+  tools: ReactNode;
   hideFronts: boolean;
   onHideFronts: (hide: boolean) => void;
   labels: Map<string, string>;
   selected: string | null;
-  onSelect: (id: string) => void;
-  onChange: (box: CustomBox) => void;
+  onSelect: (id: string | null) => void;
+  /** `merge` continues the previous change rather than making a new step to undo. */
+  onChange: (box: CustomBox, merge?: boolean) => void;
 }
 
-export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected, onSelect, onChange }: Props) {
+export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, selected, onSelect, onChange }: Props) {
   const [name, setName] = useState<ViewName>('front');
   const drag = useRef<Drag | null>(null);
+  const stroke = useRef<Stroke | null>(null);
+  const [line, setLine] = useState<{ field: Compartment; axis: 'x' | 'y'; at: number } | null>(null);
+  /** A point inside each slot that is picked. */
+  const [chosen, setChosen] = useState<{ x: number; y: number }[]>([]);
+  const [several, setSeveral] = useState(false);
+  const [system, setSystem] = useState<DrawerSystem | null>(null);
+  const [placement, setPlacement] = useState<'inner' | 'outer' | null>(null);
   const { across, up, depth, flip } = VIEWS[name];
   const { boards, rects } = buildCustom(box.params, box.boards);
 
@@ -73,11 +125,73 @@ export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected
       y: event.clientY,
       // No size means nothing is laid out, as in tests: one pixel is one millimetre.
       scale: screen.width ? Math.max(view.w / screen.width, view.h / screen.height) : 1,
+      moved: false,
     };
+    setChosen([]);
     onSelect(id);
   };
 
+  const front = name === 'front';
+
+  /** Where in the box the pointer is. With nothing laid out, as in tests, it already says. */
+  const locate = (svg: Element, event: PointerEvent) => {
+    const screen = svg.getBoundingClientRect();
+    if (!screen.width) return { x: event.clientX, y: height - event.clientY, scale: 1 };
+    const scale = Math.max(view.w / screen.width, view.h / screen.height);
+    // The drawing is centred in whatever the element leaves over.
+    const left = screen.left + (screen.width - view.w / scale) / 2;
+    const top = screen.top + (screen.height - view.h / scale) / 2;
+    return {
+      x: (event.clientX - left) * scale - margin,
+      y: height - ((event.clientY - top) * scale - margin),
+      scale,
+    };
+  };
+
+  /** A press on empty space, or on something that only covers it, such as a back or door. */
+  const press = (event: PointerEvent<SVGElement>) => {
+    if (!front) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const svg = event.currentTarget.closest('svg')!;
+    const at = locate(svg, event);
+    const field = compartmentAt(box.params, boards, at.x, at.y);
+    const adding = several || event.shiftKey || event.ctrlKey || event.metaKey;
+    if (!adding) setChosen([]);
+    onSelect(null);
+    if (!field) return;
+    svg.setPointerCapture?.(event.pointerId);
+    stroke.current = {
+      field,
+      x: event.clientX,
+      y: event.clientY,
+      from: { x: at.x, y: at.y },
+      scale: at.scale,
+      line: null,
+      adding,
+    };
+  };
+
+  const draw = (event: PointerEvent) => {
+    const from = stroke.current!;
+    const dx = event.clientX - from.x;
+    const dy = event.clientY - from.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAW) {
+      from.line = null;
+    } else {
+      // Mostly up or down draws an upright, mostly sideways a shelf.
+      const axis = Math.abs(dy) > Math.abs(dx) ? 'x' : 'y';
+      const at =
+        axis === 'x'
+          ? from.from.x + (dx * from.scale) / 2
+          : from.from.y - (dy * from.scale) / 2;
+      from.line = { axis, at };
+    }
+    setLine(from.line && { field: from.field, ...from.line });
+  };
+
   const move = (event: PointerEvent<SVGSVGElement>) => {
+    if (stroke.current) return draw(event);
     const from = drag.current;
     if (!from) return;
     const du = (event.clientX - from.x) * from.scale;
@@ -109,12 +223,88 @@ export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected
       if (!validOutline(resolveOutline(changed, rect[u], rect[w]), rect[u], rect[w])) return;
       next = next.map((b) => (b.id === from.id ? { ...b, outline: changed } : b));
     }
-    onChange({ ...box, boards: next });
+    if (next === from.boards && !from.moved) return;
+    onChange({ ...box, boards: next }, from.moved);
+    from.moved = true;
   };
 
   const stop = () => {
     drag.current = null;
+    const drawn = stroke.current;
+    stroke.current = null;
+    setLine(null);
+    if (!drawn) return;
+    if (!drawn.line) {
+      const key = (point: { x: number; y: number }) => {
+        const slot = slotAt(box.params, boards, point.x, point.y);
+        return slot && slotKey(slot);
+      };
+      const clicked = key(drawn.from);
+      return setChosen((before) => {
+        if (!drawn.adding) return [drawn.from];
+        const rest = before.filter((point) => key(point) !== clicked);
+        return rest.length < before.length ? rest : [...before, drawn.from];
+      });
+    }
+    const { axis, at } = drawn.line;
+    const divider = axis === 'x' ? t(locale, 'wardrobe.divider') : undefined;
+    onChange({
+      ...box,
+      boards: split(
+        box.params,
+        box.boards,
+        drawn.field,
+        axis,
+        at,
+        SNAP * drawn.scale,
+        crypto.randomUUID(),
+        divider,
+      ),
+    });
   };
+
+  const slots = front
+    ? chosen
+        .map((point) => slotAt(box.params, boards, point.x, point.y))
+        .filter((s): s is Slot => s !== null)
+    : [];
+  /** Set when exactly one is picked: only then can shelves or drawers go in. */
+  const field = slots.length === 1 ? slots[0]!.field : null;
+  const area = slots.length > 0 ? around(slots) : null;
+  const doors = area ? doorsOver(boards, area) : [];
+  const covering = [
+    ...new Set(
+      slots.flatMap((slot) => {
+        const on = doorsOn(boards, slot.field);
+        return on.filter((id) => {
+          const board = boards.find((b) => b.id === id)!;
+          return !slot.drawer || board.role === 'door' || board.drawer === slot.drawer;
+        });
+      }),
+    ),
+  ];
+  // What is in the picked compartment now, which the choices start from.
+  const section = field
+    ? sectionAt(box.params, boards, (field.left.at + field.right.at) / 2, (field.bottom.at + field.top.at) / 2)
+    : null;
+  const drawerIds = field ? drawersIn(boards, field) : [];
+  const drawerBoards = boards.filter((b) => b.drawer && drawerIds.includes(b.drawer));
+  const metal = /MERIVOBOX (\w)/.exec(drawerBoards.find((b) => b.hardware)?.name ?? '')?.[1];
+  const chosenSystem = system ?? (metal as DrawerSystem | undefined) ?? 'board';
+  const chosenPlacement =
+    placement ??
+    (drawerBoards.some((b) => b.inner) || (field && doors.length > 0 && drawerIds.length === 0)
+      ? 'inner'
+      : 'outer');
+  const newId = () => crypto.randomUUID();
+  const fill = (next: CustomBoard[]) => {
+    setChosen([]);
+    setSystem(null);
+    setPlacement(null);
+    onChange({ ...box, boards: next });
+  };
+  const mm = (value: number) => formatNumber(locale, value, 1);
+  const current = box.boards.find((b) => b.id === selected);
 
   const visible = boards
     .filter((b) => !(hideFronts && b.material === 'front' && b.role !== 'blind'))
@@ -154,13 +344,16 @@ export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected
             type="button"
             aria-pressed={id === name}
             className="btn aria-pressed:border-indigo-500 aria-pressed:bg-indigo-50"
-            onClick={() => setName(id)}
+            onClick={() => {
+              setName(id);
+              setChosen([]);
+            }}
           >
             {t(locale, `sketch.${id}`)}
           </button>
         ))}
-        <span className="muted">{t(locale, 'sketch.hint')}</span>
-        <label className="check ml-auto">
+        <div className="ml-auto flex gap-2">{tools}</div>
+        <label className="check">
           <input
             type="checkbox"
             checked={hideFronts}
@@ -177,6 +370,7 @@ export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected
         onPointerMove={move}
         onPointerUp={stop}
         onPointerCancel={stop}
+        onPointerDown={press}
       >
         <rect
           width={width}
@@ -192,18 +386,102 @@ export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected
             data-testid={`sketch-${board.id}`}
             aria-label={labels.get(board.id)}
             points={shape(board)}
-            fill={board.id === selected ? '#c7d2fe' : '#e7d3b1'}
+            fill={board.id === selected ? '#c7d2fe' : board.hardware ? '#9ca3af' : '#e7d3b1'}
             // A board seen face on is see-through, so that what is behind still shows.
             fillOpacity={board.thicknessAxis === depth ? 0.35 : 0.9}
             stroke={board.id === selected ? '#4f46e5' : '#6b5636'}
             strokeWidth={board.id === selected ? 2 : 1}
             vectorEffect="non-scaling-stroke"
             className="cursor-move"
-            onPointerDown={(event) => start(event, board.id, null)}
+            // Seen from the front, backs, fronts and panels lie over the compartments:
+            // until picked from the list they let the pointer through to them.
+            onPointerDown={(event) =>
+              front && (board.thicknessAxis === 'z' || board.drawer) && board.id !== selected
+                ? press(event)
+                : start(event, board.id, null)
+            }
           >
             <title>{labels.get(board.id)}</title>
           </polygon>
         ))}
+        {front && (
+          <g pointerEvents="none" fill="#475569" textAnchor="middle" fontSize={handle * 3}>
+            {slots.map((slot) => (
+              <rect
+                key={slotKey(slot)}
+                data-testid="picked"
+                x={slot.field.left.at}
+                y={y(slot.top)}
+                width={slot.field.right.at - slot.field.left.at}
+                height={slot.top - slot.bottom}
+                fill="#6366f1"
+                fillOpacity={0.18}
+              />
+            ))}
+            {area && slots.length > 1 && (
+              // Where a door over them all would go.
+              <rect
+                x={area.left}
+                y={y(area.top)}
+                width={area.right - area.left}
+                height={area.top - area.bottom}
+                fill="none"
+                stroke="#4f46e5"
+                strokeDasharray="8 5"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            {visible
+              .filter((b) => b.role === 'door' && !b.tilt)
+              .map((door) => {
+                const [x0, x1] = [door.position.x, door.position.x + door.size.x];
+                const [y0, y1] = [door.position.y, door.position.y + door.size.y];
+                const [hinge, free] =
+                  hingeOf(door, box.params.W) === 'left' ? [x0, x1] : [x1, x0];
+                return (
+                  <polyline
+                    key={door.id}
+                    data-testid="opening"
+                    points={`${free},${y(y1)} ${hinge},${y((y0 + y1) / 2)} ${free},${y(y0)}`}
+                    fill="none"
+                    stroke="#64748b"
+                    strokeDasharray="6 4"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                );
+              })}
+            {compartments(box.params, boards)
+              .filter((c) => c.top.at - c.bottom.at > handle * 5 && c.right.at - c.left.at > handle * 12)
+              // Nor is one drawn across drawers.
+              .filter((c) => !doorsOn(boards, c).some((id) => boards.find((b) => b.id === id)!.drawer))
+              .map((c) => (
+              <text
+                key={`${c.left.at}:${c.bottom.at}`}
+                x={(c.left.at + c.right.at) / 2}
+                y={y((c.bottom.at + c.top.at) / 2) + handle}
+              >
+                {mm(c.right.at - c.left.at)} × {mm(c.top.at - c.bottom.at)}
+              </text>
+            ))}
+            <text x={width / 2} y={height + margin * 0.7}>
+              {mm(width)}
+            </text>
+            <text transform={`translate(${-margin * 0.35} ${height / 2}) rotate(-90)`}>
+              {mm(height)}
+            </text>
+            {line && (
+              <line
+                x1={line.axis === 'x' ? line.at : line.field.left.at}
+                x2={line.axis === 'x' ? line.at : line.field.right.at}
+                y1={y(line.axis === 'x' ? line.field.bottom.at : line.at)}
+                y2={y(line.axis === 'x' ? line.field.top.at : line.at)}
+                stroke="#4f46e5"
+                strokeWidth={3}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </g>
+        )}
         {points.map((p, i) => {
           const next = points[(i + 1) % points.length]!;
           return (
@@ -249,6 +527,159 @@ export function Sketch({ locale, box, hideFronts, onHideFronts, labels, selected
           </g>
         ))}
       </svg>
+      {slots.length > 0 ? (
+        <div role="group" aria-label={t(locale, 'fill.title')} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">
+              {slots.length > 1
+                ? t(locale, 'fill.picked', { n: slots.length })
+                : `${t(locale, slots[0]!.drawer ? 'fill.drawer' : 'fill.title')} ${mm(area!.right - area!.left)} × ${mm(area!.top - area!.bottom)}`}
+            </span>
+            <label className="check ml-auto">
+              <input
+                type="checkbox"
+                checked={several}
+                onChange={(event) => setSeveral(event.target.checked)}
+              />
+              {t(locale, 'fill.several')}
+            </label>
+            <button type="button" className="btn" onClick={() => setChosen([])}>
+              {t(locale, 'fill.close')}
+            </button>
+          </div>
+          <div className="grid grid-cols-[5rem_1fr] items-center gap-2 text-sm">
+            {field && section && (
+              <>
+                <span>{t(locale, 'fill.group.shelves')}</span>
+                <CountForm
+                  key={`shelves:${slotKey(slots[0]!)}`}
+                  locale={locale}
+                  label={t(locale, 'fill.shelfCount')}
+                  action={t(locale, 'fill.setShelves')}
+                  current={shelvesIn(boards, section).length}
+                  boards={box.boards}
+                  build={(count) => setShelves(box.params, box.boards, section, count, newId)}
+                  onApply={fill}
+                />
+              </>
+            )}
+            <span>{t(locale, 'fill.group.doors')}</span>
+            <div className="flex flex-wrap gap-2">
+              {([1, 2] as const).map((count) => {
+                const next = addDoorsOver(box.params, box.boards, slots, count, newId);
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    className="btn"
+                    // A MERIVOBOX N drawer cannot go behind a door.
+                    disabled={next === box.boards}
+                    onClick={() => fill(next)}
+                  >
+                    {t(locale, count === 1 ? 'fill.door' : 'fill.doors')}
+                  </button>
+                );
+              })}
+              {doors.length === 1 && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const id = doors[0]!.id;
+                    const hinge = hingeOf(doors[0]!, box.params.W) === 'left' ? 'right' : 'left';
+                    onChange({
+                      ...box,
+                      boards: box.boards.map((b) => (b.id === id ? { ...b, hinge } : b)),
+                    });
+                  }}
+                >
+                  {t(locale, 'fill.flip')}
+                </button>
+              )}
+              {covering.length > 0 && (
+                <button
+                  type="button"
+                  className="btn text-red-700"
+                  onClick={() =>
+                    fill(
+                      covering.reduce((list, id) => deleteBoard(box.params, list, id), box.boards),
+                    )
+                  }
+                >
+                  {t(locale, 'fill.removeDoors')}
+                </button>
+              )}
+            </div>
+            {field && (
+              <>
+                <span>{t(locale, 'fill.group.drawers')}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label={t(locale, 'fill.system')}
+                    className="input"
+                    value={chosenSystem}
+                    onChange={(event) => setSystem(event.target.value as DrawerSystem)}
+                  >
+                    <option value="board">{t(locale, 'fill.system.board')}</option>
+                    {MERIVOBOX_HEIGHTS.map((h) => (
+                      <option key={h} value={h}>
+                        MERIVOBOX {h}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t(locale, 'fill.placement')}
+                    className="input"
+                    value={chosenPlacement}
+                    onChange={(event) => setPlacement(event.target.value as 'inner' | 'outer')}
+                  >
+                    <option value="outer">{t(locale, 'fill.placement.outer')}</option>
+                    <option value="inner">{t(locale, 'fill.placement.inner')}</option>
+                  </select>
+                  <CountForm
+                    key={`drawers:${slotKey(slots[0]!)}`}
+                    locale={locale}
+                    label={t(locale, 'fill.drawerCount')}
+                    action={t(locale, 'fill.setDrawers')}
+                    current={drawerIds.length}
+                    boards={box.boards}
+                    build={(count) =>
+                      addDrawers(
+                        box.params,
+                        box.boards,
+                        field,
+                        count,
+                        newId,
+                        chosenSystem,
+                        chosenPlacement === 'inner',
+                      )
+                    }
+                    onApply={fill}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        !current ? (
+          <p className="muted">{t(locale, 'sketch.hint')}</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{labels.get(current.id)}</span>
+            <button
+              type="button"
+              className="btn text-red-700"
+              onClick={() => {
+                onSelect(null);
+                onChange({ ...box, boards: deleteBoard(box.params, box.boards, current.id) });
+              }}
+            >
+              {t(locale, 'fill.delete')}
+            </button>
+          </div>
+        )
+      )}
     </div>
   );
 }

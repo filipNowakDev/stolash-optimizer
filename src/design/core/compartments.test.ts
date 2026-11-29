@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { newOpenCabinet } from './box';
+import {
+  addShelves,
+  compartmentAt,
+  compartments,
+  deleteBoard,
+  doorsOn,
+  split,
+  type Compartment,
+} from './compartments';
+import { addDoorsOver } from './openings';
+import { buildCustom, overlaps, type CustomBoard, type CustomParams } from './custom';
+
+const open = newOpenCabinet('o');
+const { params } = open;
+
+/** Doors over one whole compartment. */
+const addDoors = (
+  at: CustomParams,
+  boards: CustomBoard[],
+  one: Compartment,
+  count: 1 | 2,
+  newId: () => string,
+) =>
+  addDoorsOver(at, boards, [{ field: one, bottom: one.bottom.at, top: one.top.at }], count, newId);
+
+let n = 0;
+const id = () => `n${++n}`;
+const built = (boards: CustomBoard[], at: CustomParams = params) => {
+  const result = buildCustom(at, boards);
+  expect(result.errors).toEqual([]);
+  return result.boards;
+};
+const field = (boards: CustomBoard[], x: number, y: number): Compartment =>
+  compartmentAt(params, built(boards), x, y)!;
+const size = (f: Compartment) => [f.right.at - f.left.at, f.top.at - f.bottom.at];
+const find = (boards: CustomBoard[], key: string, at: CustomParams = params) =>
+  built(boards, at).find((b) => b.id === key)!;
+const clashes = (boards: CustomBoard[]) =>
+  overlaps(built(boards))
+    .filter(([a, b]) => a.role !== 'back' && b.role !== 'back')
+    .map(([a, b]) => `${a.id}/${b.id}`);
+
+/** The open cabinet with an upright in the middle and a shelf in the left half. */
+const divided = () => {
+  let boards = split(params, open.boards, field(open.boards, 300, 300), 'x', 305, 20, 'mid');
+  boards = split(params, boards, field(boards, 100, 300), 'y', 200, 20, 'shelf');
+  return boards;
+};
+
+describe('compartments', () => {
+  it('is one inside an open cabinet', () => {
+    const all = compartments(params, built(open.boards));
+    expect(all.map(size)).toEqual([[564, 684]]);
+    expect(compartmentAt(params, built(open.boards), 5, 300)).toBeNull();
+  });
+
+  it('splits, snapping to the middle', () => {
+    const boards = divided();
+    expect(find(boards, 'mid').position.x).toBe(291);
+    expect(find(boards, 'mid').size.y).toBe(684);
+    expect(find(boards, 'shelf').size.x).toBe(273);
+    expect(compartments(params, built(boards))).toHaveLength(3);
+    expect(clashes(boards)).toEqual([]);
+  });
+
+  it('keeps proportions when the box grows', () => {
+    const wide = { ...params, W: 900 };
+    const boards = divided();
+    expect(find(boards, 'mid', wide).position.x).toBe(441);
+    expect(find(boards, 'shelf', wide).size.x).toBe(423);
+  });
+
+  it('spaces shelves evenly', () => {
+    const boards = addShelves(params, open.boards, field(open.boards, 300, 300), 2, id);
+    const gaps = compartments(params, built(boards)).map((f) => size(f)[1]);
+    expect(gaps).toHaveLength(3);
+    for (const gap of gaps) expect(gap).toBeCloseTo(216, 0);
+  });
+
+  it('covers the outer board whole and shares the one in the middle', () => {
+    const boards = addDoors(params, divided(), field(divided(), 400, 300), 1, () => 'door');
+    const door = find(boards, 'door');
+    expect([door.position.x, door.position.x + door.size.x]).toEqual([301.5, 598]);
+    expect([door.position.y, door.size.y]).toEqual([2, 716]);
+    expect(doorsOn(built(boards), field(boards, 400, 300))).toEqual(['door']);
+    // The neighbour is not counted as having it.
+    expect(doorsOn(built(boards), field(boards, 100, 100))).toEqual([]);
+    expect(clashes(boards)).toEqual([]);
+  });
+
+  it('puts two doors that meet in the middle, replacing what was there', () => {
+    const one = addDoors(params, open.boards, field(open.boards, 300, 300), 1, id);
+    const two = addDoors(params, one, field(one, 300, 300), 2, id);
+    const doors = built(two).filter((b) => b.role === 'door');
+    expect(doors.map((d) => [d.position.x, d.size.x])).toEqual([
+      [2, 296.5],
+      [301.5, 296.5],
+    ]);
+  });
+
+  it('lets shelves reach on when an upright is deleted', () => {
+    const boards = deleteBoard(params, divided(), 'mid');
+    expect(find(boards, 'shelf').size.x).toBe(564);
+    expect(clashes(boards)).toEqual([]);
+  });
+
+  it('does not run two level shelves into each other', () => {
+    let boards = split(params, divided(), field(divided(), 400, 300), 'y', 200, 20, 'other');
+    boards = deleteBoard(params, boards, 'mid');
+    expect(clashes(boards)).toEqual([]);
+  });
+});

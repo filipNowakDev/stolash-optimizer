@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t, type Locale } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
-import { newBox, newCornerBox, newCustomBox, sameDesign, type Box } from '../core/box';
+import {
+  newBox,
+  newCornerBox,
+  newCustomBox,
+  newOpenCabinet,
+  sameDesign,
+  type Box,
+} from '../core/box';
 import { newWardrobe } from '../core/wardrobe';
 
 interface Props {
@@ -18,6 +25,7 @@ interface Props {
 export function Library({ locale, library, box, valid, onChange, onOpen }: Props) {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [failed, setFailed] = useState(false);
+  const menu = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     void library.list().then(setBoxes);
@@ -30,7 +38,7 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
       plinth: t(locale, 'wardrobe.plinth'),
     });
   // An untouched starting point is nothing to lose.
-  const starts = box.template === 'custom' ? [newCustomBox(box.id), wardrobe(box.id)] : [newBox(box.id), newCornerBox(box.id)];
+  const starts = box.template === 'custom' ? [newCustomBox(box.id), newOpenCabinet(box.id), wardrobe(box.id)] : [newBox(box.id), newCornerBox(box.id)];
   const unsaved = saved ? !sameDesign(box, saved) : !starts.some((s) => sameDesign(box, s));
   const savable = valid && box.name.trim() !== '';
 
@@ -53,6 +61,7 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
 
   const open = (next: Box) => {
     if (unsaved && !window.confirm(t(locale, 'library.discard'))) return;
+    if (menu.current) menu.current.open = false;
     onOpen(next);
   };
 
@@ -67,7 +76,7 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
           onChange={(event) => onChange({ ...box, name: event.target.value })}
         />
       </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <button type="button" className="btn" disabled={!savable} onClick={() => save(box)}>
           {t(locale, 'library.save')}
         </button>
@@ -81,18 +90,26 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
             {t(locale, 'library.saveAsNew')}
           </button>
         )}
-        <button type="button" className="btn" onClick={() => open(newBox(crypto.randomUUID()))}>
-          {t(locale, 'library.new')}
-        </button>
-        <button type="button" className="btn" onClick={() => open(newCustomBox(crypto.randomUUID()))}>
-          {t(locale, 'library.newCustom')}
-        </button>
-        <button type="button" className="btn" onClick={() => open(wardrobe(crypto.randomUUID()))}>
-          {t(locale, 'library.newWardrobe')}
-        </button>
-        <button type="button" className="btn" onClick={() => open(newCornerBox(crypto.randomUUID()))}>
-          {t(locale, 'library.newCorner')}
-        </button>
+        <details ref={menu} className="min-w-0 flex-1 open:basis-full">
+          <summary className="btn w-full">{t(locale, 'library.start')}</summary>
+          <div className="mt-2 flex flex-col gap-2">
+            <button type="button" className="btn" onClick={() => open(newBox(crypto.randomUUID()))}>
+              {t(locale, 'library.new')}
+            </button>
+            <button type="button" className="btn" onClick={() => open(newOpenCabinet(crypto.randomUUID()))}>
+              {t(locale, 'library.newOpen')}
+            </button>
+            <button type="button" className="btn" onClick={() => open(newCustomBox(crypto.randomUUID()))}>
+              {t(locale, 'library.newCustom')}
+            </button>
+            <button type="button" className="btn" onClick={() => open(wardrobe(crypto.randomUUID()))}>
+              {t(locale, 'library.newWardrobe')}
+            </button>
+            <button type="button" className="btn" onClick={() => open(newCornerBox(crypto.randomUUID()))}>
+              {t(locale, 'library.newCorner')}
+            </button>
+          </div>
+        </details>
       </div>
       <p role="status" className="muted">
         {failed

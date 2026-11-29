@@ -283,6 +283,46 @@ Rotating a custom board:
 - The drawing board and the 3D view fit the window together. Doors can be hidden from the drawing board, for both views.
 - A new shelf spans the widest bay between the uprights at its height.
 
+### Compartment editing
+
+Editing by compartment rather than by board, on the front view of a custom box.
+
+- Compartments are the gaps between uprights and flat boards. They are worked out, not stored.
+- **Drag across** a compartment to divide it: mostly up or down makes an upright, sideways a shelf. It snaps to the middle, and keeps its proportion when the box changes size.
+- **Click** a compartment to fill it: a typed number of evenly spaced shelves, a door or two doors, or remove the door. A door covers an outer board whole and half of a board shared with a neighbour.
+- Numbers of shelves and drawers are **typed**, and 0 removes them. The shelf number applies to the whole section between uprights and top and bottom boards, replacing the shelves there. Drawers apply to the picked compartment and can be **external** (own fronts, replacing a door) or **internal** (no fronts), MERIVOBOX included; internal is offered first where there is a door.
+- **Shift or Ctrl+click** (or "Pick several") picks more than one compartment or drawer. Doors then cover the rectangle round all of them.
+- **Doors over drawers** make them inner drawers: their own fronts go, and putting drawers into a compartment that has a door does the same. MERIVOBOX N has no inner drawer and is refused. An inner MERIVOBOX drawer is listed as such; its metal front piece and the hinge clearance are not worked out, and removing the door does not give the fronts back (undo does).
+- **Hinges:** two doors hang on opposite sides. A single door hangs on the side of the box it is nearer, and can be flipped. The opening lines meet at the hinge side; "Open doors" swings them in the 3D view.
+- Pick a board to **delete** it. Shelves and uprights that ended on it reach to the next board, unless that would run them into something.
+- Seen from the front, backs, doors and panels let clicks through to the compartment until picked from the board list.
+- Compartment sizes and the box size are written on the front view. **Undo and redo** cover the box except its name; one drag is one step.
+- **New cabinet to divide** starts with a carcass and a back and nothing inside.
+- Not yet: hanging rail, flaps, glass fronts, typing a dimension on the drawing.
+
+Drawers (**construction not yet confirmed by a workshop**):
+
+- External drawers with equal overlaid fronts fill a compartment, replacing its door; internal ones have no fronts. Front heights are whole half millimetres; the remainder stays as a wider gap under the lowest. The boxes of one fill are all the same height.
+- Each is a box of carcass board on side mounted ball-bearing runners: 13 mm each side, 15 mm under and 25 mm over the box. Two sides run the runner length; the front and back walls fit between them; a back material bottom is fixed underneath.
+- The runner length is the longest of 250 to 600 (steps of 50) leaving 10 mm behind. It does not change with the box depth; refill the compartment for that.
+- A drawer is deleted as one. Its boards are not compartment walls.
+- Runners, handles and drilling of the board box are not listed.
+
+**Blum MERIVOBOX** (standard cabinet, heights N, M, K and E) is the other drawer type. Numbers are from the Blum Catalogue and technical manual 2024/2025, pages 254 to 265; base and back sizes agree with Blum assembly document MD-053/5, page 4. Height F (back 248) is not offered yet:
+
+- Base and back are 16 mm chipboard, both inside width − 51 wide. Base depth is NL − 26. Back height is 60.5 (N), 83 (M), 121 (K) or 184 (E).
+- NL is the longest for that height with NL + 3 inside the cabinet depth. A drawer needs 85.5 (N), 108 (M), 146 (K) or 209 (E) of height.
+- Only the base, back and front are parts. Each drawer is listed as hardware to buy by height and NL; order numbers, load class (40 or 70 kg), colour, front fixings and drilling are not listed.
+- The metal sides, and the height at which base and back are drawn, are for the picture only. No Blum CAD models are included.
+
+### Design screen layout
+
+- **Left, the box as a whole:** library (starting points behind one button), box settings (size and board thicknesses, or the carcass choices), and the element list.
+- **Middle, the box seen:** drawing board, 3D view, parts, cutting drawings.
+- **Right, one element:** the settings of the picked element in sections (element, position and size, rotate, shape). Carcass boxes have no right panel. Below 1280 px it moves under the left column.
+- **Element list:** rename in place (pencil or double-click; empty restores the default name), reorder by dragging or with the arrows, delete. The order is the order of parts in the cut list. A drawer is one row that opens.
+- UI components are hand written on Tailwind until phase 4. **shadcn/ui comes in with composition** (decided 2026-11-29), which needs context menus, dialogs, dropdowns and tooltips.
+
 ### Phase 4: composition
 
 - A second screen places boxes from the library side by side and on top of each other, with snapping to faces and the floor, and exact position fields.

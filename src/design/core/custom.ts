@@ -48,6 +48,16 @@ export interface CustomBoard {
   outline?: Vertex[];
   /** Turned off the square, about its middle. */
   tilt?: Tilt;
+  /** Shared by the boards of one drawer: they are deleted together. */
+  drawer?: string;
+  /** Bought, not cut: drawn, but not a part. */
+  hardware?: boolean;
+  /** When it is not the thickness of its material slot. */
+  thickness?: number;
+  /** Which side a door hangs on. Absent, it hangs on the side of the box it is nearer. */
+  hinge?: 'left' | 'right';
+  /** Part of a drawer that sits behind a door. */
+  inner?: boolean;
 }
 
 export type CustomParams = Pick<CarcassParams, 'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb'>;
@@ -132,7 +142,7 @@ export function buildCustom(
       let result: [number, number];
       if ('at' in placing) {
         const face = value(placing.at);
-        const thickness = params[THICKNESS_OF[board.material]];
+        const thickness = board.thickness ?? params[THICKNESS_OF[board.material]];
         result = placing.grow === 'plus' ? [face, face + thickness] : [face - thickness, face];
       } else if (!isLength(placing.from)) {
         const start = value(placing.from);
@@ -154,7 +164,7 @@ export function buildCustom(
     try {
       const rect = Object.fromEntries(AXES.map((axis) => [axis, extent(board, axis)])) as Rect;
       rects.set(board.id, rect);
-      const { axes: _, outline, ...rest } = board;
+      const { axes: _, outline, thickness: __, ...rest } = board;
       const placed: Rect = { ...rect };
       let shaped: { points: Point[]; banded: Face[] } | undefined;
       if (outline) {
@@ -236,6 +246,7 @@ export function fitShelf(
       (b) =>
         b.thicknessAxis === 'x' &&
         !b.tilt &&
+        !b.drawer &&
         shared(
           [b.position.y, b.position.y + b.size.y],
           [own.position.y, own.position.y + own.size.y],

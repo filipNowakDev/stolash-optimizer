@@ -1,45 +1,29 @@
+// Everything about the one element that is picked. Box-wide settings are elsewhere.
+import type { ReactNode } from 'react';
 import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import type { CustomBox } from '../core/box';
-import type { Axis, Face, MaterialSlot } from '../core/cabinet';
+import { hingeOf, type Axis, type Face, type MaterialSlot } from '../core/cabinet';
+import { deleteBoard } from '../core/compartments';
 import {
   atBox,
   atFace,
   AXES,
   buildCustom,
-  fitShelf,
   isLength,
   newBoard,
-  removeBoard,
   type CustomBoard,
-  type CustomError,
-  type CustomParams,
   type End,
   type Placing,
   type Ref,
   type Side,
 } from '../core/custom';
+import { boardLabels } from './labels';
 import { NumberInput } from './NumberInput';
 import { RotateForm } from './RotateForm';
 import { ShapeForm } from './ShapeForm';
 
-const PARAMS: (keyof CustomParams)[] = ['W', 'H', 'D', 'T', 'Tf', 'Tb'];
 const SLOTS: MaterialSlot[] = ['carcass', 'front', 'back'];
-
-/** Board labels for lists: the name or role, numbered when several share it. */
-export function boardLabels(locale: Locale, boards: CustomBoard[]): Map<string, string> {
-  const base = (b: CustomBoard) => b.name?.trim() || t(locale, `design.role.${b.role}`);
-  const seen = new Map<string, number>();
-  return new Map(
-    boards.map((board) => {
-      const name = base(board);
-      const n = (seen.get(name) ?? 0) + 1;
-      seen.set(name, n);
-      const shared = boards.filter((b) => base(b) === name).length > 1;
-      return [board.id, shared ? `${name} ${n}` : name];
-    }),
-  );
-}
 
 const refValue = (ref: Ref) => (ref.to === null ? `box:${ref.at}` : `${ref.side}:${ref.to}`);
 
@@ -49,26 +33,38 @@ const parseRef = (value: string): Ref => {
   return kind === 'box' ? atBox(Number(rest)) : atFace(rest, kind as Side);
 };
 
+function Section({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="border-t border-slate-200 pt-3">
+      <summary className="cursor-pointer text-sm font-semibold">{title}</summary>
+      <div className="mt-3 grid grid-cols-2 items-start gap-3">{children}</div>
+    </details>
+  );
+}
+
 interface Props {
   locale: Locale;
   box: CustomBox;
-  errors: CustomError[];
   selected: string | null;
   onSelect: (id: string | null) => void;
   onChange: (box: CustomBox) => void;
 }
 
-export function CustomForm({ locale, box, errors, selected, onSelect, onChange }: Props) {
+export function ElementInspector({ locale, box, selected, onSelect, onChange }: Props) {
   const { params, boards } = box;
   const labels = boardLabels(locale, boards);
   const board = boards.find((b) => b.id === selected);
+  if (!board) return <p className="muted">{t(locale, 'panel.nothing')}</p>;
+  if (board.hardware)
+    return (
+      <>
+        <p className="font-semibold">{labels.get(board.id)}</p>
+        <p className="muted">{t(locale, 'panel.hardware')}</p>
+      </>
+    );
 
   const change = (next: CustomBoard) =>
     onChange({ ...box, boards: boards.map((b) => (b.id === next.id ? next : b)) });
-  const add = (next: CustomBoard) => {
-    onChange({ ...box, boards: [...boards, next] });
-    onSelect(next.id);
-  };
 
   const faceName = (axis: Axis, side: Side) => t(locale, `custom.face.${axis}.${side}`);
   const percent = (at: number) => `${formatNumber(locale, at * 100, 1)}%`;
@@ -167,71 +163,10 @@ export function CustomForm({ locale, box, errors, selected, onSelect, onChange }
     );
   };
 
-  const errorText = (error: CustomError) =>
-    `${error.board ? `${labels.get(error.board)}: ` : ''}${t(locale, `custom.invalid.${error.reason}`)}`;
-
   return (
-    <>
-      <div className="grid grid-cols-3 gap-3">
-        {PARAMS.map((field) => (
-          <NumberInput
-            key={`${box.id}:${field}`}
-            locale={locale}
-            label={t(locale, `design.${field}`)}
-            value={params[field]}
-            error={
-              errors.some((e) => e.field === field) ? t(locale, 'design.invalid.positive') : null
-            }
-            onChange={(value) => onChange({ ...box, params: { ...params, [field]: value } })}
-          />
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {AXES.map((axis) => (
-          <button
-            key={axis}
-            type="button"
-            className="btn"
-            onClick={() => {
-              const next = newBoard(crypto.randomUUID(), axis);
-              add(axis === 'y' ? fitShelf(params, boards, next) : next);
-            }}
-          >
-            {t(locale, `custom.add.${axis}`)}
-          </button>
-        ))}
-      </div>
-
-      {boards.length === 0 ? (
-        <p className="muted">{t(locale, 'custom.empty')}</p>
-      ) : (
-        <ul aria-label={t(locale, 'custom.boards')} className="max-h-56 overflow-y-auto">
-          {boards.map((b) => (
-            <li key={b.id}>
-              <button
-                type="button"
-                aria-pressed={b.id === selected}
-                className="w-full cursor-pointer rounded px-2 py-1 text-left text-sm aria-pressed:bg-indigo-50 aria-pressed:font-semibold aria-pressed:text-indigo-700"
-                onClick={() => onSelect(b.id === selected ? null : b.id)}
-              >
-                {labels.get(b.id)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {errors
-        .filter((e) => e.board)
-        .map((error) => (
-          <p key={`${error.board}:${error.axis}`} role="alert" className="text-sm text-red-700">
-            {errorText(error)}
-          </p>
-        ))}
-
-      {board && (
-        <fieldset key={board.id} className="grid grid-cols-2 items-start gap-3">
-          <legend className="mb-2 font-semibold">{labels.get(board.id)}</legend>
+    <div key={board.id} className="flex flex-col gap-3">
+      <p className="font-semibold">{labels.get(board.id)}</p>
+      <Section title={t(locale, 'panel.element')} open>
           <label className="field col-span-2">
             {t(locale, 'custom.name')}
             <input
@@ -317,7 +252,38 @@ export function CustomForm({ locale, box, errors, selected, onSelect, onChange }
             )}
           </fieldset>
           )}
+      </Section>
 
+      {board.role === 'door' && (
+        <label className="field">
+          {t(locale, 'panel.hinge')}
+          <select
+            className="input w-full"
+            value={board.hinge ?? ''}
+            onChange={(event) => {
+              const { hinge: _, ...plain } = board;
+              const hinge = event.target.value as 'left' | 'right' | '';
+              change(hinge ? { ...plain, hinge } : plain);
+            }}
+          >
+            <option value="">
+              {t(locale, 'panel.hinge.auto', {
+                side: t(
+                  locale,
+                  `panel.hinge.${hingeOf(
+                    { ...buildCustom(params, boards).boards.find((b) => b.id === board.id)!, hinge: undefined },
+                    params.W,
+                  )}`,
+                ),
+              })}
+            </option>
+            <option value="left">{t(locale, 'panel.hinge.left')}</option>
+            <option value="right">{t(locale, 'panel.hinge.right')}</option>
+          </select>
+        </label>
+      )}
+
+      <Section title={t(locale, 'panel.placement')} open>
           {AXES.map((axis) => {
             const placing = board.axes[axis];
             return 'at' in placing ? (
@@ -353,41 +319,52 @@ export function CustomForm({ locale, box, errors, selected, onSelect, onChange }
               </div>
             );
           })}
+      </Section>
 
-          <RotateForm
-            locale={locale}
-            params={params}
-            boards={boards}
-            board={board}
-            onChange={(next) => onChange({ ...box, boards: next })}
-          />
+      <Section title={t(locale, 'rotate.title')} open={!!board.tilt}>
+        <RotateForm
+          locale={locale}
+          params={params}
+          boards={boards}
+          board={board}
+          onChange={(next) => onChange({ ...box, boards: next })}
+        />
+      </Section>
 
-          <ShapeForm
-            locale={locale}
-            board={board}
-            rect={buildCustom(params, boards).rects.get(board.id)}
-            onChange={change}
-          />
+      <Section title={t(locale, 'shape.title')} open={!!board.outline}>
+        <ShapeForm
+          locale={locale}
+          board={board}
+          rect={buildCustom(params, boards).rects.get(board.id)}
+          onChange={change}
+        />
+      </Section>
 
-          <button
-            type="button"
-            className="btn"
-            onClick={() => add({ ...board, id: crypto.randomUUID() })}
-          >
-            {t(locale, 'custom.duplicate')}
-          </button>
-          <button
-            type="button"
-            className="btn text-red-700"
-            onClick={() => {
-              onChange({ ...box, boards: removeBoard(params, boards, board.id) });
-              onSelect(null);
-            }}
-          >
-            {t(locale, 'custom.remove')}
-          </button>
-        </fieldset>
-      )}
-    </>
+      <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            // A copy stands on its own, even when made from a drawer board.
+            const { drawer: _, ...copy } = board;
+            const id = crypto.randomUUID();
+            onChange({ ...box, boards: [...boards, { ...copy, id }] });
+            onSelect(id);
+          }}
+        >
+          {t(locale, 'custom.duplicate')}
+        </button>
+        <button
+          type="button"
+          className="btn text-red-700"
+          onClick={() => {
+            onSelect(null);
+            onChange({ ...box, boards: deleteBoard(params, boards, board.id) });
+          }}
+        >
+          {t(locale, 'custom.remove')}
+        </button>
+      </div>
+    </div>
   );
 }

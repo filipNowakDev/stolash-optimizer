@@ -5,12 +5,16 @@ import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
 import { parseInput } from '../../ui/validate';
 import { CarcassForm, type Drafts } from './CarcassForm';
-import { boardLabels, CustomForm } from './CustomForm';
+import { BoxSettings } from './BoxSettings';
+import { ElementInspector } from './ElementInspector';
+import { ElementList } from './ElementList';
+import { boardLabels } from './labels';
 import { toCustom, type Box } from '../core/box';
-import { buildCabinet, type Board } from '../core/cabinet';
+import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
 import { grainLocks, toParts, type Names } from '../core/toParts';
 import { Library } from './Library';
+import { useHistory } from './useHistory';
 import { ShapeDrawings } from './ShapeDrawings';
 import { Sketch } from './Sketch';
 import { VIEW_HEIGHT } from './viewHeight';
@@ -44,6 +48,11 @@ const namesFor = (locale: Locale, boxName: string): Names => {
       door: name('design.role.door'),
       panel: name('design.role.panel'),
       blind: name('design.role.blind'),
+      drawerFront: name('design.role.drawerFront'),
+      drawerSide: name('design.role.drawerSide'),
+      drawerEnd: name('design.role.drawerEnd'),
+      drawerBottom: name('design.role.drawerBottom'),
+      drawerBack: name('design.role.drawerBack'),
     },
     materials: {
       carcass: name('design.material.carcass'),
@@ -67,6 +76,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
   const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
   const [view, setView] = useState<{ name: View; turn: number }>({ name: 'angle', turn: 0 });
   const [hideFronts, setHideFronts] = useState(false);
+  const [openDoors, setOpenDoors] = useState(false);
 
   const carcass = useMemo(
     () => (box.template === 'carcass' ? buildCabinet(box.params) : null),
@@ -92,15 +102,59 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
     (selectedBoard ? [selectedBoard] : [])
   ).join();
   const selected = useMemo(() => (selectedKey ? selectedKey.split(',') : []), [selectedKey]);
+  const boxWidth = box.params.W;
   const shown = useMemo(
-    // A blind front is fixed: it stays when the doors are out of the way.
-    () => (hideFronts ? boards.filter((b) => b.material !== 'front' || b.role === 'blind') : boards),
-    [boards, hideFronts],
+    () =>
+      boards
+        // A blind front is fixed: it stays when the doors are out of the way.
+        .filter((board) => !(hideFronts && board.material === 'front' && board.role !== 'blind'))
+        .map((board) =>
+          board.role === 'door' ? { ...board, hinge: hingeOf(board, boxWidth) } : board,
+        ),
+    [boards, hideFronts, boxWidth],
   );
 
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
   const clashes = custom ? overlaps(custom.boards) : [];
+  const inner = boards.some((b) => b.inner);
+  // One entry per drawer, from either of its two metal sides.
+  const bought = new Map<string, number>();
+  for (const item of new Map(
+    boards
+      .filter((b) => b.hardware)
+      .map((b) => [
+        b.drawer ?? b.id,
+        b.inner ? `${b.name}, ${t(locale, 'design.innerDrawer')}` : b.name!,
+      ]),
+  ).values())
+    bought.set(item, (bought.get(item) ?? 0) + 1);
   const previewHeight = custom ? VIEW_HEIGHT : 'h-[28rem]';
+
+  const history = useHistory(box, (next) => {
+    // Typed text would otherwise stand in for the restored values.
+    setDrafts({});
+    onChange(next);
+  });
+  const edit = (next: Box, merge?: boolean) => {
+    history.record(merge);
+    onChange(next);
+  };
+
+  const tools = (
+    <>
+      <button type="button" className="btn" disabled={!history.canUndo} onClick={history.undo}>
+        {t(locale, 'history.undo')}
+      </button>
+      <button type="button" className="btn" disabled={!history.canRedo} onClick={history.redo}>
+        {t(locale, 'history.redo')}
+      </button>
+    </>
+  );
+
+  const pick = (id: string | null) => {
+    setSelectedBoard(id);
+    setSelectedRow(null);
+  };
 
   /** Another design took the editor over. */
   const takeOver = (next: Box) => {
@@ -114,8 +168,11 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr] print:block">
-      <div className="flex flex-col gap-6 self-start print:hidden">
+    // Left: the box as a whole. Middle: what it looks like. Right: the element picked.
+    <div
+      className={`grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] print:block ${custom ? 'xl:grid-cols-[19rem_minmax(0,1fr)_21rem]' : ''}`}
+    >
+      <div className="flex flex-col gap-6 print:hidden">
         <Library
           locale={locale}
           library={library}
@@ -124,7 +181,8 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
           onChange={onChange}
           onOpen={takeOver}
         />
-        <section className="card">
+        <section className="card" aria-label={t(locale, 'panel.box')}>
+          <h2 className="font-semibold">{t(locale, 'panel.box')}</h2>
           {box.template === 'carcass' ? (
             <>
               <CarcassForm
@@ -134,7 +192,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
                 errors={carcass!.errors}
                 drafts={drafts}
                 onDrafts={setDrafts}
-                onChange={(params) => onChange({ ...box, params })}
+                onChange={(params) => edit({ ...box, params })}
               />
               <button
                 type="button"
@@ -148,20 +206,29 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               <p className="muted">{t(locale, 'custom.convertHint')}</p>
             </>
           ) : (
-            <CustomForm
+            <BoxSettings
+              key={box.id}
+              locale={locale}
+              box={box}
+              errors={custom!.errors}
+              onChange={edit}
+            />
+          )}
+        </section>
+        {box.template === 'custom' && (
+          <section className="card" aria-label={t(locale, 'panel.elements')}>
+            <h2 className="font-semibold">{t(locale, 'panel.elements')}</h2>
+            <ElementList
               key={box.id}
               locale={locale}
               box={box}
               errors={custom!.errors}
               selected={selectedBoard}
-              onSelect={(id) => {
-                setSelectedBoard(id);
-                setSelectedRow(null);
-              }}
-              onChange={onChange}
+              onSelect={pick}
+              onChange={edit}
             />
-          )}
-        </section>
+          </section>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-6">
@@ -170,15 +237,13 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
             <Sketch
               locale={locale}
               box={box}
+              tools={tools}
               hideFronts={hideFronts}
               onHideFronts={setHideFronts}
               labels={labels!}
               selected={selectedBoard}
-              onSelect={(id) => {
-                setSelectedBoard(id);
-                setSelectedRow(null);
-              }}
-              onChange={onChange}
+              onSelect={pick}
+              onChange={edit}
             />
           </section>
         )}
@@ -195,9 +260,18 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
                 {t(locale, `design.view.${name}`)}
               </button>
             ))}
-            {/* A custom box has this on its drawing board, and it covers both views. */}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={openDoors}
+                onChange={(event) => setOpenDoors(event.target.checked)}
+              />
+              {t(locale, 'design.openDoors')}
+            </label>
+            {/* A custom box has these on its drawing board, and they cover both views. */}
+            {!custom && <div className="ml-auto flex gap-2">{tools}</div>}
             {!custom && (
-              <label className="check ml-auto">
+              <label className="check">
                 <input
                   type="checkbox"
                   checked={hideFronts}
@@ -211,6 +285,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
             <Suspense fallback={<div className={`${previewHeight} rounded-lg bg-slate-100`} />}>
               <Preview3D
                 boards={shown}
+                open={openDoors}
                 selected={selected}
                 view={view}
                 fallback={t(locale, 'design.noPreview')}
@@ -264,6 +339,12 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               </tbody>
             </table>
           </div>
+          {bought.size > 0 && (
+            <p className="text-sm">
+              <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
+              {[...bought].map(([item, n]) => `${n} × ${item}`).join('; ')}
+            </p>
+          )}
           {box.template === 'carcass' && box.params.back === 'groove' && (
             <p className="muted">
               {t(locale, 'design.grooveNote', {
@@ -272,6 +353,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               })}
             </p>
           )}
+          {inner && <p className="text-sm text-amber-700">{t(locale, 'design.innerNote')}</p>}
           {clashes.length > 0 && (
             <p className="text-sm text-amber-700">
               {t(locale, 'custom.overlap')}{' '}
@@ -295,6 +377,23 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
 
         <ShapeDrawings locale={locale} parts={parts} />
       </div>
+
+      {box.template === 'custom' && (
+        <section
+          className="card lg:col-start-1 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto print:hidden"
+          aria-label={t(locale, 'panel.selected')}
+        >
+          <h2 className="font-semibold">{t(locale, 'panel.selected')}</h2>
+          <ElementInspector
+            key={box.id}
+            locale={locale}
+            box={box}
+            selected={selectedBoard}
+            onSelect={pick}
+            onChange={edit}
+          />
+        </section>
+      )}
     </div>
   );
 }
