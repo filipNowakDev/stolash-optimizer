@@ -747,4 +747,10 @@ export const pl: Record<MessageId, string> = {
   'hw.tipon.door': 'Blum TIP-ON do drzwi (zawiasy bez sprężyny)',
   'hw.tipon.drawer': 'TIP-ON do szuflady',
   'hw.tipon.merivobox': 'Blum TIP-ON BLUMOTION, zestaw do MERIVOBOX',
+  'panel.materialGroup': 'Materiał z grupy',
+  'panel.group.carcass': 'Korpus',
+  'panel.group.front': 'Fronty',
+  'panel.group.back': 'Plecy',
+  'panel.madeOf': 'Wykonany z:',
+  'panel.ownFront': 'Tylko ten front',
 };

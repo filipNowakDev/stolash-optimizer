@@ -651,6 +651,22 @@ describe('Design view', () => {
     expect(screen.queryByRole('dialog', { name: 'Printable drawings' })).toBeNull();
   });
 
+  it('shows what a door is made of and overrides it on the element', () => {
+    open();
+    click('New wardrobe');
+    const pick = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    pick('Fronts: decor', 'cashmere');
+    click('Door 1');
+    expect(screen.getByRole('option', { name: 'Fronts: Laminated chipboard Cashmere' })).toBeTruthy();
+    // The override is offered on the element itself, and in the list of fronts.
+    const [onElement] = screen.getAllByRole('combobox', { name: 'Door 1: decor' }).slice(-1);
+    fireEvent.change(onElement!, { target: { value: 'graphite' } });
+    expect(
+      screen.getAllByRole('cell', { name: 'Laminated chipboard Graphite' }).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

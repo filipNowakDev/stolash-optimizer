@@ -745,6 +745,12 @@ export const en = {
   'hw.tipon.door': 'Blum TIP-ON for a door (use hinges without a closing spring)',
   'hw.tipon.drawer': 'TIP-ON for a drawer',
   'hw.tipon.merivobox': 'Blum TIP-ON BLUMOTION set for MERIVOBOX',
+  'panel.materialGroup': 'Takes the material of',
+  'panel.group.carcass': 'Body',
+  'panel.group.front': 'Fronts',
+  'panel.group.back': 'Back',
+  'panel.madeOf': 'Made of:',
+  'panel.ownFront': 'This front only',
 };
 
 export type MessageId = keyof typeof en;

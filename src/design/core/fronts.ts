@@ -56,6 +56,17 @@ export interface Dressed {
   fronts?: Record<string, FrontOptions>;
 }
 
+/** The fronts with one changed; a front with nothing of its own is forgotten. */
+export function withFront(
+  fronts: Dressed['fronts'],
+  id: string,
+  part: Partial<FrontOptions>,
+): Dressed['fronts'] {
+  const next = { ...fronts, [id]: { ...fronts?.[id], ...part } };
+  if (!next[id]!.handle && !next[id]!.surface) delete next[id];
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 const isFront = (board: Board) =>
   !board.hardware && (board.role === 'door' || board.role === 'drawerFront' || board.role === 'blind');
 

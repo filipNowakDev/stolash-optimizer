@@ -6,7 +6,11 @@ import type { CustomBox } from '../core/box';
 import { shelfStack } from '../core/stack';
 import { PATTERNS, PLAIN_MILLING, type Pattern } from '../core/finish';
 import { MillingFields } from './MillingFields';
-import { hingeOf, type Axis, type Face, type MaterialSlot } from '../core/cabinet';
+import { hingeOf, type Axis, type Board, type Face, type MaterialSlot } from '../core/cabinet';
+import { withFront } from '../core/fronts';
+import { surfacesOf } from './batch';
+import { FrontFields } from './FrontFields';
+import { namesFor } from './names';
 import { deleteBoard, setRemovable } from '../core/compartments';
 import {
   atBox,
@@ -59,6 +63,14 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
   const labels = boardLabels(locale, boards);
   const board = boards.find((b) => b.id === selected);
   if (!board) return <p className="muted">{t(locale, 'panel.nothing')}</p>;
+  const words = namesFor(locale, '', box.finish, surfacesOf(box));
+  const { materials } = words;
+  const isFront = ['door', 'drawerFront', 'blind'].includes(board.role);
+  const made =
+    words.override?.({
+      ...(board as unknown as Board),
+      surface: box.fronts?.[board.id]?.surface,
+    })?.material ?? materials[board.material];
   if (board.hardware)
     return (
       <>
@@ -183,8 +195,8 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
               onChange={(event) => change({ ...board, name: event.target.value })}
             />
           </label>
-          <label className="field">
-            {t(locale, 'role.material')}
+          <label className="field col-span-2">
+            {t(locale, 'panel.materialGroup')}
             <select
               className="input w-full"
               value={board.material}
@@ -194,11 +206,33 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
             >
               {SLOTS.map((slot) => (
                 <option key={slot} value={slot}>
-                  {t(locale, `design.material.${slot}`)}
+                  {t(locale, `panel.group.${slot}`)}
+                  {/* What that group is made of, where it has been chosen. */}
+                  {materials[slot] !== t(locale, `design.material.${slot}`) &&
+                    `: ${materials[slot]}`}
                 </option>
               ))}
             </select>
           </label>
+          <p className="col-span-2 text-sm">
+            <span className="font-semibold">{t(locale, 'panel.madeOf')}</span> {made}
+          </p>
+          {isFront && !board.hardware && (
+            <fieldset className="col-span-2 flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-semibold">{t(locale, 'panel.ownFront')}</legend>
+              <FrontFields
+                locale={locale}
+                name={labels.get(board.id)!}
+                options={box.fronts?.[board.id]}
+                drawer={board.role === 'drawerFront'}
+                onChange={(part) => {
+                  const { fronts: _, ...plain } = box;
+                  const fronts = withFront(box.fronts, board.id, part);
+                  onChange(fronts ? { ...plain, fronts } : plain);
+                }}
+              />
+            </fieldset>
+          )}
           <label className="field">
             {t(locale, 'custom.orientation')}
             <select
