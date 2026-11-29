@@ -11,6 +11,7 @@ interface Props {
   excluded: number[];
   onChange: (excluded: number[]) => void;
   onMaterial: (index: number, material: string) => void;
+  sources: { id: string; name: string }[];
 }
 
 const COLUMNS: MessageId[] = [
@@ -18,7 +19,9 @@ const COLUMNS: MessageId[] = [
   'column.thickness', 'column.quantity', 'column.edges',
 ];
 
-export function PartSelection({ locale, parts, excluded, onChange, onMaterial }: Props) {
+export function PartSelection({ locale, parts, sources, excluded, onChange, onMaterial }: Props) {
+  const several = sources.length > 1;
+  const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const out = new Set(excluded);
   const mm = (value: number | null) => (value === null ? '' : formatNumber(locale, value));
 
@@ -49,6 +52,7 @@ export function PartSelection({ locale, parts, excluded, onChange, onMaterial }:
               {COLUMNS.map((id) => (
                 <th key={id}>{t(locale, id)}</th>
               ))}
+              {several && <th>{t(locale, 'sources.source')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -82,6 +86,7 @@ export function PartSelection({ locale, parts, excluded, onChange, onMaterial }:
                 <td>{mm(part.thickness)}</td>
                 <td>{part.quantity}</td>
                 <td>{describeEdges(locale, part)}</td>
+                {several && <td className="whitespace-nowrap">{sourceName.get(part.source!)}</td>}
               </tr>
             ))}
           </tbody>

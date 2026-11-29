@@ -60,6 +60,8 @@ export interface Part {
   width: number;
   quantity: number;
   edges: Edges;
+  /** Which file or design it came from, when there are several. */
+  source?: string;
 }
 
 /** null is the default edge label, resolved at render time. */

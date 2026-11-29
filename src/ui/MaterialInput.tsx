@@ -20,7 +20,7 @@ export function MaterialInput({ label, value, placeholder, list, onCommit }: Pro
 
   return (
     <input
-      className="input w-full min-w-48 py-0.5"
+      className="input w-full min-w-60 py-0.5"
       aria-label={label}
       list={list}
       placeholder={placeholder}

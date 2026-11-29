@@ -10,13 +10,14 @@ import { detectLocale, t, type Locale } from '../i18n';
 import { LocalLibrary, type LibraryStore } from '../store/LibraryStore';
 import type { ProjectStore } from '../store/ProjectStore';
 import { ColumnsTab, type Draft } from './ColumnsTab';
+import { SourceList } from './SourceList';
 import { GenerateBar, type GenerateState } from './GenerateBar';
 import { HeaderMenu } from './HeaderMenu';
 import { ImportCard } from './ImportCard';
 import { Materials, suggestedGrain } from './Materials';
 import { PartSelection } from './PartSelection';
 import { Results } from './Results';
-import type { Session, Snapshot } from './session';
+import { withoutSource, withSource, type Session, type Snapshot, type Source } from './session';
 import { SettingsPanel, type SettingsGroup } from './SettingsPanel';
 import { loadSolver } from './solver';
 import { Tabs, type TabItem } from './Tabs';
@@ -51,7 +52,8 @@ export function App({ store, library: given }: Props) {
   );
   const [settings, setSettings] = useState<Settings>(() => store.loadSettings());
   const [session, changeSession] = useState<Session | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  /** The source whose columns are shown. */
+  const [columnsOf, setColumnsOf] = useState<string | null>(null);
   const [tab, setTab] = useState<SetupTab>('elements');
   const [resets, setResets] = useState(0);
   const [page, setPage] = useState<'cutLists' | 'design'>('cutLists');
@@ -78,48 +80,55 @@ export function App({ store, library: given }: Props) {
     void store.saveSettings(next);
   };
 
-  /** Reads the parts out of a table. Results appear only after Generate. */
-  const read = (next: Draft, grain: Record<string, boolean>) => {
-    setDraft(next);
-    if (!isMapComplete(next.map)) {
-      changeSession(null);
-      setTab('columns');
-      return;
-    }
-    const { parts, skipped } = parseRows(next.table, next.map);
-    changeSession({
-      parts,
-      skipped,
-      excluded: [],
-      grainLock: suggestedGrain(parts, grain),
-      doubledGroups: {},
-      generated: null,
-    });
+  /** Reads the parts out of a source's table. Results appear only after Generate. */
+  const read = (id: string, name: string, draft: Draft) => {
+    const complete = isMapComplete(draft.map);
+    const { parts, skipped } = complete
+      ? parseRows(draft.table, draft.map)
+      : { parts: [], skipped: [] };
+    changeSession((before) => withSource(before, { id, name, draft, skipped }, parts));
+    setColumnsOf(id);
+    if (!complete) setTab('columns');
   };
 
   /** The user changed what the parts are made of. */
   const changeParts = (parts: Part[], grain = session!.grainLock) =>
     changeSession({ ...session!, parts, grainLock: suggestedGrain(parts, grain) });
 
-  const load = (table: Table, encoding: Encoding | null) => {
+  /** Adds a file to the job; the same file name again replaces it. */
+  const load = (table: Table, encoding: Encoding | null, file: string | null) => {
     setTab('elements');
-    read({ table, encoding, ...proposeMap(table, store.loadColumnMap()) }, {});
+    const name = file ?? t(locale, 'sources.pasted');
+    read(file === null ? `paste:${crypto.randomUUID()}` : `file:${file}`, name, {
+      table,
+      encoding,
+      ...proposeMap(table, store.loadColumnMap()),
+    });
   };
 
-  /** A designed cabinet replaces the part list, as a file does. */
+  /** A designed box joins the job as a file does. */
   const loadDesign = (parts: Part[], grainLock: Record<string, boolean>) => {
-    setDraft(null);
-    changeSession({
-      parts,
-      skipped: [],
-      excluded: [],
-      grainLock,
-      doubledGroups: {},
-      generated: null,
-    });
+    const name = `${t(locale, 'nav.design')}: ${box.name.trim() || t(locale, 'sources.box')}`;
+    changeSession((before) =>
+      withSource(
+        before,
+        { id: `design:${box.id}`, name, draft: null, skipped: [] },
+        parts,
+        grainLock,
+      ),
+    );
     setTab('elements');
     setPage('cutLists');
   };
+
+  const sources: Source[] = session?.sources ?? [];
+  const shownColumns =
+    sources.find((s) => s.id === columnsOf && s.draft) ?? sources.find((s) => s.draft);
+  const skipped = sources.flatMap((source) =>
+    source.skipped.map((row) =>
+      sources.length > 1 ? { ...row, text: `${source.name}: ${row.text}` } : row,
+    ),
+  );
 
   const generated = session?.generated;
   const state: GenerateState = !session
@@ -133,7 +142,8 @@ export function App({ store, library: given }: Props) {
           : 'stale';
 
   const generate = () => {
-    if (draft) void store.saveColumnMap(draft.map);
+    const latest = [...sources].reverse().find((s) => s.draft);
+    if (latest) void store.saveColumnMap(latest.draft!.map);
     scrollToResults.current = true;
     changeSession({ ...session!, generated: snapshot(session!, settings), version: undefined });
   };
@@ -213,6 +223,7 @@ export function App({ store, library: given }: Props) {
           <PartSelection
             locale={locale}
             parts={session.parts}
+            sources={session.sources}
             excluded={session.excluded}
             onChange={(excluded) => changeSession({ ...session, excluded })}
             onMaterial={(index, material) =>
@@ -254,12 +265,35 @@ export function App({ store, library: given }: Props) {
       id: 'columns',
       label: t(locale, 'setup.tab.columns'),
       content: () =>
-        draft ? (
-          <ColumnsTab
-            locale={locale}
-            draft={draft}
-            onChange={(map) => read({ ...draft, map }, session?.grainLock ?? {})}
-          />
+        shownColumns ? (
+          <div className="flex flex-col gap-3">
+            {sources.filter((s) => s.draft).length > 1 && (
+              <label className="flex items-center gap-2 text-sm">
+                {t(locale, 'sources.source')}
+                <select
+                  className="input"
+                  value={shownColumns.id}
+                  onChange={(event) => setColumnsOf(event.target.value)}
+                >
+                  {sources
+                    .filter((s) => s.draft)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            <ColumnsTab
+              key={shownColumns.id}
+              locale={locale}
+              draft={shownColumns.draft!}
+              onChange={(map) =>
+                read(shownColumns.id, shownColumns.name, { ...shownColumns.draft!, map })
+              }
+            />
+          </div>
         ) : session ? (
           <p className="muted">{t(locale, 'design.loaded')}</p>
         ) : (
@@ -303,10 +337,7 @@ export function App({ store, library: given }: Props) {
               changeSettings({ ...FACTORY_SETTINGS });
               setResets((n) => n + 1);
             }}
-            onClearSession={() => {
-              setDraft(null);
-              changeSession(null);
-            }}
+            onClearSession={() => changeSession(null)}
           />
         </div>
       </header>
@@ -333,19 +364,13 @@ export function App({ store, library: given }: Props) {
             </h2>
             <ImportCard locale={locale} onLoad={load} />
             {session && (
-              <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="badge">
-                  {t(locale, 'import.loaded', { n: session.parts.length })}
-                </span>
-                {draft?.formatek && <span className="badge">{t(locale, 'import.profile')}</span>}
-                {draft?.tektonis && <span className="badge">{t(locale, 'import.tektonis')}</span>}
-                {draft?.encoding && <span className="muted">{draft.encoding}</span>}
-                {session.skipped.length > 0 && (
-                  <span className="text-amber-700">
-                    {t(locale, 'results.skipped', { n: session.skipped.length })}
-                  </span>
-                )}
-              </p>
+              <SourceList
+                locale={locale}
+                sources={session.sources}
+                parts={session.parts}
+                onRemove={(id) => changeSession(withoutSource(session, id))}
+                onClear={() => changeSession(null)}
+              />
             )}
           </section>
 
@@ -394,7 +419,7 @@ export function App({ store, library: given }: Props) {
               locale={locale}
               settings={generated.settings}
               result={result}
-              skipped={session.skipped}
+              skipped={skipped}
               doubled={session.doubledGroups}
               onDoubledChange={(doubledGroups) => changeSession({ ...session, doubledGroups })}
             />

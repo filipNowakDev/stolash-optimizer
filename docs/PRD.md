@@ -661,3 +661,5 @@ v1 ends at local calculation and export, in both languages. The cloud phase will
 
 **Materials** of a loaded list can be changed: per element in the element list, or for every element of a material on the Materials tab. The grain choice follows a new name. Results shown are out of date until Generate is pressed again. Changes live in the session only, like the list itself.
 
+**Several sources in one job.** Loading adds to the job instead of replacing it: several files at once or one after another, pasted tables, and boxes from the designer, in any mix of formats. A file with the name of a loaded one, and a box already added, are read again in place. Each source is listed with its row count and can be removed; with more than one, the element list has a Source column and skipped rows name their source. Columns are mapped per source. Equal material names share cutting; differing names for one board are merged by renaming the material.
+

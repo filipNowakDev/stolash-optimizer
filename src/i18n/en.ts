@@ -467,6 +467,14 @@ export const en = {
   'fill.join.top': 'Join with the one above',
   'fill.cut.x': 'Cut out, box narrower',
   'fill.cut.y': 'Cut out, box lower',
+  'sources.title': 'Loaded sources',
+  'sources.source': 'Source',
+  'sources.pasted': 'Pasted text',
+  'sources.box': 'box',
+  'sources.rows': '{n} rows',
+  'sources.hint': 'Load more files to add them to this job.',
+  'sources.clear': 'Remove all',
+  'sources.remove': 'Remove {name}',
 };
 
 export type MessageId = keyof typeof en;

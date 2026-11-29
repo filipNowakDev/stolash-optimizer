@@ -469,4 +469,12 @@ export const pl: Record<MessageId, string> = {
   'fill.join.top': 'Połącz z górną',
   'fill.cut.x': 'Wytnij, bryła węższa',
   'fill.cut.y': 'Wytnij, bryła niższa',
+  'sources.title': 'Wczytane źródła',
+  'sources.source': 'Źródło',
+  'sources.pasted': 'Wklejony tekst',
+  'sources.box': 'bryła',
+  'sources.rows': 'wierszy: {n}',
+  'sources.hint': 'Wczytaj kolejne pliki, aby dodać je do tego zlecenia.',
+  'sources.clear': 'Usuń wszystkie',
+  'sources.remove': 'Usuń: {name}',
 };

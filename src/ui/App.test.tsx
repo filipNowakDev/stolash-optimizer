@@ -586,6 +586,10 @@ describe('Design view', () => {
 });
 
 describe('changing the material of listed elements', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
   it('changes one element, or all of a material', () => {
     render(<App store={new LocalStore(localStorage)} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
@@ -609,6 +613,55 @@ describe('changing the material of listed elements', () => {
     commit(screen.getByRole('textbox', { name: 'Material: Oak' }), 'Walnut');
     fireEvent.click(screen.getByRole('tab', { name: /^Elements/ }));
     expect([value('Material 1 Side'), value('Material 2 Shelf')]).toEqual(['Walnut', 'Birch']);
+  });
+});
+
+describe('several sources in one job', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+  const paste = (text: string) => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: { value: text },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+  };
+  const rows = () => screen.getByRole('tabpanel').querySelectorAll('tbody tr').length;
+
+  it('adds files and designs, names each element\'s source and removes one', async () => {
+    render(<App store={new LocalStore(localStorage)} />);
+    const file = (name: string, text: string) =>
+      new File([text], name, { type: 'text/csv' });
+    const input = document.querySelector('input[type=file]')!;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          file('a.csv', 'name;material;length;width;quantity\nSide;Oak;700;300;2\n'),
+          file('b.csv', 'name;material;length;width;quantity\nShelf;Oak;500;280;1\nTop;Oak;500;300;1\n'),
+        ],
+      },
+    });
+    expect(await screen.findByText('Rows loaded: 3')).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'a.csv' })).toBeTruthy();
+    expect(screen.getAllByRole('cell', { name: 'b.csv' })).toHaveLength(2);
+
+    // Leaving one out survives another source arriving.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include 2 Shelf' }));
+    paste('name;material;length;width;quantity\nBack;Hdf;600;500;1\n');
+    expect(screen.getByText('Rows loaded: 4')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Elements (3/4)' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make cut lists' }));
+    expect(screen.getAllByRole('cell', { name: 'Design: box' }).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove b.csv' }));
+    expect(screen.queryByRole('cell', { name: 'b.csv' })).toBeNull();
+    expect(screen.getByRole('cell', { name: 'a.csv' })).toBeTruthy();
+    expect(rows()).toBeGreaterThan(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+    expect(screen.queryByText(/Rows loaded/)).toBeNull();
   });
 });
 

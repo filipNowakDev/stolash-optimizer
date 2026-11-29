@@ -4,7 +4,8 @@ import { t, type Locale } from '../i18n';
 
 interface Props {
   locale: Locale;
-  onLoad: (table: Table, encoding: Encoding | null) => void;
+  /** `file` is null for pasted text. */
+  onLoad: (table: Table, encoding: Encoding | null, file: string | null) => void;
 }
 
 export function ImportCard({ locale, onLoad }: Props) {
@@ -12,16 +13,18 @@ export function ImportCard({ locale, onLoad }: Props) {
   const [empty, setEmpty] = useState(false);
   const [over, setOver] = useState(false);
 
-  const load = (text: string, encoding: Encoding | null) => {
+  const load = (text: string, encoding: Encoding | null, file: string | null) => {
     const table = readTable(text);
     setEmpty(table.rows.length === 0);
-    if (table.rows.length > 0) onLoad(table, encoding);
+    if (table.rows.length > 0) onLoad(table, encoding, file);
   };
 
-  const loadFile = async (file: File | undefined) => {
-    if (!file) return;
-    const { text, encoding } = decodeFile(await file.arrayBuffer());
-    load(text, encoding);
+  const loadFiles = async (files: File[]) => {
+    // One after another, so that they are listed in the order given.
+    for (const file of files) {
+      const { text, encoding } = decodeFile(await file.arrayBuffer());
+      load(text, encoding, file.name);
+    }
   };
 
   return (
@@ -37,7 +40,7 @@ export function ImportCard({ locale, onLoad }: Props) {
           onDrop={(event) => {
             event.preventDefault();
             setOver(false);
-            void loadFile(event.dataTransfer.files[0]);
+            void loadFiles([...event.dataTransfer.files]);
           }}
         >
           <span aria-hidden="true" className="text-3xl text-indigo-500">
@@ -47,9 +50,10 @@ export function ImportCard({ locale, onLoad }: Props) {
           <input
             type="file"
             accept=".csv,.txt"
+            multiple
             className="sr-only"
             onChange={(event) => {
-              void loadFile(event.target.files?.[0]);
+              void loadFiles([...(event.target.files ?? [])]);
               // Lets the same file be chosen again.
               event.target.value = '';
             }}
@@ -68,7 +72,7 @@ export function ImportCard({ locale, onLoad }: Props) {
             className="btn"
             disabled={paste.trim() === ''}
             onClick={() => {
-              load(paste, null);
+              load(paste, null, null);
               setPaste('');
             }}
           >
