@@ -89,10 +89,12 @@ function projectOf(locale: Locale, composition: Composition, title: string): Pro
   const front = Math.max(...resolved.map((r) => r.position.z + r.size.z));
   const across = east - west;
 
+  /** Box by box, so that one's doors never meet another's drawers. */
+  const bought = (how: Drill) =>
+    mergeRows(resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, how.joint)));
+
   const lead = (project: string, sheet: (n: number) => string, how: Drill) => {
-    const hardware = mergeRows(
-      resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, how.joint)),
-    );
+    const hardware = bought(how);
     const whose = `${t(locale, 'drawings.project')}: ${project.trim() || title}`;
     const block = (name: string, scale: number, n: number) => (
       <TitleBlock
@@ -278,7 +280,7 @@ function projectOf(locale: Locale, composition: Composition, title: string): Pro
     );
   };
 
-  return { key: composition.id, title, boxes, lead: { pages: 3, render: lead } };
+  return { key: composition.id, title, boxes, hardware: bought, lead: { pages: 3, render: lead } };
 }
 
 export default function CompositionDrawings({ locale, compositions, onClose }: Props) {

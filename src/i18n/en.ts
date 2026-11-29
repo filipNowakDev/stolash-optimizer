@@ -885,6 +885,7 @@ export const en = {
   'hw.dowels': 'dowel',
   'hw.pins': 'shelf support',
   'drawings.ticked': 'Drawings for the ticked',
+  'drawings.shopping': 'To buy, all together',
 };
 
 export type MessageId = keyof typeof en;

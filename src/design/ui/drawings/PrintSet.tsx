@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { t, type Locale } from '../../../i18n';
 import { JOINTS, type Joint } from '../../core/drilling';
 import { useDefaults } from '../defaultsContext';
+import { mergeRows, type HardwareRow } from '../hardware';
+import { HardwareTable } from '../HardwareTable';
 import { boxPages, BoxSheets, type BoxDrawing, type Drill } from './BoxSheets';
 
 /** The sheets of one project: a box, or a composition. */
@@ -13,6 +15,8 @@ export interface Project {
   /** What it is called to begin with, as the composition's name. */
   title: string;
   boxes: BoxDrawing[];
+  /** What the whole of it takes besides boards. */
+  hardware?: (drill: Drill) => HardwareRow[];
   /** Sheets before those of the boxes, and how many there are. */
   lead?: {
     pages: number;
@@ -48,7 +52,11 @@ export function PrintSet({ locale, projects, onClose }: Props) {
 
   const drill: Drill = { joint, grid, adjust };
   // Sheets are numbered through the whole set, so that a loose one can be put back.
-  let total = 0;
+  // What to buy for everything printed opens the set.
+  const shopping = projects.some((project) => project.hardware)
+    ? mergeRows(projects.flatMap((project) => project.hardware?.(drill) ?? []))
+    : [];
+  let total = shopping.length > 0 ? 1 : 0;
   const placed = projects.map((project) => {
     const start = total;
     total += project.lead?.pages ?? 0;
@@ -109,6 +117,16 @@ export function PrintSet({ locale, projects, onClose }: Props) {
       </div>
 
       <div className="mx-auto flex max-w-6xl flex-col gap-4 print:block print:max-w-none">
+        {shopping.length > 0 && (
+          <section className="sheet bg-white p-6 text-sm" aria-label={t(locale, 'drawings.shopping')}>
+            <h2 className="mb-2 font-semibold">{t(locale, 'drawings.shopping')}</h2>
+            <p className="mb-2">
+              {projects.map((p) => (single ? (typed ?? p.title) : p.title)).join(', ')} · {sheet(1)}
+            </p>
+            <HardwareTable locale={locale} rows={shopping} />
+          </section>
+        )}
+
         {placed.map(({ project, start, boxes }) => {
           const name = single ? (typed ?? project.title) : project.title;
           return (

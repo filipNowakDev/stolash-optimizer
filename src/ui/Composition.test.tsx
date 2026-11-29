@@ -84,6 +84,15 @@ describe('Composition', () => {
     expect(within(set).getAllByRole('region', { name: 'Composition from the front' })).toHaveLength(2);
     const total = set.querySelectorAll('.sheet').length;
     expect(set.textContent).toContain(`sheet ${total} of ${total}`);
+    // One list of everything to buy opens the set, summed over both.
+    const first = set.querySelector('.sheet') as HTMLElement;
+    expect(first.getAttribute('aria-label')).toBe('To buy, all together');
+    const row = within(first).getByRole('cell', { name: 'confirmat screw' }).closest('tr')!;
+    const own = within(set).getAllByRole('region', { name: 'Boxes of the composition' });
+    const each = own.map((section) =>
+      Number(within(section).getByRole('cell', { name: 'confirmat screw' }).closest('tr')!.lastElementChild!.textContent),
+    );
+    expect(Number(row.lastElementChild!.textContent)).toBe(each[0]! + each[1]!);
     // Each keeps its own name, so there is no field to rename them all by.
     expect(within(set).queryByLabelText('Project')).toBeNull();
   });

@@ -887,4 +887,5 @@ export const pl: Record<MessageId, string> = {
   'hw.dowels': 'kołek',
   'hw.pins': 'podpórka półki',
   'drawings.ticked': 'Rysunki zaznaczonych',
+  'drawings.shopping': 'Do kupienia, razem',
 };

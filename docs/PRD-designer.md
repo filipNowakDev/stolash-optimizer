@@ -572,7 +572,7 @@ The composition's plinth may have a material of its own (decor, kind, name, colo
 
 The composition has its own printable set: how it stands from the front (box numbers, widths, overall size) and from above (wall, plinth, overall width and depth), a list of the boxes with their sizes, the plinth's pieces and the hardware for all of it, then each box's sheets as printed from its design. Boxes of one design are drawn once, saying which numbers they are and how many. Sheets are numbered through the whole set.
 
-Ticked compositions can be printed together: each with its own overview and box sheets under its own name, numbered through the one set.
+Ticked compositions can be printed together: each with its own overview and box sheets under its own name, numbered through the one set. A composition set, of one or several, opens with a sheet of everything to buy besides boards, summed over all of it.
 
 ### Hardware table
 
