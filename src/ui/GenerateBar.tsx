@@ -1,4 +1,5 @@
 import { t, type Locale, type MessageId } from '../i18n';
+import { Spinner } from './Spinner';
 
 export type GenerateState = 'noFile' | 'noElements' | 'ready' | 'stale' | 'current';
 
@@ -22,24 +23,28 @@ const TONE: Record<GenerateState, string> = {
 export function GenerateBar({
   locale,
   state,
+  busy,
   onGenerate,
 }: {
   locale: Locale;
   state: GenerateState;
+  /** The lists are being worked out. */
+  busy: boolean;
   onGenerate: () => void;
 }) {
   return (
     <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
       <p role="status" className={`text-sm ${TONE[state]}`}>
-        {t(locale, `generate.hint.${state}`)}
+        {t(locale, busy ? 'generate.busy' : `generate.hint.${state}`)}
       </p>
       <button
         type="button"
-        className="btn btn-primary px-8 py-3 text-base"
-        disabled={state !== 'ready' && state !== 'stale'}
+        className="btn btn-primary gap-2 px-8 py-3 text-base"
+        disabled={busy || (state !== 'ready' && state !== 'stale')}
         onClick={onGenerate}
       >
-        {t(locale, BUTTON[state])}
+        {busy && <Spinner />}
+        {t(locale, busy ? 'generate.busy' : BUTTON[state])}
       </button>
     </div>
   );

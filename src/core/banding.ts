@@ -2,7 +2,12 @@
 import type { Edge, EdgeLabel, PartException, ReasonId, Settings, Strip } from './types';
 
 /** Exceptions the wholesaler makes whole. The rest cannot be ordered as they are. */
-export const WHOLE_REASONS: ReasonId[] = ['finishedPart', 'adjacentEdges', 'mixedEdgeProducts'];
+export const WHOLE_REASONS: ReasonId[] = [
+  'finishedPart',
+  'adjacentEdges',
+  'mixedEdgeProducts',
+  'narrowEnds',
+];
 
 export interface Banding {
   /** null is the default edge label. */

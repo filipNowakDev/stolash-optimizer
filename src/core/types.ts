@@ -11,7 +11,8 @@ export type ReasonId =
   | 'longerThanBoard'
   | 'adjacentEdges'
   | 'finishedPart'
-  | 'mixedEdgeProducts';
+  | 'mixedEdgeProducts'
+  | 'narrowEnds';
 
 export type StripFlag = 'short' | 'narrow' | 'doubled' | 'acrossGrain' | 'trimTight';
 
@@ -19,10 +20,17 @@ export type StripFlag = 'short' | 'narrow' | 'doubled' | 'acrossGrain' | 'trimTi
 export const ALGORITHMS = ['highs', 'optimized', 'ffd'] as const;
 export type Algorithm = (typeof ALGORITHMS)[number];
 
+export interface BoardSize {
+  length: number;
+  width: number;
+}
+
 export interface Settings {
   algorithm: Algorithm;
   maxLength: number;
   maxWidth: number;
+  /** Materials sold in another size than the usual, by name. */
+  boardSizes?: Record<string, BoardSize>;
   sawKerf: number;
   trimAllowance: number;
   /**
@@ -60,6 +68,8 @@ export interface Part {
   width: number;
   quantity: number;
   edges: Edges;
+  /** Which file or design it came from, when there are several. */
+  source?: string;
 }
 
 /** null is the default edge label, resolved at render time. */

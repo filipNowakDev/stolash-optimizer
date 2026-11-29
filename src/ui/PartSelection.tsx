@@ -1,6 +1,8 @@
 import type { Part } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
 import { formatNumber, materialName } from './format';
+import { MaterialSelect } from './MaterialSelect';
+import { ExportParts } from './ExportParts';
 import { describeEdges } from './tables';
 
 interface Props {
@@ -9,6 +11,8 @@ interface Props {
   /** Indexes of the parts left out of the cut lists. */
   excluded: number[];
   onChange: (excluded: number[]) => void;
+  onMaterial: (index: number, material: string) => void;
+  sources: { id: string; name: string }[];
 }
 
 const COLUMNS: MessageId[] = [
@@ -16,8 +20,11 @@ const COLUMNS: MessageId[] = [
   'column.thickness', 'column.quantity', 'column.edges',
 ];
 
-export function PartSelection({ locale, parts, excluded, onChange }: Props) {
+export function PartSelection({ locale, parts, sources, excluded, onChange, onMaterial }: Props) {
+  const several = sources.length > 1;
+  const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const out = new Set(excluded);
+  const materials = [...new Set(parts.map((p) => p.material))].filter(Boolean);
   const mm = (value: number | null) => (value === null ? '' : formatNumber(locale, value));
 
   return (
@@ -32,7 +39,11 @@ export function PartSelection({ locale, parts, excluded, onChange }: Props) {
         <span className="muted">
           {t(locale, 'parts.title', { n: parts.length - out.size, total: parts.length })}
         </span>
+        <span className="ml-auto">
+          <ExportParts locale={locale} parts={parts.filter((_, i) => !out.has(i))} sources={sources} />
+        </span>
       </div>
+      <p className="muted">{t(locale, 'parts.materialHint')}</p>
       <div className="max-h-96 overflow-auto">
         <table className="data w-full">
           <thead>
@@ -41,6 +52,7 @@ export function PartSelection({ locale, parts, excluded, onChange }: Props) {
               {COLUMNS.map((id) => (
                 <th key={id}>{t(locale, id)}</th>
               ))}
+              {several && <th>{t(locale, 'sources.source')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -59,12 +71,22 @@ export function PartSelection({ locale, parts, excluded, onChange }: Props) {
                   />
                 </td>
                 <td>{part.name}</td>
-                <td>{materialName(locale, part.material)}</td>
+                <td>
+                  <MaterialSelect
+                    locale={locale}
+                    label={`${t(locale, 'column.material')} ${i + 1} ${part.name}`.trim()}
+                    value={part.material}
+                    materials={materials}
+                    placeholder={materialName(locale, '')}
+                    onCommit={(material) => onMaterial(i, material)}
+                  />
+                </td>
                 <td>{mm(part.length)}</td>
                 <td>{mm(part.width)}</td>
                 <td>{mm(part.thickness)}</td>
                 <td>{part.quantity}</td>
                 <td>{describeEdges(locale, part)}</td>
+                {several && <td className="whitespace-nowrap">{sourceName.get(part.source!)}</td>}
               </tr>
             ))}
           </tbody>

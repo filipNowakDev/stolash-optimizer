@@ -1,9 +1,13 @@
-import { WHOLE_REASONS } from '../core/banding';
+import { materialSize } from '../core/settings';
+import { banding, WHOLE_REASONS } from '../core/banding';
+import { typeKey, type BoardType } from '../core/boardTypes';
 import type { Result } from '../core/job';
 import type { Part, PartException, Settings } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { Banding } from './drawing';
 import { edgeName, formatNumber, materialName } from './format';
+import { typeName } from './OrderReport';
+
 
 const quantity = (items: PartException[]) => items.reduce((sum, e) => sum + e.part.quantity, 0);
 
@@ -12,13 +16,26 @@ export function WhoDoesWhat({
   locale,
   settings,
   result,
+  types,
+  selfCut,
 }: {
   locale: Locale;
   settings: Settings;
+  /** With what is ordered only; its strips are all there still. */
   result: Result;
+  types: BoardType[];
+  selfCut: string[];
 }) {
+  const bought = types.filter((type) => selfCut.includes(type.key) && type.boards.length > 0);
   const whole = result.exceptions.filter((e) => WHOLE_REASONS.includes(e.reason));
   const rest = result.exceptions.filter((e) => !WHOLE_REASONS.includes(e.reason));
+  // Only what the wholesaler is asked to band: nothing on boards bought whole.
+  const bands = banding(
+    result.strips.filter((s) => !selfCut.includes(typeKey(s.material, s.thickness))),
+    result.exceptions,
+    settings,
+  );
+  const banded = bands.reduce((sum, b) => sum + b.strips + b.whole, 0);
   const strips = result.rows.reduce((sum, row) => sum + row.quantity, 0);
   const pieces = result.strips.reduce((sum, strip) => sum + strip.pieces.length, 0);
   const rips = result.strips.filter((s) => s.flags.includes('doubled')).length / 2;
@@ -39,17 +56,25 @@ export function WhoDoesWhat({
         <strong>{t(locale, 'who.wholesaler')}:</strong>{' '}
         {t(locale, 'who.ordered', { strips, whole: quantity(whole) })}
       </p>
+      {bought.length > 0 && (
+        <p>
+          <strong>{t(locale, 'who.boughtWhole')}:</strong>{' '}
+          {bought
+            .map((type) => `${typeName(locale, type)}: ${t(locale, 'report.count', { n: type.boards.length })}`)
+            .join('; ')}
+        </p>
+      )}
       <p>
         <strong>{t(locale, 'who.you')}:</strong> {t(locale, 'who.cut', { pieces, rips })}
       </p>
-      {result.banding.length > 0 && (
+      {bands.length > 0 && (
         <div>
           <p>
             <strong>{t(locale, 'banding.total')}:</strong>{' '}
-            {formatNumber(locale, result.metrics.banding / 1000, 2)} m
+            {formatNumber(locale, banded / 1000, 2)} m
           </p>
           <ul className="list-disc pl-5 text-sm">
-            {result.banding.map(({ label, strips, whole }) => (
+            {bands.map(({ label, strips, whole }) => (
               <li key={label ?? ''}>
                 {t(locale, 'banding.product', {
                   name: edgeName(locale, settings, label),
@@ -69,7 +94,7 @@ export function WhoDoesWhat({
           <div className="flex flex-wrap gap-4">
             {whole.map((item, i) => (
               <figure key={i} className="w-56 break-inside-avoid">
-                <ElementDrawing part={item.part} longest={settings.maxLength} />
+                <ElementDrawing part={item.part} longest={materialSize(settings, item.part.material).length} />
                 <figcaption className="text-sm">{describe(item)}</figcaption>
               </figure>
             ))}

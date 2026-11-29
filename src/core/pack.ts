@@ -40,7 +40,7 @@ export function pack(
 
   const groups = new Map<string, Candidate[]>();
   for (const candidate of candidates) {
-    if (candidate.pieceLength > boardSize(settings, candidate.crossCut).length) {
+    if (candidate.pieceLength > boardSize(settings, candidate.crossCut, candidate.part.material).length) {
       result.exceptions.push({ part: candidate.part, reason: 'longerThanBoard' });
       continue;
     }
@@ -52,7 +52,7 @@ export function pack(
 
   for (const [key, group] of groups) {
     const head = group[0]!;
-    const boardLength = boardSize(settings, head.crossCut).length;
+    const boardLength = boardSize(settings, head.crossCut, head.part.material).length;
     const usable = um(boardLength - trimAllowance);
     const isShort = (used: number) => shortStrips && used < shortStripRatio * usable - 1e-6;
     const orderUm = (used: number) =>

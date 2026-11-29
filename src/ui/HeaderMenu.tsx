@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LOCALE_NAMES, t, type Locale } from '../i18n';
 
 interface Props {
@@ -6,10 +6,24 @@ interface Props {
   onLocaleChange: (locale: Locale) => void;
   onResetPreferences: () => void;
   onClearSession: () => void;
+  onOpenDefaults: () => void;
+  onSaveWorkspace: () => void;
+  /** Resolves to what to tell the user, or null when called off. */
+  onOpenWorkspace: (file: File) => Promise<string | null>;
 }
 
-export function HeaderMenu({ locale, onLocaleChange, onResetPreferences, onClearSession }: Props) {
+export function HeaderMenu({
+  locale,
+  onLocaleChange,
+  onResetPreferences,
+  onClearSession,
+  onOpenDefaults,
+  onSaveWorkspace,
+  onOpenWorkspace,
+}: Props) {
   const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
 
   const run = (action: () => void) => () => {
     action();
@@ -37,6 +51,37 @@ export function HeaderMenu({ locale, onLocaleChange, onResetPreferences, onClear
                 {LOCALE_NAMES[code]}
               </button>
             ))}
+          </fieldset>
+          <button type="button" className="btn" onClick={run(onOpenDefaults)}>
+            {t(locale, 'defaults.open')}
+          </button>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="muted mb-1">{t(locale, 'backup.title')}</legend>
+            <p className="muted">{t(locale, 'backup.hint')}</p>
+            <button type="button" className="btn" onClick={run(onSaveWorkspace)}>
+              {t(locale, 'backup.save')}
+            </button>
+            <button type="button" className="btn" onClick={() => picker.current!.click()}>
+              {t(locale, 'backup.restore')}
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              aria-label={t(locale, 'backup.file')}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // The same file may be picked again.
+                event.target.value = '';
+                if (file) void onOpenWorkspace(file).then(setMessage);
+              }}
+            />
+            {message && (
+              <p role="status" className="muted">
+                {message}
+              </p>
+            )}
           </fieldset>
           <button type="button" className="btn" onClick={run(onResetPreferences)}>
             {t(locale, 'menu.resetPreferences')}

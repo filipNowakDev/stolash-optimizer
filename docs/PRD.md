@@ -130,7 +130,7 @@ Number format on screen, in print, and in the clipboard:
 
 CSV is UTF-8 with BOM in both locales, so Excel keeps Polish characters in imported names. Internal math stays in millimeters as JS numbers. Locale affects display and export text only.
 
-Stable reason ids (translated at render time): `badDimension`, `badQuantity`, `unknownEdge`, `nonPositiveWidth`, `widthExceedsBoard`, `longerThanBoard`, `adjacentEdges`, `finishedPart`, `mixedEdgeProducts`, `shortStrip`, `narrowStrip`, `doubledStrip`, `acrossGrain`, `trimTight`.
+Stable reason ids (translated at render time): `badDimension`, `badQuantity`, `unknownEdge`, `nonPositiveWidth`, `widthExceedsBoard`, `longerThanBoard`, `adjacentEdges`, `finishedPart`, `mixedEdgeProducts`, `narrowEnds`, `shortStrip`, `narrowStrip`, `doubledStrip`, `acrossGrain`, `trimTight`.
 
 ## 8. Preferences
 
@@ -316,6 +316,7 @@ Suggestion from the name, which the user can override:
 
 - Off when the name contains, ignoring case and Polish diacritics: `bial`, `szar`, `czarn`, `gladk`, `uni`, `jednolit`, `kolor`, `white`, `grey`, `gray`, `black`, `solid`, `color`, `colour`, `lustr`, `mirror`, `szkl`, `glass`. The Polish entries are word stems, so `biały`, `biała` and `białe` all match.
 - On otherwise, including unknown decors. The safer default is to keep grain.
+- Wood wins over colour: a name containing a wood or wooden board (`dab`, `oak`, `orzech`, `jesion`, `buk`, `sosn`, `brzoz`, `sonoma`, `artisan`, `fornir`, `sklejk`, `stolarsk` and the like) keeps grain even when it also says `szary` or `biały`.
 
 The choice is stored in the session.
 
@@ -561,7 +562,7 @@ First every board to scale, with its parts labelled by strip number, length, wid
 
 ### Who does what
 
-The wholesaler delivers every strip, banded or not, and the elements that come whole (`finishedPart`, `adjacentEdges`, `mixedEdgeProducts`). The shop crosscuts parts from the strips and rips double strips. The cut map starts with those counts, the total edge banding length and its split per edge product between strips and whole elements (a strip counts its whole order length for each banded side; no allowance is added), a drawing of each whole element, and a list of anything that is neither (too long, too wide, no width left). Drawings show a blue outline around what is delivered and a red dashed line for each shop cut, and every strip says in words who does what.
+The wholesaler delivers every strip, banded or not, and the elements that come whole (`finishedPart`, `adjacentEdges`, `mixedEdgeProducts`, `narrowEnds`). **Whole elements are laid on the boards beside the strips** (their material and thickness, grain along the board; turned only when the material has no grain lock and they fit no other way), so they count towards the boards needed; they are drawn there by name without a strip number, and are never in the strip order. One too big for any board stays on its list only. The shop crosscuts parts from the strips and rips double strips. The cut map starts with those counts, the total edge banding length and its split per edge product between strips and whole elements (a strip counts its whole order length for each banded side; no allowance is added; boards bought whole are not counted), a drawing of each whole element, and a list of anything that is neither (too long, too wide, no width left). Drawings show a blue outline around what is delivered and a red dashed line for each shop cut, and every strip says in words who does what.
 
 ### Print
 
@@ -642,7 +643,7 @@ Until that phase the repo has no Supabase client, no environment variables, and 
 9. Reload restores parameters, the column map, and the language, and shows an empty list. "Clear session" removes the result and keeps parameters and language. The browser network log shows no request carrying the CSV body.
 10. The Polish CSV opens in Excel with Polish characters, semicolons, and comma decimals. The English CSV uses comma delimiters and dot decimals. The printed cut map has no import zone.
 11. On a fresh profile with an English browser language, the UI is English. Choosing **Polski** in the header menu switches every chrome string, tab, remark, and export header without changing strip counts or ordered millimeters. Reload keeps Polish. Imported material names stay as they were in the file. The same coverage holds in the other direction.
-12. On the sample Lista formatek file, with grain lock left on and `subtractEdge` off: the only banded strip order is quantity 4 of 2760 × 600 × 18, L1 set to the default edge label, material blank. The unbanded strip orders, with L1 and L2 empty, are 1 of 2760 × 650 (the five 614-wide parts are ripped from it), 2 of 2760 × 282, and 1 of 25 × 15 for each `Przykład E` row. Przykład B and C give `acrossGrain` orders of 4 × 2030 × 600 and 6 × 2030 × 590. Both door rows are `finishedPart`. The unnamed rows and both `Przykład E` rows are listed as unbanded.
+12. On the sample Lista formatek file, with grain lock left on and `subtractEdge` off: the only banded strip order is quantity 4 of 2760 × 600 × 18, L1 set to the default edge label, material blank. The unbanded strip orders, with L1 and L2 empty, are 1 of 2760 × 650 (the five 614-wide parts are ripped from it), 2 of 2760 × 282, and 1 of 25 × 15 for each `Przykład E` row. Przykład B and C give `acrossGrain` orders of 4 × 2030 × 600 and 6 × 2030 × 590. Both door rows are `finishedPart` and are laid on boards of their decor (adding two boards to this job). The unnamed rows and both `Przykład E` rows are listed as unbanded.
 
 ## 18. Open questions
 
@@ -654,3 +655,50 @@ Until that phase the repo has no Supabase client, no environment variables, and 
 ## 19. After this document
 
 v1 ends at local calculation and export, in both languages. The cloud phase will add auth, schema, and RLS in a follow-up document. Sections 11–13 stay as they are.
+
+## Additions: Tektonis part list and changing materials
+
+**Tektonis export** (CSV, `;`, UTF-8 with BOM). Recognised by its header: `Kod`, `Mebel`, `Płyta`, `Element`, `Długość mm (słoje)`, `Szerokość mm`, `Grubość mm`, `Ilość`, `Obrzeże przód`, `Obrzeże tył`, `Obrzeże lewy koniec`, `Obrzeże prawy koniec`. The part name is `Kod Mebel – Element`. Length is along the grain. `przód` and `tył` are the two edges along the length, the ends the two along the width. An edge cell of `1` is banded with the default banding, `0` or empty is not; any other value skips the row as an unknown edge.
+
+**Materials** of a loaded list can be changed: per element in the element list, or for every element of a material on the Materials tab. The grain choice follows a new name. Results shown are out of date until Generate is pressed again. Changes live in the session only, like the list itself.
+
+**Several sources in one job.** Loading adds to the job instead of replacing it: several files at once or one after another, pasted tables, and boxes from the designer, in any mix of formats. A file with the name of a loaded one, and a box already added, are read again in place. Each source is listed with its row count and can be removed; with more than one, the element list has a Source column and skipped rows name their source. Columns are mapped per source. Equal material names share cutting; differing names for one board are merged by renaming the material.
+
+**Exporting the part list.** The element list can be saved, included elements only, in a chosen format:
+
+- **PRO100 lista formatek, CSV** (default): Windows-1250, CRLF, `;`, every cell quoted, no header: name, length, length mark, width, width mark, thickness, quantity, material. Marks are three spaces (none), `—` (one edge) or `=` (both). Reading the sample file and writing it back gives the same bytes.
+- **PRO100 lista formatek, TXT:** the same columns, tab separated.
+- **Tektonis CSV:** its headers, UTF-8 with BOM, `1`/`0` edges, codes `F1`…, `Mebel` the source.
+- **Spreadsheet CSV:** headed columns including the source; a banded edge holds the banding's name or `tak`/`yes`.
+
+PRO100 and Tektonis marks say only whether an edge is banded; banding names and thicknesses are not carried, and PRO100 does not say which of two edges a single mark is.
+
+Whole elements of a material with no grain to keep are turned where that packs the boards better. On a cut map every banded edge of a whole element is marked. In the element list each part's material is picked from a dropdown of the job's materials, or typed as another.
+
+On the Materials tab every element of one material can be swapped for another already in the job, as when a file and a design name the same board differently.
+
+Every printed cut map has its own legend, worded for the wholesaler: which outline they cut, which dashed lines they must not, the banded edges and the waste.
+
+A part banded only on its ends, narrower than 200 mm and at least three times as long as wide (a plinth), is delivered cut to size and banded (`narrowEnds`), laid on its board like other whole elements: a strip for it would be nearly all waste, and ends cut in the shop would miss the wholesaler's banding.
+
+A banded strip is banded along its whole length, so drawings mark the banding from end to end of the strip, over its offcut too, not only along the parts.
+
+### Board types
+
+Cut maps are grouped by board type (material and thickness), by material name and the thicker first, each group under a heading and numbered by itself. A last tab and print section, "Order by board", says in words for each type what is ordered: strips with their banding, elements cut to size, ends to band after cutting and anything left uncovered, with a button to copy it as text.
+
+Each type is ordered cut by default. One unticked is bought as whole boards and cut in the shop: its strips and elements leave the order tables, their exports and the strip drawings, the order table and its exports ask instead for that many whole boards of the board's size, the report does the same, and its cut maps show every cut as the shop's. The choice is not stored.
+
+Adding to and removing from the job is confirmed by a message at the top of the window naming what changed; what was added is marked in the list of sources, and a removal can be undone from the message.
+
+While lists are being worked out the Generate button turns into a spinner with the words for it, repeated in a floating sign, and cannot be pressed again.
+
+The strip order is one table, under headings: banded on one side, banded on two sides, without banding; within each by material, thickness and width. The report lists each board type's strips in the same order. There is no separate tab, print section or export of unbanded parts.
+
+### For the wholesaler
+
+A results tab and a print mode show only the wholesaler's part: the strip order table, the table of elements cut to size, the boards wanted whole, and maps of the boards they cut, showing each strip and element with its size and banded edges. The parts inside the strips, the shop's cuts, banding that follows the shop's cuts and the boards bought whole are not drawn. Opening the tab selects the print mode.
+
+### Board sizes per material
+
+The board length and width of the settings are the usual size. A material whose name says it is blockboard (`stolarsk`, `blockboard`) comes in 2500 × 1250. Any material's size can be set on the Materials tab and is stored with the settings. Strip lengths, what fits, the board layout, waste, drawings and whole-board lines all follow the size of the material.

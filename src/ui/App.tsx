@@ -3,17 +3,35 @@ import type { Solver } from '../core/columns';
 import { calculateVersions } from '../core/job';
 import { isMapComplete, parseRows, proposeMap, type Encoding, type Table } from '../core/parse';
 import { FACTORY_SETTINGS } from '../core/settings';
-import type { Settings } from '../core/types';
+import type { Box } from '../design/core/box';
+import { startBox, startComposition, type Defaults } from '../design/core/defaults';
+import { DefaultsDialog } from '../design/ui/DefaultsDialog';
+import { DefaultsContext } from '../design/ui/defaultsContext';
+import { useHistory } from '../design/ui/useHistory';
+import { DesignView } from '../design/ui/DesignView';
+import { CompositionView } from '../design/ui/CompositionView';
+import { editBox, linkedBox, type Composition } from '../design/core/composition';
+import type { Batch } from '../design/ui/batch';
+import { CompositionList } from '../design/ui/CompositionList';
+import type { Shelf } from '../store/LibraryStore';
+import type { Part, Settings } from '../core/types';
 import { detectLocale, t, type Locale } from '../i18n';
+import { LocalLibrary, type LibraryStore } from '../store/LibraryStore';
 import type { ProjectStore } from '../store/ProjectStore';
 import { ColumnsTab, type Draft } from './ColumnsTab';
+import { SourceList } from './SourceList';
+import { afterPaint } from './afterPaint';
+import { Spinner } from './Spinner';
 import { GenerateBar, type GenerateState } from './GenerateBar';
+import { download } from './export';
 import { HeaderMenu } from './HeaderMenu';
+import { openWorkspace, workspaceText } from './workspace';
 import { ImportCard } from './ImportCard';
 import { Materials, suggestedGrain } from './Materials';
+import { Notice, type NoticeText } from './Notice';
 import { PartSelection } from './PartSelection';
 import { Results } from './Results';
-import type { Session, Snapshot } from './session';
+import { withoutSource, withSource, type Session, type Snapshot, type Source } from './session';
 import { SettingsPanel, type SettingsGroup } from './SettingsPanel';
 import { loadSolver } from './solver';
 import { Tabs, type TabItem } from './Tabs';
@@ -25,6 +43,7 @@ const snapshot = (session: Session, settings: Settings): Snapshot => ({
   settings,
   excluded: [...session.excluded].sort((a, b) => a - b),
   grainLock: session.grainLock,
+  parts: session.parts,
 });
 
 /** Equal values compare equal whatever order their keys were written in. */
@@ -35,15 +54,75 @@ const stable = (value: unknown) =>
       : v,
   );
 
-export function App({ store }: { store: ProjectStore }) {
+interface Props {
+  store: ProjectStore;
+  library?: LibraryStore;
+}
+
+export function App({ store, library: given }: Props) {
+  const [library] = useState(() => given ?? new LocalLibrary(window.localStorage));
   const [locale, setLocale] = useState<Locale>(
     () => store.loadLocale() ?? detectLocale(navigator.language),
   );
   const [settings, setSettings] = useState<Settings>(() => store.loadSettings());
   const [session, changeSession] = useState<Session | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  /** The source whose columns are shown. */
+  const [columnsOf, setColumnsOf] = useState<string | null>(null);
   const [tab, setTab] = useState<SetupTab>('elements');
   const [resets, setResets] = useState(0);
+  const [page, setPage] = useState<'cutLists' | 'design' | 'compose'>('cutLists');
+  const [defaults, setDefaults] = useState<Defaults>(() => library.loadDefaults());
+  const [choosingDefaults, setChoosingDefaults] = useState(false);
+  const changeDefaults = (next: Defaults) => {
+    setDefaults(next);
+    void library.saveDefaults(next).catch(console.error);
+  };
+  const [box, setBox] = useState<Box>(
+    () =>
+      library.loadDraft() ??
+      startBox('cabinet', crypto.randomUUID(), { divider: '', plinth: '' }, library.loadDefaults()),
+  );
+  const changeBox = (next: Box) => {
+    setBox(next);
+    void library.saveDraft(next).catch(console.error);
+  };
+  const loadShelf = (): Shelf => {
+    const stored = library.loadCompositions();
+    if (stored.list.length > 0) return stored;
+    const first = startComposition(crypto.randomUUID(), library.loadDefaults());
+    return { current: first.id, list: [first] };
+  };
+  const [shelf, setShelf] = useState<Shelf>(loadShelf);
+  const composition = shelf.list.find((c) => c.id === shelf.current)!;
+  const changeShelf = (next: Shelf) => {
+    setShelf(next);
+    void library.saveCompositions(next).catch(console.error);
+  };
+  const changeComposition = (next: Composition) =>
+    changeShelf({ ...shelf, list: shelf.list.map((c) => (c.id === next.id ? next : c)) });
+  /** The field last typed into, whose letters make one step to undo. */
+  const typing = useRef<Element | null>(null);
+  const history = useHistory(
+    composition,
+    (next) => {
+      typing.current = null;
+      changeComposition(next);
+    },
+    page === 'compose',
+  );
+  /** Whether the visit to a box's design under way has its step yet. */
+  const visited = useRef(false);
+  const editComposition = (next: Composition) => {
+    const field = document.activeElement;
+    const same =
+      field instanceof HTMLInputElement && field.type !== 'checkbox' && field === typing.current;
+    typing.current = field;
+    history.record(same);
+    changeComposition(next);
+  };
+  /** The placed box open in the designer, if any. */
+  const [editing, setEditing] = useState<string | null>(null);
+  const edited = composition.boxes.find((p) => p.id === editing);
   const results = useRef<HTMLElement>(null);
   const scrollToResults = useRef(false);
 
@@ -62,29 +141,170 @@ export function App({ store }: { store: ProjectStore }) {
     void store.saveSettings(next);
   };
 
-  /** Reads the parts out of a table. Results appear only after Generate. */
-  const read = (next: Draft, grain: Record<string, boolean>) => {
-    setDraft(next);
-    if (!isMapComplete(next.map)) {
-      changeSession(null);
-      setTab('columns');
-      return;
-    }
-    const { parts, skipped } = parseRows(next.table, next.map);
-    changeSession({
-      parts,
-      skipped,
-      excluded: [],
-      grainLock: suggestedGrain(parts, grain),
-      doubledGroups: {},
-      generated: null,
+  /** What the last click did to the job. */
+  const [notice, setNotice] = useState<NoticeText | null>(null);
+  /** The sources it put there, marked in the list for as long as the notice shows. */
+  const [fresh, setFresh] = useState<string[]>([]);
+  const closeNotice = () => {
+    setNotice(null);
+    setFresh([]);
+  };
+  const announce = (message: NoticeText, added: string[] = []) => {
+    setNotice(message);
+    setFresh(added);
+  };
+  /** Says that a source joined the job, or took the place of itself. */
+  const joined = (id: string, name: string, rows: number) =>
+    announce(
+      {
+        text: t(locale, session?.sources.some((s) => s.id === id) ? 'notice.updated' : 'notice.added', {
+          name,
+          n: rows,
+        }),
+      },
+      [id],
+    );
+  /** Shows the job from its top, where what was added is listed. */
+  const showJob = () => {
+    setTab('elements');
+    setPage('cutLists');
+    document.documentElement.scrollTop = 0;
+  };
+  /** Takes out of the job, with the way back. */
+  const takeOut = (next: Session | null, name?: string) => {
+    const before = session;
+    changeSession(next);
+    announce({
+      text: name ? t(locale, 'notice.removed', { name }) : t(locale, 'notice.cleared'),
+      undo: () => changeSession(before),
     });
   };
 
-  const load = (table: Table, encoding: Encoding | null) => {
-    setTab('elements');
-    read({ table, encoding, ...proposeMap(table, store.loadColumnMap()) }, {});
+  /** Reads the parts out of a source's table. Results appear only after Generate. */
+  const read = (id: string, name: string, draft: Draft) => {
+    const complete = isMapComplete(draft.map);
+    const { parts, skipped } = complete
+      ? parseRows(draft.table, draft.map)
+      : { parts: [], skipped: [] };
+    changeSession((before) => withSource(before, { id, name, draft, skipped }, parts));
+    setColumnsOf(id);
+    if (!complete) setTab('columns');
+    return parts.length;
   };
+
+  /** The user changed what the parts are made of. */
+  const changeParts = (parts: Part[], grain = session!.grainLock) =>
+    changeSession({ ...session!, parts, grainLock: suggestedGrain(parts, grain) });
+
+  /** Adds a file to the job; the same file name again replaces it. */
+  const load = (table: Table, encoding: Encoding | null, file: string | null) => {
+    setTab('elements');
+    const name = file ?? t(locale, 'sources.pasted');
+    const id = file === null ? `paste:${crypto.randomUUID()}` : `file:${file}`;
+    const rows = read(id, name, {
+      table,
+      encoding,
+      ...proposeMap(table, store.loadColumnMap()),
+    });
+    // With columns still to name there is nothing to report yet.
+    if (rows > 0) joined(id, name, rows);
+  };
+
+  /** A designed box joins the job as a file does. */
+  const loadDesign = (parts: Part[], grainLock: Record<string, boolean>) => {
+    const name = `${t(locale, 'nav.design')}: ${box.name.trim() || t(locale, 'sources.box')}`;
+    changeSession((before) =>
+      withSource(
+        before,
+        { id: `design:${box.id}`, name, draft: null, skipped: [] },
+        parts,
+        grainLock,
+      ),
+    );
+    joined(`design:${box.id}`, name, parts.length);
+    showJob();
+  };
+
+  /** The composition joins the job as a file does. */
+  const loadComposition = (parts: Part[], grainLock: Record<string, boolean>) => {
+    const name = `${t(locale, 'nav.compose')}: ${composition.name.trim() || t(locale, 'sources.box')}`;
+    changeSession((before) =>
+      withSource(
+        before,
+        { id: `composition:${composition.id}`, name, draft: null, skipped: [] },
+        parts,
+        grainLock,
+      ),
+    );
+    joined(`composition:${composition.id}`, name, parts.length);
+    showJob();
+  };
+
+  /** Several designs join the job at once, each as a source of its own. */
+  const loadBatches = (batches: Batch[]) => {
+    changeSession((before) =>
+      batches.reduce<Session | null>(
+        (job, { id, name, parts, grainLock }) =>
+          withSource(job, { id, name, draft: null, skipped: [] }, parts, grainLock),
+        before,
+      ),
+    );
+    const rows = batches.reduce((sum, batch) => sum + batch.parts.length, 0);
+    announce(
+      {
+        text:
+          batches.length === 1
+            ? t(locale, 'notice.added', { name: batches[0]!.name, n: rows })
+            : t(locale, 'notice.addedMany', { count: batches.length, n: rows }),
+      },
+      batches.map((batch) => batch.id),
+    );
+    showJob();
+  };
+
+  const saveWorkspace = async () => {
+    const text = await workspaceText(library, store, { box, session, locale });
+    download(new Blob([text], { type: 'application/json' }), 'stolash-workspace.json');
+  };
+
+  /** Takes up what a workspace file holds; says what happened. */
+  const loadWorkspace = async (file: File): Promise<string | null> => {
+    if (!window.confirm(t(locale, 'backup.confirm'))) return null;
+    try {
+      const opened = await openWorkspace(await file.text(), library, store);
+      const language = store.loadLocale() ?? locale;
+      setLocale(language);
+      setSettings(store.loadSettings());
+      setResets((n) => n + 1);
+      setEditing(null);
+      setBox(library.loadDraft() ?? box);
+      setDefaults(library.loadDefaults());
+      setShelf(loadShelf());
+      history.clear();
+      // A plain backup has no job in it, so the one at hand stays.
+      if (opened.session !== undefined) {
+        changeSession(opened.session);
+        setColumnsOf(null);
+        setTab('elements');
+      }
+      return t(language, 'backup.restored', {
+        boxes: opened.boxes,
+        compositions: opened.compositions,
+      });
+    } catch (error) {
+      console.error(error);
+      return t(locale, 'backup.failed');
+    }
+  };
+
+  const sources: Source[] = session?.sources ?? [];
+  const shownColumns =
+    sources.find((s) => s.id === columnsOf && s.draft) ?? sources.find((s) => s.draft);
+  const skipped = sources.flatMap((source) =>
+    source.skipped.map((row) =>
+      sources.length > 1 ? { ...row, text: `${source.name}: ${row.text}` } : row,
+    ),
+  );
 
   const generated = session?.generated;
   const state: GenerateState = !session
@@ -97,10 +317,26 @@ export function App({ store }: { store: ProjectStore }) {
           ? 'current'
           : 'stale';
 
+  /** Set while the lists are being worked out. */
+  const [calculating, setCalculating] = useState(false);
+  /** Shows the sign first: the work that follows holds the page until it is done. */
+  const calculate = (change: () => void) => {
+    setCalculating(true);
+    afterPaint(() => {
+      change();
+      setCalculating(false);
+    });
+  };
+
   const generate = () => {
-    if (draft) void store.saveColumnMap(draft.map);
-    scrollToResults.current = true;
-    changeSession({ ...session!, generated: snapshot(session!, settings), version: undefined });
+    const latest = [...sources].reverse().find((s) => s.draft);
+    if (latest) void store.saveColumnMap(latest.draft!.map);
+    calculate(() => {
+      scrollToResults.current = true;
+      changeSession(
+        (before) => before && { ...before, generated: snapshot(before, settings), version: undefined },
+      );
+    });
   };
 
   const [solver, setSolver] = useState<Solver | null>(null);
@@ -122,7 +358,7 @@ export function App({ store }: { store: ProjectStore }) {
     if (!session || !generated || (needsSolver && !solver && !solverFailed)) return null;
     const run = (settings: Settings) =>
       calculateVersions(
-        session.parts.filter((_, i) => !generated.excluded.includes(i)),
+        generated.parts.filter((_, i) => !generated.excluded.includes(i)),
         settings,
         generated.grainLock,
         session.doubledGroups,
@@ -141,6 +377,7 @@ export function App({ store }: { store: ProjectStore }) {
       return optimized();
     }
   }, [session?.parts, generated, session?.doubledGroups, needsSolver && solver, solverFailed]);
+  const busy = calculating || (!!generated && needsSolver && !solver && !solverFailed);
   const versions = calculated?.versions;
   const result = versions?.find((v) => v.id === session?.version) ?? versions?.[0];
 
@@ -178,8 +415,12 @@ export function App({ store }: { store: ProjectStore }) {
           <PartSelection
             locale={locale}
             parts={session.parts}
+            sources={session.sources}
             excluded={session.excluded}
             onChange={(excluded) => changeSession({ ...session, excluded })}
+            onMaterial={(index, material) =>
+              changeParts(session.parts.map((p, i) => (i === index ? { ...p, material } : p)))
+            }
           />
         ) : (
           needsFile
@@ -191,10 +432,21 @@ export function App({ store }: { store: ProjectStore }) {
       content: () =>
         session ? (
           <Materials
+            settings={settings}
+            onSettings={changeSettings}
             locale={locale}
             parts={session.parts}
             grainLock={session.grainLock}
             onChange={(grainLock) => changeSession({ ...session, grainLock })}
+            onRename={(from, to) =>
+              changeParts(
+                session.parts.map((p) => (p.material === from ? { ...p, material: to } : p)),
+                // A new name takes the grain choice along.
+                to in session.grainLock
+                  ? session.grainLock
+                  : { ...session.grainLock, [to]: session.grainLock[from] ?? true },
+              )
+            }
           />
         ) : (
           needsFile
@@ -207,12 +459,37 @@ export function App({ store }: { store: ProjectStore }) {
       id: 'columns',
       label: t(locale, 'setup.tab.columns'),
       content: () =>
-        draft ? (
-          <ColumnsTab
-            locale={locale}
-            draft={draft}
-            onChange={(map) => read({ ...draft, map }, session?.grainLock ?? {})}
-          />
+        shownColumns ? (
+          <div className="flex flex-col gap-3">
+            {sources.filter((s) => s.draft).length > 1 && (
+              <label className="flex items-center gap-2 text-sm">
+                {t(locale, 'sources.source')}
+                <select
+                  className="input"
+                  value={shownColumns.id}
+                  onChange={(event) => setColumnsOf(event.target.value)}
+                >
+                  {sources
+                    .filter((s) => s.draft)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            <ColumnsTab
+              key={shownColumns.id}
+              locale={locale}
+              draft={shownColumns.draft!}
+              onChange={(map) =>
+                read(shownColumns.id, shownColumns.name, { ...shownColumns.draft!, map })
+              }
+            />
+          </div>
+        ) : session ? (
+          <p className="muted">{t(locale, 'design.loaded')}</p>
         ) : (
           needsFile
         ),
@@ -220,109 +497,206 @@ export function App({ store }: { store: ProjectStore }) {
   ];
 
   return (
-    <div className="min-h-screen print:min-h-0">
-      <header className="border-b border-slate-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <h1 className="text-xl font-semibold tracking-tight">
-            <span aria-hidden="true" className="mr-2 text-indigo-600">
-              ▤
-            </span>
-            {t(locale, 'app.title')}
-          </h1>
-          <HeaderMenu
-            locale={locale}
-            onLocaleChange={(next) => {
-              setLocale(next);
-              void store.saveLocale(next);
-            }}
-            onResetPreferences={() => {
-              changeSettings({ ...FACTORY_SETTINGS });
-              setResets((n) => n + 1);
-            }}
-            onClearSession={() => {
-              setDraft(null);
-              changeSession(null);
-            }}
-          />
-        </div>
-      </header>
-
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
-        <div className="flex flex-col gap-6 print:hidden">
-          <section className="card">
-            <h2 className="step">
-              <span>1</span>
-              {t(locale, 'import.title')}
-            </h2>
-            <ImportCard locale={locale} onLoad={load} />
-            {session && (
-              <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="badge">
-                  {t(locale, 'import.loaded', { n: session.parts.length })}
-                </span>
-                {draft?.formatek && <span className="badge">{t(locale, 'import.profile')}</span>}
-                {draft?.encoding && <span className="muted">{draft.encoding}</span>}
-                {session.skipped.length > 0 && (
-                  <span className="text-amber-700">
-                    {t(locale, 'results.skipped', { n: session.skipped.length })}
-                  </span>
-                )}
-              </p>
-            )}
-          </section>
-
-          <section className="card">
-            <h2 className="step">
-              <span>2</span>
-              {t(locale, 'setup.title')}
-            </h2>
-            <Tabs tabs={setupTabs} active={tab} onChange={setTab} keepMounted />
-          </section>
-
-          <GenerateBar locale={locale} state={state} onGenerate={generate} />
-        </div>
-
-        {generated && needsSolver && !solver && !solverFailed && (
-          <p role="status" className="card print:hidden">
-            {t(locale, 'solver.loading')}
-          </p>
-        )}
-        {calculated?.fellBack && (
-          <p role="alert" className="card text-amber-800 print:hidden">
-            {t(locale, 'solver.failed')}
-          </p>
-        )}
-
-        {session && versions && result && generated && (
-          <>
-            <section ref={results} className="card print:hidden">
-              <h2 className="step">
-                <span>3</span>
-                {t(locale, 'results.title')}
-              </h2>
-              {state === 'stale' && (
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                  {t(locale, 'generate.hint.stale')}
-                </p>
-              )}
-              <Versions
-                locale={locale}
-                versions={versions}
-                selected={result.id}
-                onSelect={(version) => changeSession({ ...session, version })}
-              />
-            </section>
-            <Results
+    <DefaultsContext.Provider value={defaults}>
+      <div className="min-h-screen print:min-h-0">
+        <header className="border-b border-slate-200 bg-white print:hidden">
+          <div
+            className={`mx-auto flex items-center justify-between px-4 py-3 ${page === 'cutLists' ? 'max-w-6xl' : 'max-w-[110rem]'}`}
+          >
+            <h1 className="text-xl font-semibold tracking-tight">
+              <span aria-hidden="true" className="mr-2 text-indigo-600">
+                ▤
+              </span>
+              {t(locale, 'app.title')}
+            </h1>
+            <nav className="ml-auto mr-3 flex gap-1">
+              {(['cutLists', 'design', 'compose'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={page === id ? 'page' : undefined}
+                  className="btn aria-[current=page]:border-indigo-500 aria-[current=page]:bg-indigo-50"
+                  onClick={() => {
+                      setEditing(null);
+                      setPage(id);
+                    }}
+                >
+                  {t(locale, `nav.${id}`)}
+                </button>
+              ))}
+            </nav>
+            <HeaderMenu
               locale={locale}
-              settings={generated.settings}
-              result={result}
-              skipped={session.skipped}
-              doubled={session.doubledGroups}
-              onDoubledChange={(doubledGroups) => changeSession({ ...session, doubledGroups })}
+              onLocaleChange={(next) => {
+                setLocale(next);
+                void store.saveLocale(next);
+              }}
+              onResetPreferences={() => {
+                changeSettings({ ...FACTORY_SETTINGS });
+                setResets((n) => n + 1);
+              }}
+              onClearSession={() => takeOut(null)}
+              onOpenDefaults={() => setChoosingDefaults(true)}
+              onSaveWorkspace={() => void saveWorkspace().catch(console.error)}
+              onOpenWorkspace={loadWorkspace}
             />
-          </>
+          </div>
+        </header>
+        <Notice locale={locale} notice={notice} onClose={closeNotice} />
+        {busy && (
+          // Wherever the page is scrolled to, as when strips are paired below the results.
+          <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center print:hidden">
+            <p className="flex items-center gap-3 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-medium text-white shadow-xl">
+              <Spinner />
+              {t(locale, 'generate.busy')}
+            </p>
+          </div>
         )}
-      </main>
-    </div>
+        <DefaultsDialog
+          locale={locale}
+          open={choosingDefaults}
+          onOpenChange={setChoosingDefaults}
+          defaults={defaults}
+          onChange={changeDefaults}
+        />
+
+        {page === 'design' && (
+          <main className="mx-auto max-w-[110rem] p-4 print:max-w-none print:p-0">
+            <DesignView
+              key={`${locale}:${edited?.id ?? ''}`}
+              locale={locale}
+              library={library}
+              // A box of the composition is edited as it stands there, links applied.
+              box={edited ? linkedBox(composition, edited) : box}
+              onChange={
+                edited
+                  ? (next) => {
+                    // All the changes of one visit are undone together.
+                    history.record(visited.current);
+                    visited.current = true;
+                    changeComposition(editBox(composition, edited.id, next));
+                  }
+                  : changeBox
+              }
+              onMakeCutLists={loadDesign}
+              onMakeMany={loadBatches}
+              placed={
+                edited && {
+                  project: composition.name,
+                  onDone: () => {
+                    setEditing(null);
+                    setPage('compose');
+                  },
+                }
+              }
+            />
+          </main>
+        )}
+
+        {page === 'compose' && (
+          <main className="mx-auto max-w-[110rem] p-4">
+            <CompositionView
+              locale={locale}
+              library={library}
+              composition={composition}
+              onChange={editComposition}
+              history={history}
+              onEdit={(id) => {
+                visited.current = false;
+                setEditing(id);
+                setPage('design');
+              }}
+              onMakeCutLists={loadComposition}
+              list={
+                <CompositionList
+                  locale={locale}
+                  shelf={shelf}
+                  onChange={changeShelf}
+                  onMakeCutLists={loadBatches}
+                />
+              }
+            />
+          </main>
+        )}
+
+        <main hidden={page !== 'cutLists'} className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
+          <div className="flex flex-col gap-6 print:hidden">
+            <section className="card">
+              <h2 className="step">
+                <span>1</span>
+                {t(locale, 'import.title')}
+              </h2>
+              <ImportCard locale={locale} onLoad={load} />
+              {session && (
+                <SourceList
+                  locale={locale}
+                  sources={session.sources}
+                  parts={session.parts}
+                  fresh={fresh}
+                  onRemove={(id) =>
+                    takeOut(withoutSource(session, id), session.sources.find((s) => s.id === id)?.name)
+                  }
+                  onClear={() => takeOut(null)}
+                />
+              )}
+            </section>
+
+            <section className="card">
+              <h2 className="step">
+                <span>2</span>
+                {t(locale, 'setup.title')}
+              </h2>
+              <Tabs tabs={setupTabs} active={tab} onChange={setTab} keepMounted />
+            </section>
+
+            <GenerateBar
+              busy={busy} locale={locale} state={state} onGenerate={generate} />
+          </div>
+
+          {generated && needsSolver && !solver && !solverFailed && (
+            <p role="status" className="card print:hidden">
+              {t(locale, 'solver.loading')}
+            </p>
+          )}
+          {calculated?.fellBack && (
+            <p role="alert" className="card text-amber-800 print:hidden">
+              {t(locale, 'solver.failed')}
+            </p>
+          )}
+
+          {session && versions && result && generated && (
+            <>
+              <section ref={results} className="card print:hidden">
+                <h2 className="step">
+                  <span>3</span>
+                  {t(locale, 'results.title')}
+                </h2>
+                {state === 'stale' && (
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                    {t(locale, 'generate.hint.stale')}
+                  </p>
+                )}
+                <Versions
+                  locale={locale}
+                  versions={versions}
+                  selected={result.id}
+                  onSelect={(version) => changeSession({ ...session, version })}
+                />
+              </section>
+              <Results
+                locale={locale}
+                settings={generated.settings}
+                result={result}
+                skipped={skipped}
+                doubled={session.doubledGroups}
+                onDoubledChange={(doubledGroups) =>
+                  calculate(() => changeSession((before) => before && { ...before, doubledGroups }))
+                }
+              />
+            </>
+          )}
+        </main>
+      </div>
+    </DefaultsContext.Provider>
   );
 }

@@ -1,8 +1,10 @@
+import { materialSize } from '../core/settings';
 import { useId } from 'react';
 import { boardStats, type Board } from '../core/boards';
+import { CutLegend } from './CutLegend';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale } from '../i18n';
-import { crossCuts, Hatch, Ordered, OwnCut, Piece } from './drawing';
+import { crossCuts, Hatch, Ordered, OwnCut, Piece, StripBanding } from './drawing';
 import { formatNumber, materialName } from './format';
 
 interface Props {
@@ -12,13 +14,16 @@ interface Props {
   number: number;
   total: number;
   strips: Strip[];
+  /** Bought whole: all its cuts are made in the shop. */
+  selfCut?: boolean;
 }
 
 /** A whole board to scale, with the strips ripped from it and their parts. */
-export function BoardView({ locale, settings, board, number, total, strips }: Props) {
+export function BoardView({ locale, settings, board, number, total, strips, selfCut }: Props) {
   const hatch = useId();
   const mm = (value: number) => formatNumber(locale, value, 1);
-  const { maxLength, maxWidth, sawKerf } = settings;
+  const { sawKerf } = settings;
+  const { length: maxLength, width: maxWidth } = materialSize(settings, board.material);
   const stats = boardStats(board, strips, settings);
   const meters = (value: number) => formatNumber(locale, value / 1000, 2);
   const footer = [
@@ -27,8 +32,8 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
     t(locale, 'boards.board', { n: number, total }),
     `${mm(maxLength)} × ${mm(maxWidth)} mm`,
     `${t(locale, 'boards.waste')}: ${formatNumber(locale, stats.wastePercent, 1)} %`,
-    `${t(locale, 'who.wholesalerCuts')}: ${board.cuts} (${meters(board.cutLength)} m)`,
-    `${t(locale, 'who.yourCuts')}: ${stats.own} (${meters(stats.ownLength)} m)`,
+    selfCut ? '' : `${t(locale, 'who.wholesalerCuts')}: ${board.cuts} (${meters(board.cutLength)} m)`,
+    `${t(locale, 'who.yourCuts')}: ${stats.own + (selfCut ? board.cuts : 0)} (${meters(stats.ownLength + (selfCut ? board.cutLength : 0))} m)`,
   ];
 
   return (
@@ -54,16 +59,29 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
             </text>
           );
         })}
-        {board.blanks.map((blank) => (
+        {board.blanks.map((blank, n) => (
           // Drawn along the strip; an across-grain one is turned a quarter.
           <g
-            key={blank.strips[0]}
+            key={blank.strips[0] ?? `whole-${n}`}
             transform={
               blank.turned
                 ? `translate(${blank.x + blank.width} ${blank.y}) rotate(90)`
                 : `translate(${blank.x} ${blank.y})`
             }
           >
+            {blank.whole && (
+              <Piece
+                x={0}
+                y={0}
+                length={blank.length}
+                height={blank.width}
+                name={blank.whole.name}
+                lengthText={mm(blank.length)}
+                widthText={mm(blank.width)}
+                banded={0}
+                edges={blank.whole.edges}
+              />
+            )}
             {blank.strips.map((index, half) => {
               const strip = strips[index]!;
               const banded = strip.edgeL2 !== undefined ? 2 : strip.edgeL1 !== undefined ? 1 : 0;
@@ -85,15 +103,26 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
                           lengthText={mm(piece.length)}
                           widthText={mm(piece.width)}
                           banded={banded}
+                          carried
                         />
                         {y > 0 && <OwnCut x1={x} y1={y} x2={x + piece.length} y2={y} />}
                       </g>
                     );
                   })}
+                  <StripBanding strip={strip} length={blank.length} height={strip.stripWidth} />
                 </g>
               );
             })}
-            <Ordered length={blank.length} height={blank.width} />
+            {selfCut ? (
+              <>
+                <OwnCut x1={0} y1={0} x2={blank.length} y2={0} />
+                <OwnCut x1={0} y1={blank.width} x2={blank.length} y2={blank.width} />
+                <OwnCut x1={0} y1={0} x2={0} y2={blank.width} />
+                <OwnCut x1={blank.length} y1={0} x2={blank.length} y2={blank.width} />
+              </>
+            ) : (
+              <Ordered length={blank.length} height={blank.width} />
+            )}
             {blank.strips.length === 2 && (
               <OwnCut x1={0} y1={blank.width / 2} x2={blank.length} y2={blank.width / 2} />
             )}
@@ -107,7 +136,10 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
           </g>
         ))}
       </svg>
-      <figcaption className="text-center text-sm">{footer.filter(Boolean).join(' · ')}</figcaption>
+      <figcaption className="text-center text-sm">
+        {footer.filter(Boolean).join(' · ')}
+        <CutLegend locale={locale} selfCut={selfCut} />
+      </figcaption>
     </figure>
   );
 }

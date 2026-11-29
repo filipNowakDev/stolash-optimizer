@@ -1,0 +1,96 @@
+// The saved compositions: which one is edited, and which are ticked to go together.
+import { useState } from 'react';
+import { t, type Locale } from '../../i18n';
+import type { Shelf } from '../../store/LibraryStore';
+import { startComposition } from '../core/defaults';
+import { useDefaults } from './defaultsContext';
+import { compositionBatch, compositionName, type Batch } from './batch';
+import { BatchActions } from './BatchActions';
+
+interface Props {
+  locale: Locale;
+  shelf: Shelf;
+  onChange: (shelf: Shelf) => void;
+  onMakeCutLists: (batches: Batch[]) => void;
+}
+
+export function CompositionList(props: Props) {
+  const { locale, shelf, onChange } = props;
+  const [ticked, setTicked] = useState<string[]>([]);
+  const { list, current } = shelf;
+  const defaults = useDefaults();
+  const names = new Map(list.map((c, i) => [c.id, compositionName(locale, c, i)]));
+  const chosen = list.filter((c) => ticked.includes(c.id));
+
+  const add = (copy?: boolean) => {
+    const id = crypto.randomUUID();
+    const from = list.find((c) => c.id === current)!;
+    const made = copy
+      ? {
+          ...structuredClone(from),
+          id,
+          name: t(locale, 'compose.copyOf', { name: names.get(current)! }),
+        }
+      : startComposition(id, defaults);
+    onChange({ current: id, list: [...list, made] });
+  };
+
+  const remove = () => {
+    if (!window.confirm(t(locale, 'compose.confirmDelete', { name: names.get(current)! }))) return;
+    const left = list.filter((c) => c.id !== current);
+    // There is always one to work on.
+    const next = left.length > 0 ? left : [startComposition(crypto.randomUUID(), defaults)];
+    const index = Math.max(0, list.findIndex((c) => c.id === current) - 1);
+    onChange({ current: next[index]!.id, list: next });
+  };
+
+  return (
+    <section className="card" aria-label={t(locale, 'compose.list')}>
+      <h2 className="font-semibold">{t(locale, 'compose.list')}</h2>
+      <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
+        {list.map((c) => (
+          <li key={c.id} className="flex items-center gap-2 py-1">
+            <input
+              type="checkbox"
+              aria-label={t(locale, 'batch.tick', { name: names.get(c.id)! })}
+              checked={ticked.includes(c.id)}
+              onChange={(event) =>
+                setTicked(
+                  event.target.checked ? [...ticked, c.id] : ticked.filter((id) => id !== c.id),
+                )
+              }
+            />
+            <button
+              type="button"
+              aria-current={c.id === current || undefined}
+              className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm aria-[current]:font-semibold aria-[current]:text-indigo-700"
+              onClick={() => onChange({ ...shelf, current: c.id })}
+            >
+              {names.get(c.id)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => add()}>
+          {t(locale, 'compose.new')}
+        </button>
+        <button type="button" className="btn" onClick={() => add(true)}>
+          {t(locale, 'compose.copy')}
+        </button>
+        <button type="button" className="btn text-red-700" onClick={remove}>
+          {t(locale, 'compose.delete')}
+        </button>
+      </div>
+      {chosen.length > 0 ? (
+        <BatchActions
+          locale={locale}
+          batches={chosen.map((c) => compositionBatch(locale, c, names.get(c.id)!))}
+          onMakeCutLists={props.onMakeCutLists}
+        />
+      ) : (
+        <p className="muted">{t(locale, 'compose.tickHint')}</p>
+      )}
+    </section>
+  );
+}

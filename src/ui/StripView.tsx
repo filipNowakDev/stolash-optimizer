@@ -1,7 +1,8 @@
+import { materialSize } from '../core/settings';
 import { useId } from 'react';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale } from '../i18n';
-import { crossCuts, Hatch, Ordered, OwnCut, Piece } from './drawing';
+import { crossCuts, Hatch, Ordered, OwnCut, Piece, StripBanding } from './drawing';
 import { cutSequence, edgeName, formatNumber, materialName, pieceList } from './format';
 
 interface Props {
@@ -42,7 +43,7 @@ export function StripView({ locale, settings, strip, number, withPieceList }: Pr
           n: strip.pieces.length,
         })}
       </p>
-      <svg viewBox={`-4 -4 ${settings.maxLength + 8} ${height + 8}`} width="100%">
+      <svg viewBox={`-4 -4 ${materialSize(settings, strip.material).length + 8} ${height + 8}`} width="100%">
         <defs>
           <Hatch id={hatch} />
         </defs>
@@ -63,6 +64,7 @@ export function StripView({ locale, settings, strip, number, withPieceList }: Pr
                 lengthText={mm(piece.length)}
                 widthText={mm(piece.width)}
                 banded={strip.edgeL2 !== undefined ? 2 : strip.edgeL1 !== undefined ? 1 : 0}
+                carried
               />
               {drawn < height && (
                 <OwnCut x1={x} y1={height - drawn} x2={x + piece.length} y2={height - drawn} />
@@ -70,6 +72,7 @@ export function StripView({ locale, settings, strip, number, withPieceList }: Pr
             </g>
           );
         })}
+        <StripBanding strip={strip} length={strip.orderLength} height={height} />
         <Ordered length={strip.orderLength} height={height} />
         {crossCuts(strip.pieces, settings.sawKerf, strip.orderLength).map((x) => (
           <OwnCut key={x} x1={x} y1={0} x2={x} y2={height} />

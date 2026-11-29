@@ -14,6 +14,21 @@ export interface OrderRow {
   flags: StripFlag[];
 }
 
+/** On how many long sides a strip is ordered banded. */
+export const bandedSides = (row: Pick<OrderRow, 'edgeL1' | 'edgeL2'>) =>
+  row.edgeL2 !== undefined ? 2 : row.edgeL1 !== undefined ? 1 : 0;
+
+/** The order of an order: banded on one side, then on two, then not at all. */
+const RANK = { 1: 0, 2: 1, 0: 2 } as const;
+
+/** Within the same banding by material, the thicker first, then the wider and longer. */
+export const compareRows = (a: OrderRow, b: OrderRow) =>
+  RANK[bandedSides(a)] - RANK[bandedSides(b)] ||
+  a.material.localeCompare(b.material) ||
+  (b.thickness ?? 0) - (a.thickness ?? 0) ||
+  b.width - a.width ||
+  b.length - a.length;
+
 /**
  * A one-edge strip whose doubled blank still fits the sheet: ordered banded on
  * both sides and ripped in half in the shop.
@@ -22,7 +37,7 @@ export function canDouble(strip: Strip, settings: Settings): boolean {
   return (
     strip.edgeL1 !== undefined &&
     strip.edgeL2 === undefined &&
-    2 * strip.stripWidth + settings.sawKerf <= boardSize(settings, strip.crossCut).width
+    2 * strip.stripWidth + settings.sawKerf <= boardSize(settings, strip.crossCut, strip.material).width
   );
 }
 

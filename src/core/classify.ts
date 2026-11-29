@@ -14,7 +14,7 @@ export interface Classification {
 function classifyUnbanded(part: Part, settings: Settings): Candidate | ReasonId {
   const boardWidth = round(part.width, settings.orderDecimals);
   if (boardWidth <= 0) return 'nonPositiveWidth';
-  if (boardWidth > settings.maxWidth) return 'widthExceedsBoard';
+  if (boardWidth > boardSize(settings, false, part.material).width) return 'widthExceedsBoard';
   return {
     part,
     pieceLength: part.length,
@@ -25,6 +25,9 @@ function classifyUnbanded(part: Part, settings: Settings): Candidate | ReasonId 
     crossCut: false,
   };
 }
+
+/** A long part with ends narrower than this, mm, is not worth a strip for their banding. */
+const NARROW_END = 200;
 
 function classifyPart(part: Part, settings: Settings, grainLock: boolean): Candidate | ReasonId {
   const edges = Object.keys(part.edges) as Edge[];
@@ -42,6 +45,12 @@ function classifyPart(part: Part, settings: Settings, grainLock: boolean): Candi
     return 'mixedEdgeProducts';
   }
 
+  // A long narrow part banded only on its ends, as a plinth: a strip for it would
+  // be as wide as the part is long, nearly all waste, and ends cut in the shop
+  // would miss the wholesaler's banding. So it is ordered cut to size.
+  if (alongGrain === 0 && part.width < NARROW_END && part.length >= 3 * part.width)
+    return 'narrowEnds';
+
   // Banding on the width turns the part, so its width lies along the strip.
   const turned = alongGrain === 0;
   // Keeping the grain then means the strip itself must run across the board.
@@ -55,7 +64,7 @@ function classifyPart(part: Part, settings: Settings, grainLock: boolean): Candi
     : perpendicular;
   const boardWidth = round(exact, settings.orderDecimals);
   if (boardWidth <= 0) return 'nonPositiveWidth';
-  if (boardWidth > boardSize(settings, crossCut).width) return 'widthExceedsBoard';
+  if (boardWidth > boardSize(settings, crossCut, part.material).width) return 'widthExceedsBoard';
 
   return {
     part,

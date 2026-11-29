@@ -18,8 +18,13 @@ function family(strip: Strip): string | null {
 }
 
 /** Length, order length and leftover of a strip holding these pieces. */
-export function measure(pieces: StripPiece[], crossCut: boolean, settings: Settings) {
-  const boardLength = boardSize(settings, crossCut).length;
+export function measure(
+  pieces: StripPiece[],
+  crossCut: boolean,
+  settings: Settings,
+  material: string,
+) {
+  const boardLength = boardSize(settings, crossCut, material).length;
   const usable = um(boardLength - settings.trimAllowance);
   const used = pieces.reduce(
     (sum, p) => sum + um(p.length),
@@ -43,13 +48,13 @@ export function measure(pieces: StripPiece[], crossCut: boolean, settings: Setti
 /** Ordered board area, which is what the moves below reduce. */
 function area(strip: Strip, pieces: StripPiece[], settings: Settings): number {
   if (pieces.length === 0) return 0;
-  return strip.stripWidth * measure(pieces, strip.crossCut, settings).orderLength;
+  return strip.stripWidth * measure(pieces, strip.crossCut, settings, strip.material).orderLength;
 }
 
 /** The same strip, holding other pieces. */
 function rebuild(strip: Strip, content: StripPiece[], settings: Settings): Strip {
   const pieces = [...content].sort((a, b) => b.width - a.width || b.length - a.length);
-  const { short, usedLength, orderLength, offcut } = measure(pieces, strip.crossCut, settings);
+  const { short, usedLength, orderLength, offcut } = measure(pieces, strip.crossCut, settings, strip.material);
   const flags = strip.flags.filter((f) => f !== 'short');
   return {
     ...strip,
@@ -89,7 +94,7 @@ export function fillNarrower(strips: Strip[], settings: Settings): Strip[] {
           if (host === donor || families[host] !== families[donor]) continue;
           if (trial[host]!.length === 0 || strips[host]!.stripWidth < piece.width) continue;
           const joined = [...trial[host]!, piece];
-          const next = measure(joined, strips[host]!.crossCut, settings);
+          const next = measure(joined, strips[host]!.crossCut, settings, strips[host]!.material);
           if (!next.fits) continue;
           const added =
             area(strips[host]!, joined, settings) - area(strips[host]!, trial[host]!, settings);
@@ -163,7 +168,7 @@ export function mergeStrips(
               family(host) !== null &&
               family(host) === family(donor) &&
               host.stripWidth >= donor.stripWidth &&
-              measure([...host.pieces, ...donor.pieces], host.crossCut, settings).fits,
+              measure([...host.pieces, ...donor.pieces], host.crossCut, settings, host.material).fits,
           )
           .map((donor) => ({ host, donor })),
       );

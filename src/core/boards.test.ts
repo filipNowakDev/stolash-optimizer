@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardStats, layoutBoards, type Board } from './boards';
+import { boardStats, layoutBoards, layoutChoices, type Board } from './boards';
 import { FACTORY_SETTINGS } from './settings';
 import type { Strip, StripFlag } from './types';
 
@@ -117,5 +117,60 @@ describe('boardStats', () => {
       { x: 0, y: 1003.2, dx: 2760, dy: 1026.8 },
       { x: 1383.2, y: 0, dx: 1376.8, dy: 1000 },
     ]);
+  });
+});
+
+describe('elements delivered cut to size', () => {
+  const part = (length: number, width: number, quantity: number, material = 'Oak') => ({
+    name: 'Door',
+    material,
+    thickness: 18,
+    length,
+    width,
+    quantity,
+    edges: { left: { label: null, thickness: null } },
+  });
+  const sheet = { ...FACTORY_SETTINGS, maxLength: 2800, maxWidth: 2070 };
+  const placed = (boards: ReturnType<typeof layoutBoards>) =>
+    boards.flatMap((b) => b.blanks.filter((k) => k.whole));
+
+  it('takes its place on a board, every one of them', () => {
+    const boards = layoutBoards([], sheet, 0, [{ part: part(716, 596, 6), mayTurn: false }]);
+    expect(placed(boards)).toHaveLength(6);
+    expect(boards).toHaveLength(1);
+    expect(boardStats(boards[0]!, [], sheet).own).toBe(0);
+  });
+
+  it('keeps to its material and thickness', () => {
+    const boards = layoutBoards([], sheet, 0, [
+      { part: part(700, 500, 1), mayTurn: false },
+      { part: part(700, 500, 1, 'White'), mayTurn: false },
+    ]);
+    expect(boards.map((b) => b.material).sort()).toEqual(['Oak', 'White']);
+  });
+
+  it('is turned only without grain, and left off when no board takes it', () => {
+    const long = part(2000, 2400, 1);
+    expect(placed(layoutBoards([], sheet, 0, [{ part: long, mayTurn: false }]))).toEqual([]);
+    expect(placed(layoutBoards([], sheet, 0, [{ part: long, mayTurn: true }]))[0]!.turned).toBe(true);
+    const huge = part(3000, 500, 1);
+    expect(layoutBoards([], sheet, 0, [{ part: huge, mayTurn: true }])).toEqual([]);
+  });
+});
+
+describe('whole elements without grain', () => {
+  const settings = { ...FACTORY_SETTINGS, maxLength: 2800, maxWidth: 2070, sawKerf: 4 };
+  const part = (length: number, width: number, quantity: number) => ({
+    name: 'p', material: 'm', thickness: 18, length, width, quantity, edges: {},
+  });
+  // A long door leaves a low strip under it, where a drawer front fits only lying down.
+  const wholes = (mayTurn: boolean) => [
+    { part: part(2700, 1750, 1), mayTurn },
+    { part: part(210, 736, 2), mayTurn },
+  ];
+
+  it('are turned to save a board', () => {
+    expect(layoutChoices([], settings, 0, wholes(false))[0]).toHaveLength(2);
+    expect(layoutChoices([], settings, 0, wholes(true))[0]).toHaveLength(1);
   });
 });
