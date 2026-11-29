@@ -19,6 +19,9 @@ export const millable = (kind: Kind) => kind !== 'chipboard' && kind !== 'chipbo
 /** A cutter goes through a thin facing into the core. */
 export const facedThin = (kind: Kind) =>
   kind === 'mdfVeneer' || kind === 'blockboardVeneer' || kind === 'plywood';
+/** The thickness a board of this kind is usually bought in, mm. */
+export const usualThickness = (kind: Kind) =>
+  kind === 'blockboard' || kind === 'blockboardVeneer' ? 19 : 18;
 /** Lacquered or solid: no edge to cover. */
 export const unbanded = (kind: Kind) => kind === 'mdf' || kind === 'solid';
 

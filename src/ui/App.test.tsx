@@ -679,6 +679,23 @@ describe('Design view', () => {
     expect(screen.getByText(/160 mm hole spacing, Brass|160 mm.*Brass/)).toBeTruthy();
   });
 
+  it('takes blockboard to be 19 mm unless a thickness was set by hand', () => {
+    open();
+    click('New wardrobe');
+    const pick = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    const thickness = () =>
+      (screen.getByLabelText('Front thickness, mm') as HTMLInputElement).value;
+    pick('Fronts: decor', 'oak');
+    pick('Fronts: board', 'blockboardVeneer');
+    expect(thickness()).toBe('19');
+    pick('Fronts: board', 'mdf');
+    expect(thickness()).toBe('18');
+    fireEvent.change(screen.getByLabelText('Front thickness, mm'), { target: { value: '22' } });
+    pick('Fronts: board', 'blockboard');
+    expect(thickness()).toBe('22');
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

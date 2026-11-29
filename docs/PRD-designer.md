@@ -526,3 +526,5 @@ The element panel names the board an element is really made of; its group field 
 A handle's colour can be picked from common finishes (brass, gold, bronze, copper, chrome, stainless steel; burgundy, cashmere, white, black, graphite, bottle green, navy), which also names it in the hardware list. The colour and name stay editable.
 
 The milled part along an edge is given as a share of the front (%) or in millimetres. Millimetres stay the same when the front is resized, up to the front's full width or height.
+
+Blockboard (płyta stolarska), veneered or not, is usually 19 mm and other boards 18 mm: choosing the kind moves the thickness along, unless it was set to something else by hand.

@@ -225,9 +225,15 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
               const field = { body: 'T', front: 'Tf', drawer: 'Td' }[slot];
               edit({ ...box, params: { ...box.params, [field]: value } } as Box);
             }}
-            onChange={(finish) => {
+            onChange={(finish, resize) => {
               const { finish: _, ...plain } = box;
-              edit(finish ? { ...plain, finish } : plain);
+              let next = (finish ? { ...plain, finish } : plain) as Box;
+              if (resize) {
+                setDrafts({});
+                const field = { body: 'T', front: 'Tf', drawer: 'Td' }[resize.slot];
+                next = { ...next, params: { ...next.params, [field]: resize.value } } as Box;
+              }
+              edit(next);
             }}
           />
           <FrontSettings

@@ -7,6 +7,7 @@ import {
   millable,
   PLAIN_MILLING,
   PATTERNS,
+  usualThickness,
   type Finish,
   type FrontSurface,
   type Kind,
@@ -19,7 +20,8 @@ import { NumberInput } from './NumberInput';
 interface Props {
   locale: Locale;
   finish: Finish | undefined;
-  onChange: (finish: Finish | undefined) => void;
+  /** A thickness comes along when the kind of board brings a usual one with it. */
+  onChange: (finish: Finish | undefined, resize?: { slot: keyof Finish; value: number }) => void;
   /** The board thicknesses of the body and the fronts, mm. */
   thickness: { body: number; front: number; drawer: number };
   /** Whether the box can hold drawers. */
@@ -28,10 +30,13 @@ interface Props {
 }
 
 export function FinishSettings({ locale, finish, onChange, thickness, onThickness, drawers }: Props) {
-  const set = (slot: keyof Finish, surface: Surface | FrontSurface | undefined) => {
+  const set = (slot: keyof Finish, surface: Surface | FrontSurface | undefined, size?: number) => {
     const next = { ...finish, [slot]: surface };
     if (!surface) delete next[slot];
-    onChange(Object.keys(next).length > 0 ? next : undefined);
+    onChange(
+      Object.keys(next).length > 0 ? next : undefined,
+      size === undefined ? undefined : { slot, value: size },
+    );
   };
 
   const fields = (slot: keyof Finish) => {
@@ -83,7 +88,13 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
               className="input w-full"
               aria-label={label('kind')}
               value={surface.kind}
-              onChange={(event) => change({ kind: event.target.value as Kind })}
+              onChange={(event) => {
+                const kind = event.target.value as Kind;
+                // A thickness set by hand stays; a usual one follows the kind.
+                const usual = thickness[slot] === usualThickness(surface.kind);
+                const size = usualThickness(kind);
+                set(slot, { ...surface, kind }, usual && size !== thickness[slot] ? size : undefined);
+              }}
             >
               {KINDS.map((kind) => (
                 <option key={kind} value={kind}>
