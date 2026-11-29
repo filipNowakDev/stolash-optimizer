@@ -27,10 +27,10 @@ describe('turning a box', () => {
   it('swaps width and depth at a quarter turn, keeping neighbours against it', () => {
     const turned = setAngle(two(), 'a', 90);
     expect(sizes(turned)).toEqual([
-      [560, 600],
-      [600, 560],
+      [578, 600],
+      [600, 578],
     ]);
-    expect(resolve(turned)[1]!.position.x).toBe(560);
+    expect(resolve(turned)[1]!.position.x).toBe(578);
     expect(boxOverlaps(resolve(turned))).toEqual([]);
   });
 
@@ -40,8 +40,8 @@ describe('turning a box', () => {
     for (const board of boards) {
       const { x, z } = extent(board);
       expect(x[0]).toBeGreaterThanOrEqual(-0.01);
-      // Doors stand proud of the box's depth.
-      expect(x[1]).toBeLessThanOrEqual(board.role === 'door' ? 578.01 : 560.01);
+      // The room reaches as far as the door.
+      expect(x[1]).toBeLessThanOrEqual(578.01);
       expect(z[0]).toBeGreaterThanOrEqual(-0.01);
       expect(z[1]).toBeLessThanOrEqual(600.01);
     }
@@ -64,7 +64,7 @@ describe('turning a box', () => {
   });
 
   it('takes any angle, and wraps round', () => {
-    expect(resolve(setAngle(two(), 'a', 45))[0]!.size.x).toBeCloseTo((600 + 560) / Math.SQRT2, 2);
+    expect(resolve(setAngle(two(), 'a', 45))[0]!.size.x).toBeCloseTo((600 + 578) / Math.SQRT2, 2);
     expect(setAngle(two(), 'a', -90).boxes[0]!.angle).toBe(270);
     expect(setAngle(two(), 'a', 360).boxes[0]!.angle).toBeUndefined();
   });
@@ -103,7 +103,8 @@ describe('dragging about the floor', () => {
   it('makes a corner of a turned box in front of another', () => {
     const turned = setAngle(dropOnPlan(two(), 'b', 1500, 800, 30), 'b', 90);
     const corner = dropOnPlan(turned, 'b', 8, 570, 30);
-    expect(at(corner)[1]).toEqual([0, 560]);
+    // Against the first box's door, not behind it.
+    expect(at(corner)[1]).toEqual([0, 578]);
     expect(boxOverlaps(resolve(corner))).toEqual([]);
   });
 });

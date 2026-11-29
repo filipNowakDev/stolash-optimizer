@@ -209,7 +209,7 @@ export function CompositionView(props: Props) {
                   composition.parameters.length === 0
                     ? t(locale, 'design.D')
                     : t(locale, 'compose.parameter', { n: composition.parameters.length + 1 }),
-                  current?.size.z ?? 560,
+                  current?.box.params.D ?? 560,
                 ),
               )
             }

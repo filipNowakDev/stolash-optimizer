@@ -24,10 +24,10 @@ const plinth = (composition: Composition, sides: PlinthSide[]) => {
 
 describe('legs', () => {
   it('adds pairs as the box gets wider, below the box', () => {
-    expect(legsOf({ W: 600, D: 560, legs: 0, base: 'legs' })).toEqual([]);
-    expect(legsOf({ W: 600, D: 560, legs: 100, base: 'legs' })).toHaveLength(4);
-    expect(legsOf({ W: 1200, D: 560, legs: 100, base: 'legs' })).toHaveLength(6);
-    expect(legsOf({ W: 600, D: 560, legs: 100, base: 'legs' })[0]!.position.y).toBe(-100);
+    expect(legsOf({ W: 600, D: 560, legs: 0, base: 'legs', plinthSetback: 50 })).toEqual([]);
+    expect(legsOf({ W: 600, D: 560, legs: 100, base: 'legs', plinthSetback: 50 })).toHaveLength(4);
+    expect(legsOf({ W: 1200, D: 560, legs: 100, base: 'legs', plinthSetback: 50 })).toHaveLength(6);
+    expect(legsOf({ W: 600, D: 560, legs: 100, base: 'legs', plinthSetback: 50 })[0]!.position.y).toBe(-100);
   });
 
   it('raises the box in a composition, and what is stacked on it', () => {
@@ -147,6 +147,19 @@ describe('the plinth', () => {
     expect(plinth(together(down), ['front', 'left'])).toEqual([]);
     // Beside one on legs: no end piece where they meet.
     expect(plinth(together(down, box()), ['front', 'left']).map((p) => p.x)).toEqual([[600, 1200]]);
+  });
+
+  it('takes the front offset from each box, and moves the legs with it', () => {
+    const made = box() as CarcassBox;
+    const deep = { ...made, params: { ...made.params, plinthSetback: 80 } };
+    expect(plinth(together(deep), ['front'])[0]!.z).toEqual([462, 480]);
+    // Where the offset changes, so does the line of the plinth.
+    expect(plinth(together(box(), deep), ['front']).map((p) => p.z)).toEqual([
+      [492, 510],
+      [462, 480],
+    ]);
+    const front = (b: Box) => Math.max(...legsOf(b.params).map((l) => l.position.z + l.size.z));
+    expect([front(box()), front(deep)]).toEqual([460, 430]);
   });
 
   it('is cut into pieces that fit a sheet', () => {

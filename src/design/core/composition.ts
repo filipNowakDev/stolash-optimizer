@@ -82,8 +82,10 @@ export interface ResolvedBox {
   /** The rear left bottom corner. */
   /** The rear left bottom corner of the room it takes. */
   position: Vector;
-  /** The upright room it takes, legs and turning included. */
+  /** The upright room it takes: legs, fronts and turning included. */
   size: Vector;
+  /** From the rear of the box to the face of whatever stands furthest forward. */
+  depth: number;
   legs: number;
   /** Where a turned box's own coordinates are; absent when square on. */
   frame?: Frame;
@@ -97,9 +99,16 @@ export function resolve(composition: Composition): ResolvedBox[] {
   const byId = new Map(composition.boxes.map((p) => [p.id, p]));
   const boxes = new Map(composition.boxes.map((p) => [p.id, linkedBox(composition, p)]));
   const positions = new Map<string, Vector>();
+  const built = new Map([...boxes].map(([id, box]) => [id, buildBox(box)]));
+  /** A door laid over the front stands proud of the box's own depth. */
+  const reach = (id: string) =>
+    Math.max(
+      boxes.get(id)!.params.D,
+      ...(built.get(id)!.boards ?? []).map((b) => b.position.z + b.size.z),
+    );
   const room = (placed: PlacedBox) => {
-    const { W, H, D } = boxes.get(placed.id)!.params;
-    const { width, depth } = standing(W, D, placed.angle ?? 0, ZERO);
+    const { W, H } = boxes.get(placed.id)!.params;
+    const { width, depth } = standing(W, reach(placed.id), placed.angle ?? 0, ZERO);
     return { x: width, y: H, z: depth };
   };
 
@@ -141,20 +150,22 @@ export function resolve(composition: Composition): ResolvedBox[] {
 
   return composition.boxes.map((placed) => {
     const box = boxes.get(placed.id)!;
-    const built = buildBox(box);
-    const { W, D, legs } = box.params;
-    const stands = built.boards ? [...built.boards, ...legsOf(box.params)] : [];
+    const result = built.get(placed.id)!;
+    const { W, legs } = box.params;
+    const depth = reach(placed.id);
+    const stands = result.boards ? [...result.boards, ...legsOf(box.params)] : [];
     const at = position(placed, new Set([placed.id]));
-    const turned = placed.angle ? standing(W, D, placed.angle, at).frame : undefined;
+    const turned = placed.angle ? standing(W, depth, placed.angle, at).frame : undefined;
     return {
       placed,
       box,
       position: at,
       size: room(placed),
+      depth,
       legs,
       ...(turned && { frame: turned }),
       boards: stands.map((board) => shift(board, { x: 0, y: legs, z: 0 })),
-      valid: built.errors.length === 0 && !!built.boards,
+      valid: result.errors.length === 0 && !!result.boards,
     };
   });
 }
@@ -187,8 +198,8 @@ export function placedBoards(resolved: ResolvedBox[]): Board[] {
 }
 
 /** Where a box stands on the floor plan. */
-export const planOf = ({ box, position, frame }: ResolvedBox) =>
-  corners(box.params.W, box.params.D, 0).map((corner) =>
+export const planOf = ({ box, depth, position, frame }: ResolvedBox) =>
+  corners(box.params.W, depth, 0).map((corner) =>
     toWorld(corner, frame ?? { angle: 0, offset: position }),
   );
 

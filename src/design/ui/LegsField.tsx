@@ -45,14 +45,12 @@ export function LegsField({ locale, legs, base, setback, onChange }: Props) {
             // Emptied on the way to another number, the legs stay as they were.
             onChange={(value) => value > 0 && onChange({ legs: value })}
           />
-          {base === 'sides' && (
-            <NumberInput
-              locale={locale}
-              label={t(locale, 'design.plinthSetback')}
-              value={setback}
-              onChange={(plinthSetback) => onChange({ plinthSetback })}
-            />
-          )}
+          <NumberInput
+            locale={locale}
+            label={t(locale, 'design.plinthSetback')}
+            value={setback}
+            onChange={(plinthSetback) => onChange({ plinthSetback })}
+          />
           <p className="muted">{t(locale, 'design.legsHint')}</p>
         </>
       )}

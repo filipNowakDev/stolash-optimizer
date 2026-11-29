@@ -69,9 +69,10 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, pla
   const legHeight = box.params.legs;
   const boxDepth = box.params.D;
   const base = box.params.base;
+  const plinthSetback = box.params.plinthSetback;
   const legs = useMemo(
-    () => legsOf({ W: boxWidth, D: boxDepth, legs: legHeight, base }),
-    [boxWidth, boxDepth, legHeight, base],
+    () => legsOf({ W: boxWidth, D: boxDepth, legs: legHeight, base, plinthSetback }),
+    [boxWidth, boxDepth, legHeight, base, plinthSetback],
   );
   const shown = useMemo(
     () =>

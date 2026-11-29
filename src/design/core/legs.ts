@@ -8,17 +8,23 @@ import { atBox, type CustomBoard, type CustomParams } from './custom';
 const LEG = 40;
 /** From the sides and the back to a leg. */
 const INSET = 40;
-/** From the front to a leg: room for a recessed plinth. */
-const FRONT_INSET = 100;
+/** From the face of the plinth back to a leg. */
+const BEHIND_PLINTH = 50;
 /** The widest span left between two pairs of legs. */
 const SPAN = 800;
 
-export function legsOf(params: { W: number; D: number; legs: number; base: Base }): Board[] {
-  const { W, D, legs } = params;
+export function legsOf(params: {
+  W: number;
+  D: number;
+  legs: number;
+  base: Base;
+  plinthSetback: number;
+}): Board[] {
+  const { W, D, legs, plinthSetback } = params;
   // Sides that reach the floor stand instead of legs.
   if (!(legs > 0) || sidesToFloor(params)) return [];
   const pairs = Math.max(2, Math.ceil((W - 2 * INSET) / SPAN) + 1);
-  const rows = [INSET, Math.max(INSET, D - FRONT_INSET - LEG)];
+  const rows = [INSET, Math.max(INSET, D - plinthSetback - BEHIND_PLINTH - LEG)];
   return Array.from({ length: pairs }, (_, i) => INSET + (i * (W - 2 * INSET - LEG)) / (pairs - 1))
     .flatMap((x) => rows.map((z) => ({ x, z })))
     .map(({ x, z }, i) => ({

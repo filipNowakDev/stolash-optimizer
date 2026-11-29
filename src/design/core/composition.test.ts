@@ -122,19 +122,19 @@ describe('shared parameters', () => {
 
   it('changes every linked box at once, offsets and all', () => {
     const c = changeParameter(linked(), 'p', { value: 500 });
-    expect(resolve(c).map((r) => r.size.z)).toEqual([500, 480]);
+    expect(resolve(c).map((r) => r.box.params.D)).toEqual([500, 480]);
   });
 
   it('keeps the value when unlinked or when the parameter goes', () => {
-    expect(at(link(linked(), 'a', 'D', null), 'a').size.z).toBe(450);
+    expect(at(link(linked(), 'a', 'D', null), 'a').box.params.D).toBe(450);
     const gone = removeParameter(linked(), 'p');
-    expect(resolve(gone).map((r) => r.size.z)).toEqual([450, 430]);
+    expect(resolve(gone).map((r) => r.box.params.D)).toEqual([450, 430]);
     expect(gone.boxes.every((b) => Object.keys(b.links).length === 0)).toBe(true);
   });
 
   it('gives way to a value typed for one box', () => {
     const c = changeParameter(setDimension(linked(), 'a', 'D', 300), 'p', { value: 500 });
-    expect(resolve(c).map((r) => r.size.z)).toEqual([300, 480]);
+    expect(resolve(c).map((r) => r.box.params.D)).toEqual([300, 480]);
   });
 
   it('lets go of a link when the size is changed in the designer', () => {

@@ -8,7 +8,7 @@ export type PlinthSide = (typeof PLINTH_SIDES)[number];
 
 export interface Plinth {
   sides: PlinthSide[];
-  /** How far it stands back from the faces of the boxes. */
+  /** How far the ends and back stand back; the front offset is each box's own. */
   setback: number;
   /** Longer runs are cut into equal pieces that fit a sheet. */
   maxLength: number;
@@ -41,6 +41,8 @@ function facing({ box, position, frame, legs }: ResolvedBox): Standing {
 const same = (a: number, b: number) => Math.abs(a - b) < 0.5;
 const front = (r: Standing) => r.position.z + r.size.z;
 const back = (r: Standing) => r.position.z;
+/** The face of the front plinth. */
+const toe = (r: Standing) => front(r) - r.box.params.plinthSetback;
 const end = (r: Standing) => r.position.x + r.size.x;
 
 /** Neighbours that belong to one stretch, from left to right. */
@@ -133,7 +135,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
 
     for (const side of ['front', 'back'] as const) {
       if (!has(side)) continue;
-      const face = side === 'front' ? front : back;
+      const face = side === 'front' ? toe : back;
       const stretches = group(run, (a, b) => same(face(a), face(b)));
       stretches.forEach((stretch, i) => {
         const from = i === 0 ? left + (atLeft ? setback : 0) : stretch[0]!.position.x;
@@ -141,7 +143,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
           i === stretches.length - 1
             ? right - (atRight ? setback : 0)
             : stretches[i + 1]![0]!.position.x;
-        const z = side === 'front' ? face(stretch[0]!) - setback - T : face(stretch[0]!) + setback;
+        const z = side === 'front' ? face(stretch[0]!) - T : face(stretch[0]!) + setback;
         add('x', from, to, z, height, T);
       });
     }
@@ -154,7 +156,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
       add(
         'z',
         back(box) + (has('back') ? setback + T : 0),
-        front(box) - (has('front') ? setback + T : 0),
+        has('front') ? toe(box) - T : front(box),
         x,
         height,
         T,
