@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Board, MaterialSlot } from '../core/cabinet';
+import { VIEW_AXES } from '../core/rotate';
+import { middle } from '../core/solid';
 
 const COLORS: Record<MaterialSlot, number> = { carcass: 0xd9b98c, front: 0xf1ead9, back: 0xa98c6a };
 const SELECTED = 0x6366f1;
@@ -22,6 +24,40 @@ interface Props {
   selected: string[];
   view: { name: View; turn: number };
   fallback: string;
+  height: string;
+}
+
+/** The outline pulled out to the board's thickness, in box coordinates. */
+function shapedGeometry(board: Board) {
+  const axis = board.thicknessAxis;
+  const outline = new THREE.Shape(board.points!.map((p) => new THREE.Vector2(p.u, p.w)));
+  const geometry = new THREE.ExtrudeGeometry(outline, {
+    depth: board.size[axis],
+    bevelEnabled: false,
+  }).translate(0, 0, board.position[axis]);
+  // From the outline's own (u, w, thickness) to x, y, z.
+  const [x, y, z] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+  const basis = { x: [y, z, x], y: [x, z, y], z: [x, y, z] }[axis] as [
+    THREE.Vector3,
+    THREE.Vector3,
+    THREE.Vector3,
+  ];
+  return geometry.applyMatrix4(new THREE.Matrix4().makeBasis(...basis));
+}
+
+/** Turns the geometry clockwise as seen in the view, about the board's middle. */
+function tilt(geometry: THREE.BufferGeometry, board: Board) {
+  const { view, angle } = board.tilt!;
+  const [axis, sign] = VIEW_AXES[view].out;
+  const towards = new THREE.Vector3();
+  towards[axis] = sign;
+  const centre = middle(board);
+  geometry
+    .translate(-centre.x, -centre.y, -centre.z)
+    .applyQuaternion(
+      new THREE.Quaternion().setFromAxisAngle(towards, -THREE.MathUtils.degToRad(angle)),
+    )
+    .translate(centre.x, centre.y, centre.z);
 }
 
 interface Stage {
@@ -83,7 +119,7 @@ function createStage(host: HTMLDivElement): Stage & { dispose: () => void } {
   };
 }
 
-export default function Preview3D({ boards, selected, view, fallback }: Props) {
+export default function Preview3D({ boards, selected, view, fallback, height }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage>(null);
   const [failed, setFailed] = useState(false);
@@ -108,10 +144,16 @@ export default function Preview3D({ boards, selected, view, fallback }: Props) {
     clear(current.group);
     for (const board of boards) {
       const { position: p, size: s } = board;
-      const geometry = new THREE.BoxGeometry(s.x, s.y, s.z);
+      const geometry = board.points
+        ? shapedGeometry(board)
+        : new THREE.BoxGeometry(s.x, s.y, s.z).translate(
+            p.x + s.x / 2,
+            p.y + s.y / 2,
+            p.z + s.z / 2,
+          );
+      if (board.tilt) tilt(geometry, board);
       const color = selected.includes(board.id) ? SELECTED : COLORS[board.material];
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color }));
-      mesh.position.set(p.x + s.x / 2, p.y + s.y / 2, p.z + s.z / 2);
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
       const outline = new THREE.LineSegments(
         new THREE.EdgesGeometry(geometry),
         new THREE.LineBasicMaterial({ color: 0x4a3b28 }),
@@ -122,7 +164,9 @@ export default function Preview3D({ boards, selected, view, fallback }: Props) {
     current.render();
   }, [boards, selected]);
 
-  // Frames the cabinet when a view is chosen, and otherwise leaves the camera alone.
+  // Frames the box when a view is chosen or its first board appears, and otherwise
+  // leaves the camera alone.
+  const empty = boards.length === 0;
   useEffect(() => {
     const current = stage.current;
     if (!current) return;
@@ -135,10 +179,10 @@ export default function Preview3D({ boards, selected, view, fallback }: Props) {
     current.controls.target.copy(center);
     current.controls.update();
     current.render();
-  }, [view]);
+  }, [view, empty]);
 
   return (
-    <div ref={host} className="h-[28rem] w-full overflow-hidden rounded-lg bg-slate-100">
+    <div ref={host} className={`${height} w-full overflow-hidden rounded-lg bg-slate-100`}>
       {failed && <p className="muted p-4">{fallback}</p>}
     </div>
   );

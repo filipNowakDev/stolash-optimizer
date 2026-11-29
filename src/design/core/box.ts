@@ -1,16 +1,28 @@
 // A saved box (docs/PRD-designer.md section 8). Pure.
-import { FACTORY_CABINET, type CarcassParams } from './cabinet';
+import { buildCabinet, FACTORY_CABINET, type Board, type CarcassParams } from './cabinet';
+import { buildCustom, carcassBoards, type CustomBoard, type CustomParams } from './custom';
 
-export interface Box {
+interface Common {
   schemaVersion: 1;
   id: string;
   /** Prefixes the part names. Needed to save. */
   name: string;
+}
+
+export interface CarcassBox extends Common {
   template: 'carcass';
   params: CarcassParams;
 }
 
-export const newBox = (id: string): Box => ({
+export interface CustomBox extends Common {
+  template: 'custom';
+  params: CustomParams;
+  boards: CustomBoard[];
+}
+
+export type Box = CarcassBox | CustomBox;
+
+export const newBox = (id: string): CarcassBox => ({
   schemaVersion: 1,
   id,
   name: '',
@@ -18,7 +30,45 @@ export const newBox = (id: string): Box => ({
   params: { ...FACTORY_CABINET },
 });
 
+/** A corner cupboard: part of the front is blind, to hide behind the neighbouring run. */
+export const newCornerBox = (id: string): CarcassBox => ({
+  ...newBox(id),
+  params: { ...FACTORY_CABINET, W: 1100, blind: 'left', blindWidth: 600 },
+});
+
+const outline = ({ W, H, D, T, Tf, Tb }: CarcassParams | CustomParams): CustomParams => ({
+  W,
+  H,
+  D,
+  T,
+  Tf,
+  Tb,
+});
+
+export const newCustomBox = (id: string): CustomBox => ({
+  schemaVersion: 1,
+  id,
+  name: '',
+  template: 'custom',
+  params: outline(FACTORY_CABINET),
+  boards: [],
+});
+
+/** One way: a custom box no longer follows the template's choices. */
+export const toCustom = (box: CarcassBox, id: string): CustomBox => ({
+  ...box,
+  id,
+  template: 'custom',
+  params: outline(box.params),
+  boards: carcassBoards(box.params),
+});
+
+export function buildBox(box: Box): { boards: Board[] | null; errors: unknown[] } {
+  return box.template === 'carcass'
+    ? buildCabinet(box.params)
+    : buildCustom(box.params, box.boards);
+}
+
 /** Whether the two hold the same design, whatever their ids. */
 export const sameDesign = (a: Box, b: Box) =>
-  a.name === b.name &&
-  (Object.keys(FACTORY_CABINET) as (keyof CarcassParams)[]).every((k) => a.params[k] === b.params[k]);
+  JSON.stringify({ ...a, id: '' }) === JSON.stringify({ ...b, id: '' });

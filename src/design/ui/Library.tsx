@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { t, type Locale } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
-import { newBox, sameDesign, type Box } from '../core/box';
+import { newBox, newCornerBox, newCustomBox, sameDesign, type Box } from '../core/box';
+import { newWardrobe } from '../core/wardrobe';
 
 interface Props {
   locale: Locale;
@@ -23,7 +24,14 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
   }, [library]);
 
   const saved = boxes.find((b) => b.id === box.id);
-  const unsaved = !sameDesign(box, saved ?? newBox(box.id));
+  const wardrobe = (id: string) =>
+    newWardrobe(id, {
+      divider: t(locale, 'wardrobe.divider'),
+      plinth: t(locale, 'wardrobe.plinth'),
+    });
+  // An untouched starting point is nothing to lose.
+  const starts = box.template === 'custom' ? [newCustomBox(box.id), wardrobe(box.id)] : [newBox(box.id), newCornerBox(box.id)];
+  const unsaved = saved ? !sameDesign(box, saved) : !starts.some((s) => sameDesign(box, s));
   const savable = valid && box.name.trim() !== '';
 
   const change = async (action: () => Promise<void>) => {
@@ -76,13 +84,22 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
         <button type="button" className="btn" onClick={() => open(newBox(crypto.randomUUID()))}>
           {t(locale, 'library.new')}
         </button>
+        <button type="button" className="btn" onClick={() => open(newCustomBox(crypto.randomUUID()))}>
+          {t(locale, 'library.newCustom')}
+        </button>
+        <button type="button" className="btn" onClick={() => open(wardrobe(crypto.randomUUID()))}>
+          {t(locale, 'library.newWardrobe')}
+        </button>
+        <button type="button" className="btn" onClick={() => open(newCornerBox(crypto.randomUUID()))}>
+          {t(locale, 'library.newCorner')}
+        </button>
       </div>
       <p role="status" className="muted">
         {failed
           ? t(locale, 'library.failed')
           : saved && !unsaved
             ? t(locale, 'library.saved')
-            : t(locale, 'library.unsaved')}
+            : t(locale, box.name.trim() ? 'library.unsaved' : 'library.needName')}
       </p>
       {boxes.length === 0 ? (
         <p className="muted">{t(locale, 'library.empty')}</p>
@@ -101,6 +118,7 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
                   {[item.params.W, item.params.H, item.params.D]
                     .map((v) => formatNumber(locale, v))
                     .join(' × ')}
+                  {item.template === 'custom' && ` · ${t(locale, 'library.custom')}`}
                 </span>
               </button>
               <button

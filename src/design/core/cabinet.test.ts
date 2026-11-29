@@ -6,7 +6,7 @@ import { buildCabinet, CHOICES, FACTORY_CABINET, validateCabinet, type Board, ty
 import { grainLocks, toParts, type Names } from './toParts';
 
 const names: Names = {
-  roles: { side: 'side', top: 'top', bottom: 'bottom', rail: 'rail', shelf: 'shelf', back: 'back', door: 'door' },
+  roles: { side: 'side', top: 'top', bottom: 'bottom', rail: 'rail', shelf: 'shelf', back: 'back', door: 'door', panel: 'panel', blind: 'blind' },
   materials: { carcass: 'carcass', front: 'front', back: 'hdf' },
 };
 

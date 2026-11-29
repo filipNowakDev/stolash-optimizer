@@ -4,16 +4,16 @@ import { t, type Locale, type MessageId } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
 import { parseInput } from '../../ui/validate';
-import {
-  buildCabinet,
-  CHOICES,
-  type Board,
-  type CarcassParams,
-  type NumericParam,
-} from '../core/cabinet';
-import type { Box } from '../core/box';
+import { CarcassForm, type Drafts } from './CarcassForm';
+import { boardLabels, CustomForm } from './CustomForm';
+import { toCustom, type Box } from '../core/box';
+import { buildCabinet, type Board } from '../core/cabinet';
+import { buildCustom, overlaps } from '../core/custom';
 import { grainLocks, toParts, type Names } from '../core/toParts';
 import { Library } from './Library';
+import { ShapeDrawings } from './ShapeDrawings';
+import { Sketch } from './Sketch';
+import { VIEW_HEIGHT } from './viewHeight';
 import type { View } from './Preview3D';
 
 const Preview3D = lazy(() => import('./Preview3D'));
@@ -29,46 +29,21 @@ class PreviewBoundary extends Component<{ fallback: ReactNode; children: ReactNo
   }
 }
 
-const SIZES: [NumericParam, number, number][] = [
-  ['W', 200, 1500],
-  ['H', 200, 2500],
-  ['D', 150, 800],
-];
-
-type ChoiceKey = keyof typeof CHOICES;
-type Field = ChoiceKey | NumericParam;
-
-const GROUPS: { id: 'construction' | 'back' | 'shelves' | 'fronts'; fields: Field[] }[] = [
-  { id: 'construction', fields: ['joint', 'topStyle', 'railDepth', 'T'] },
-  { id: 'back', fields: ['back', 'Tb', 'backMargin', 'grooveDepth', 'grooveOffset', 'backClearance'] },
-  { id: 'shelves', fields: ['shelves', 'shelfType', 'shelfClearance', 'shelfSetback'] },
-  { id: 'fronts', fields: ['doors', 'doorMount', 'Tf', 'reveal', 'doorGap'] },
-];
-
-/** Fields that mean nothing with the current choices are left out. */
-const applies = (field: Field, p: CarcassParams) => {
-  if (field === 'railDepth') return p.topStyle === 'rails';
-  if (field === 'backMargin') return p.back === 'overlay';
-  if (field === 'grooveDepth' || field === 'grooveOffset' || field === 'backClearance')
-    return p.back === 'groove';
-  if (field === 'shelfClearance') return p.shelfType === 'adjustable';
-  return true;
-};
-
-const isChoice = (field: Field): field is ChoiceKey => field in CHOICES;
-
 const namesFor = (locale: Locale, boxName: string): Names => {
   const name = (id: MessageId) => t(locale, id);
-  const prefix = boxName.trim() && `${boxName.trim()} – `;
   return {
+    prefix: boxName.trim() && `${boxName.trim()} – `,
+    shaped: name('shape.mark'),
     roles: {
-      side: prefix + name('design.role.side'),
-      top: prefix + name('design.role.top'),
-      bottom: prefix + name('design.role.bottom'),
-      rail: prefix + name('design.role.rail'),
-      shelf: prefix + name('design.role.shelf'),
-      back: prefix + name('design.role.back'),
-      door: prefix + name('design.role.door'),
+      side: name('design.role.side'),
+      top: name('design.role.top'),
+      bottom: name('design.role.bottom'),
+      rail: name('design.role.rail'),
+      shelf: name('design.role.shelf'),
+      back: name('design.role.back'),
+      door: name('design.role.door'),
+      panel: name('design.role.panel'),
+      blind: name('design.role.blind'),
     },
     materials: {
       carcass: name('design.material.carcass'),
@@ -87,125 +62,128 @@ interface Props {
 }
 
 export function DesignView({ locale, library, box, onChange, onMakeCutLists }: Props) {
-  const { params } = box;
-  const changeParams = (next: CarcassParams) => onChange({ ...box, params: next });
-  const [drafts, setDrafts] = useState<Partial<Record<NumericParam, string>>>({});
+  const [drafts, setDrafts] = useState<Drafts>({});
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
+  const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
   const [view, setView] = useState<{ name: View; turn: number }>({ name: 'angle', turn: 0 });
   const [hideFronts, setHideFronts] = useState(false);
 
-  const built = useMemo(() => buildCabinet(params), [params]);
-  // An invalid value keeps the last cabinet that could be built on screen.
+  const carcass = useMemo(
+    () => (box.template === 'carcass' ? buildCabinet(box.params) : null),
+    [box],
+  );
+  const custom = useMemo(
+    () => (box.template === 'custom' ? buildCustom(box.params, box.boards) : null),
+    [box],
+  );
+  // An invalid carcass keeps the last one that could be built on screen. A custom box
+  // shows the boards that can be worked out.
   const lastBoards = useRef<Board[]>([]);
-  if (built.boards) lastBoards.current = built.boards;
+  lastBoards.current = custom?.boards ?? carcass?.boards ?? lastBoards.current;
   const boards = lastBoards.current;
 
-  // A field holding text that is not a number blocks the cut lists too.
-  const unread = Object.values(drafts).some((text) => parseInput(text) === null);
-  const valid = built.boards !== null && !unread;
+  // A carcass field holding text that is not a number blocks the cut lists too.
+  const unread = !!carcass && Object.values(drafts).some((text) => parseInput(text) === null);
+  const valid = (custom ? custom.errors.length === 0 : !!carcass?.boards) && !unread;
   const names = namesFor(locale, box.name);
   const parts = toParts(boards, names);
-  const selected = (selectedRow !== null && parts[selectedRow]?.boardIds) || [];
+  const selectedKey = (
+    (selectedRow !== null && parts[selectedRow]?.boardIds) ||
+    (selectedBoard ? [selectedBoard] : [])
+  ).join();
+  const selected = useMemo(() => (selectedKey ? selectedKey.split(',') : []), [selectedKey]);
   const shown = useMemo(
-    () => (hideFronts ? boards.filter((b) => b.role !== 'door') : boards),
+    // A blind front is fixed: it stays when the doors are out of the way.
+    () => (hideFronts ? boards.filter((b) => b.material !== 'front' || b.role === 'blind') : boards),
     [boards, hideFronts],
   );
-  const selectedKey = selected.join();
-  const stableSelected = useMemo(() => (selectedKey ? selectedKey.split(',') : []), [selectedKey]);
 
-  const text = (field: NumericParam) => drafts[field] ?? formatNumber(locale, params[field]);
-  const type = (field: NumericParam, value: string) => {
-    setDrafts((d) => ({ ...d, [field]: value }));
-    const number = parseInput(value);
-    if (number !== null) changeParams({ ...params, [field]: number });
-  };
-  const error = (field: NumericParam) => {
-    const draft = drafts[field];
-    if (draft !== undefined && parseInput(draft) === null) return t(locale, 'invalid.nonNegative');
-    const found = built.errors.find((e) => e.field === field);
-    return found ? t(locale, `design.invalid.${found.reason}`) : null;
-  };
+  const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
+  const clashes = custom ? overlaps(custom.boards) : [];
+  const previewHeight = custom ? VIEW_HEIGHT : 'h-[28rem]';
 
-  const numberField = (field: NumericParam) => {
-    const message = error(field);
-    return (
-      <label key={field} className="field">
-        {t(locale, `design.${field}`)}
-        <input
-          inputMode="decimal"
-          className="input w-full"
-          aria-invalid={message !== null}
-          value={text(field)}
-          onChange={(event) => type(field, event.target.value)}
-        />
-        {message && <span className="font-normal text-red-700">{message}</span>}
-      </label>
-    );
+  /** Another design took the editor over. */
+  const takeOver = (next: Box) => {
+    // Text typed for the box being left does not carry over.
+    setDrafts({});
+    setSelectedRow(null);
+    setSelectedBoard(null);
+    lastBoards.current = [];
+    onChange(next);
+    setView({ name: 'angle', turn: view.turn + 1 });
   };
-
-  const choiceField = (field: ChoiceKey) => (
-    <label key={field} className="field">
-      {t(locale, `design.${field}`)}
-      <select
-        className="input"
-        value={params[field]}
-        onChange={(event) => changeParams({ ...params, [field]: event.target.value })}
-      >
-        {CHOICES[field].map((value) => (
-          <option key={value} value={value}>
-            {t(locale, `design.${field}.${value}` as MessageId)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-      <div className="flex flex-col gap-6 self-start">
-      <Library
-        locale={locale}
-        library={library}
-        box={box}
-        valid={valid}
-        onChange={onChange}
-        onOpen={(next) => {
-          // Text typed for the box being left does not carry over.
-          setDrafts({});
-          setSelectedRow(null);
-          lastBoards.current = [];
-          onChange(next);
-          setView({ name: 'angle', turn: view.turn + 1 });
-        }}
-      />
-      <section className="card">
-        {SIZES.map(([field, min, max]) => (
-          <div key={field} className="flex flex-col gap-1">
-            {numberField(field)}
-            <input
-              type="range"
-              min={min}
-              max={max}
-              aria-label={`${t(locale, `design.${field}`)} (${t(locale, 'design.slider')})`}
-              className="accent-indigo-600"
-              value={params[field]}
-              onChange={(event) => type(field, event.target.value)}
+    <div className="grid gap-6 lg:grid-cols-[22rem_1fr] print:block">
+      <div className="flex flex-col gap-6 self-start print:hidden">
+        <Library
+          locale={locale}
+          library={library}
+          box={box}
+          valid={valid}
+          onChange={onChange}
+          onOpen={takeOver}
+        />
+        <section className="card">
+          {box.template === 'carcass' ? (
+            <>
+              <CarcassForm
+                key={box.id}
+                locale={locale}
+                params={box.params}
+                errors={carcass!.errors}
+                drafts={drafts}
+                onDrafts={setDrafts}
+                onChange={(params) => onChange({ ...box, params })}
+              />
+              <button
+                type="button"
+                className="btn"
+                disabled={!valid}
+                // A new id, so that saving leaves the saved carcass as it is.
+                onClick={() => takeOver(toCustom(box, crypto.randomUUID()))}
+              >
+                {t(locale, 'custom.convert')}
+              </button>
+              <p className="muted">{t(locale, 'custom.convertHint')}</p>
+            </>
+          ) : (
+            <CustomForm
+              key={box.id}
+              locale={locale}
+              box={box}
+              errors={custom!.errors}
+              selected={selectedBoard}
+              onSelect={(id) => {
+                setSelectedBoard(id);
+                setSelectedRow(null);
+              }}
+              onChange={onChange}
             />
-          </div>
-        ))}
-        {GROUPS.map(({ id, fields }) => (
-          <fieldset key={id} className="grid grid-cols-2 items-start gap-3">
-            <legend className="mb-2 font-semibold">{t(locale, `design.group.${id}`)}</legend>
-            {fields
-              .filter((field) => applies(field, params))
-              .map((field) => (isChoice(field) ? choiceField(field) : numberField(field)))}
-          </fieldset>
-        ))}
-      </section>
+          )}
+        </section>
       </div>
 
       <div className="flex min-w-0 flex-col gap-6">
-        <section className="card">
+        {box.template === 'custom' && (
+          <section className="card print:hidden">
+            <Sketch
+              locale={locale}
+              box={box}
+              hideFronts={hideFronts}
+              onHideFronts={setHideFronts}
+              labels={labels!}
+              selected={selectedBoard}
+              onSelect={(id) => {
+                setSelectedBoard(id);
+                setSelectedRow(null);
+              }}
+              onChange={onChange}
+            />
+          </section>
+        )}
+
+        <section className="card print:hidden">
           <div className="flex flex-wrap items-center gap-2">
             {(['angle', 'front', 'side', 'top'] as const).map((name) => (
               <button
@@ -217,28 +195,32 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
                 {t(locale, `design.view.${name}`)}
               </button>
             ))}
-            <label className="check ml-auto">
-              <input
-                type="checkbox"
-                checked={hideFronts}
-                onChange={(event) => setHideFronts(event.target.checked)}
-              />
-              {t(locale, 'design.hideFronts')}
-            </label>
+            {/* A custom box has this on its drawing board, and it covers both views. */}
+            {!custom && (
+              <label className="check ml-auto">
+                <input
+                  type="checkbox"
+                  checked={hideFronts}
+                  onChange={(event) => setHideFronts(event.target.checked)}
+                />
+                {t(locale, 'design.hideFronts')}
+              </label>
+            )}
           </div>
           <PreviewBoundary fallback={<p className="muted">{t(locale, 'design.noPreview')}</p>}>
-            <Suspense fallback={<div className="h-[28rem] rounded-lg bg-slate-100" />}>
+            <Suspense fallback={<div className={`${previewHeight} rounded-lg bg-slate-100`} />}>
               <Preview3D
                 boards={shown}
-                selected={stableSelected}
+                selected={selected}
                 view={view}
                 fallback={t(locale, 'design.noPreview')}
+                height={previewHeight}
               />
             </Suspense>
           </PreviewBoundary>
         </section>
 
-        <section className="card">
+        <section className="card print:hidden">
           <div className="overflow-x-auto">
             <table className="data w-full">
               <thead>
@@ -259,7 +241,10 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
                         type="button"
                         className="cursor-pointer underline decoration-dotted"
                         aria-pressed={i === selectedRow}
-                        onClick={() => setSelectedRow(i === selectedRow ? null : i)}
+                        onClick={() => {
+                          setSelectedRow(i === selectedRow ? null : i);
+                          setSelectedBoard(null);
+                        }}
                       >
                         {part.name}
                       </button>
@@ -279,21 +264,27 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               </tbody>
             </table>
           </div>
-          {params.back === 'groove' && (
+          {box.template === 'carcass' && box.params.back === 'groove' && (
             <p className="muted">
               {t(locale, 'design.grooveNote', {
-                depth: formatNumber(locale, params.grooveDepth),
-                offset: formatNumber(locale, params.grooveOffset),
+                depth: formatNumber(locale, box.params.grooveDepth),
+                offset: formatNumber(locale, box.params.grooveOffset),
               })}
+            </p>
+          )}
+          {clashes.length > 0 && (
+            <p className="text-sm text-amber-700">
+              {t(locale, 'custom.overlap')}{' '}
+              {clashes.map(([a, b]) => `${labels!.get(a.id)} / ${labels!.get(b.id)}`).join('; ')}
             </p>
           )}
           <button
             type="button"
             className="btn btn-primary self-start"
-            disabled={!valid}
+            disabled={!valid || parts.length === 0}
             onClick={() =>
               onMakeCutLists(
-                parts.map(({ boardIds: _, ...part }) => part),
+                parts.map(({ boardIds: _, shape: __, ...part }) => part),
                 grainLocks(names),
               )
             }
@@ -301,6 +292,8 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
             {t(locale, 'design.make')}
           </button>
         </section>
+
+        <ShapeDrawings locale={locale} parts={parts} />
       </div>
     </div>
   );

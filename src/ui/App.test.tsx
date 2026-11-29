@@ -203,6 +203,7 @@ describe('Design view', () => {
 
   it('saves boxes to a library that survives a reload', async () => {
     const first = open();
+    expect(screen.getByText('Type a box name to save it.')).toBeTruthy();
     type('Box name', 'Base');
     type('Width', '800');
     click('Save');
@@ -242,4 +243,105 @@ describe('Design view', () => {
     expect(value('Width')).toBe('600');
     confirm.mockRestore();
   });
+
+  it('builds a custom box board by board and keeps it in the library', async () => {
+    const first = open();
+    click('New custom box');
+    const make = () => screen.getByRole('button', { name: 'Make cut lists' }) as HTMLButtonElement;
+    expect(make().disabled).toBe(true);
+
+    click('+ Side');
+    const side = JSON.parse(localStorage.getItem('stolash.box.v1')!).boards[0].id;
+    click('+ Shelf');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Width, from' }), {
+      target: { value: `max:${side}` },
+    });
+    expect(screen.getByRole('cell', { name: '582' })).toBeTruthy();
+    type('Box name', 'Niche');
+    click('Save');
+    await screen.findByText('Saved.');
+    first.unmount();
+
+    open();
+    expect(screen.getByRole('button', { name: 'Niche – Shelf' })).toBeTruthy();
+    expect(make().disabled).toBe(false);
+  });
+
+  it('converts a carcass without touching the saved one', async () => {
+    open();
+    type('Box name', 'Base');
+    click('Save');
+    await screen.findByText('Saved.');
+
+    click('Convert to custom');
+    expect(screen.getByText('Not saved to the library.')).toBeTruthy();
+    click('Side 1');
+    click('Remove board');
+    expect(screen.queryByRole('button', { name: 'Side 1' })).toBeNull();
+    click('Save');
+    await screen.findByText('Saved.');
+    expect(screen.getAllByRole('button', { name: 'Delete: Base' })).toHaveLength(2);
+  });
+
+  it('shapes a board by removing and dragging points', () => {
+    open();
+    click('New custom box');
+    click('+ Side');
+    click('Shape the board');
+    click('Remove point 3');
+    expect(screen.getByRole('button', { name: 'Side (shaped A)' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Side (shaped A)' })).toBeTruthy();
+
+    // Seen from the side the board is face on; its second point is pulled down 100 mm.
+    click('From the side');
+    const saved = () => JSON.parse(localStorage.getItem('stolash.box.v1')!).boards[0];
+    const point = screen.getByTestId('point-2');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    expect(saved().outline[1].u).toEqual({ side: 'max', offset: 0 });
+    fireEvent(point, new MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }));
+    fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: 0, clientY: 100 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    expect(saved().outline[1].u).toEqual({ side: 'max', offset: 100 });
+  });
+
+  it('drags a board in the front view', () => {
+    open();
+    click('New custom box');
+    click('+ Shelf');
+    const saved = () => JSON.parse(localStorage.getItem('stolash.box.v1')!).boards[0];
+    const board = screen.getByTestId(`sketch-${saved().id}`);
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(board, new MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }));
+    fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: 0, clientY: -100 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    expect(saved().axes.y.at).toEqual({ to: null, at: 0.5, offset: 100 });
+  });
+
+  it('turns and tilts a board', () => {
+    open();
+    click('New custom box');
+    click('+ Shelf');
+    const saved = () => JSON.parse(localStorage.getItem('stolash.box.v1')!).boards[0];
+    click('90° in front view');
+    expect(saved().thicknessAxis).toBe('x');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tilt as seen' }), {
+      target: { value: 'front' },
+    });
+    type('Angle, ° clockwise', '30');
+    expect(saved().tilt).toEqual({ view: 'front', angle: 30 });
+  });
+
+  it('starts a wardrobe', () => {
+    const confirm = vi.spyOn(window, 'confirm');
+    open();
+    click('New wardrobe');
+    expect(value('Width')).toBe('1200');
+    // In the board list and in the parts table.
+    expect(screen.getAllByRole('button', { name: 'Divider' })).toHaveLength(2);
+    // Left untouched, it is dropped without asking.
+    click('New box');
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
 });
+

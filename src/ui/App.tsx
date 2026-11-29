@@ -293,7 +293,7 @@ export function App({ store, library: given }: Props) {
       </header>
 
       {page === 'design' && (
-        <main className="mx-auto max-w-6xl p-4 print:hidden">
+        <main className="mx-auto max-w-6xl p-4 print:max-w-none print:p-0">
           <DesignView
             key={locale}
             locale={locale}

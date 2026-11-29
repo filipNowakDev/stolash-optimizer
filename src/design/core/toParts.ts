@@ -4,6 +4,10 @@ import type { Edge, Edges, Part } from '../../core/types';
 import { HAS_GRAIN, type Axis, type Board, type BoardRole, type Face, type MaterialSlot } from './cabinet';
 
 export interface Names {
+  /** Put before every part name: the box's name. */
+  prefix?: string;
+  /** Marks the name of a part that is not a rectangle. */
+  shaped?: string;
   roles: Record<BoardRole, string>;
   materials: Record<MaterialSlot, string>;
 }
@@ -11,6 +15,15 @@ export interface Names {
 export interface DesignedPart extends Part {
   /** The boards this part stands for. */
   boardIds: string[];
+  /** The cutting outline of a shaped part. */
+  shape?: ShapePoint[];
+}
+
+/** From the corner of the enclosing rectangle: x along the length, y along the width. */
+export interface ShapePoint {
+  x: number;
+  y: number;
+  band: boolean;
 }
 
 const AXES: Axis[] = ['x', 'y', 'z'];
@@ -30,7 +43,7 @@ function toPart(board: Board, names: Names): Part {
     if (board.banded.includes(face)) edges[edge] = { label: null, thickness: null };
   }
   return {
-    name: names.roles[board.role],
+    name: (names.prefix ?? '') + (board.name?.trim() || names.roles[board.role]),
     material: names.materials[board.material],
     thickness: board.size[board.thicknessAxis],
     length: round(board.size[board.grainAxis], DECIMALS),
@@ -40,17 +53,37 @@ function toPart(board: Board, names: Names): Part {
   };
 }
 
+function shapeOf(board: Board): ShapePoint[] | undefined {
+  if (!board.points) return undefined;
+  const [u, w] = AXES.filter((a) => a !== board.thicknessAxis) as [Axis, Axis];
+  const alongU = board.grainAxis === u;
+  return board.points.map((p) => {
+    const du = round(p.u - board.position[u], DECIMALS);
+    const dw = round(p.w - board.position[w], DECIMALS);
+    return { x: alongU ? du : dw, y: alongU ? dw : du, band: p.band };
+  });
+}
+
 /** Identical boards become one part with a quantity. */
 export function toParts(boards: Board[], names: Names): DesignedPart[] {
   const parts = new Map<string, DesignedPart>();
+  const shapes: string[] = [];
   for (const board of boards) {
     const part = toPart(board, names);
-    const key = JSON.stringify(part);
+    const shape = shapeOf(board);
+    if (shape) {
+      // A letter per outline, so that a drawing can be matched to its rows.
+      const outline = JSON.stringify(shape);
+      if (!shapes.includes(outline)) shapes.push(outline);
+      const letter = String.fromCharCode(65 + (shapes.indexOf(outline) % 26));
+      part.name = `${part.name} (${names.shaped ?? 'shaped'} ${letter})`;
+    }
+    const key = JSON.stringify([part, shape]);
     const same = parts.get(key);
     if (same) {
       same.quantity++;
       same.boardIds.push(board.id);
-    } else parts.set(key, { ...part, boardIds: [board.id] });
+    } else parts.set(key, { ...part, boardIds: [board.id], ...(shape && { shape }) });
   }
   return [...parts.values()];
 }

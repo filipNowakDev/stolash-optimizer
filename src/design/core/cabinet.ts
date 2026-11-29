@@ -4,13 +4,18 @@ export type Axis = 'x' | 'y' | 'z';
 export type Face = '-x' | '+x' | '-y' | '+y' | '-z' | '+z';
 export type Vector = Record<Axis, number>;
 
-export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door';
+export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door' | 'panel' | 'blind';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
+
+import type { Tilt } from './rotate';
+import type { Point } from './shape';
 
 export interface Board {
   /** Stable across regeneration, e.g. "side-left", "shelf-2". */
   id: string;
   role: BoardRole;
+  /** The user's name for it; the role names it when absent. */
+  name?: string;
   material: MaterialSlot;
   /** Minimum corner. */
   position: Vector;
@@ -19,6 +24,10 @@ export interface Board {
   grainAxis: Axis;
   /** Narrow faces only. */
   banded: Face[];
+  /** Set when the board is not a rectangle: its points, in box coordinates. */
+  points?: Point[];
+  /** Turned off the square, about the middle of `position` and `size`. */
+  tilt?: Tilt;
 }
 
 export const CHOICES = {
@@ -27,6 +36,8 @@ export const CHOICES = {
   back: ['overlay', 'groove', 'none'],
   shelfType: ['adjustable', 'fixed'],
   doorMount: ['overlay', 'inset'],
+  blind: ['none', 'left', 'right'],
+  blindMount: ['flush', 'behind'],
 } as const;
 
 type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
@@ -55,6 +66,11 @@ export interface CarcassParams {
   doorMount: Choice<'doorMount'>;
   reveal: number;
   doorGap: number;
+  /** A fixed front over part of the opening, for a corner. Nothing divides the inside. */
+  blind: Choice<'blind'>;
+  /** From the outer face of the box to the free edge of the blind front. */
+  blindWidth: number;
+  blindMount: Choice<'blindMount'>;
 }
 
 export type NumericParam = {
@@ -85,6 +101,9 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   doorMount: 'overlay',
   reveal: 2,
   doorGap: 3,
+  blind: 'none',
+  blindWidth: 300,
+  blindMount: 'flush',
 };
 
 export const HAS_GRAIN: Record<MaterialSlot, boolean> = { carcass: true, front: true, back: false };
@@ -114,7 +133,10 @@ export function validateCabinet(p: CarcassParams): CabinetError[] {
   if (errors.length > 0) return errors;
 
   if (p.back === 'groove' && p.grooveDepth >= p.T) fail('grooveDepth', 'groove');
-  if (p.doors > 0 && p.doorMount === 'inset' && p.shelfSetback < p.Tf) fail('shelfSetback', 'setback');
+  // Shelves must stop short of whatever stands inside the front of the carcass.
+  const insetFront = p.doorMount === 'inset' && (p.doors > 0 || p.blind !== 'none');
+  const inside = insetFront ? p.Tf : blindBehind(p) ? p.T : 0;
+  if (p.shelfSetback < inside) fail('shelfSetback', 'setback');
   if (p.shelves * p.T >= p.H - 2 * p.T && p.shelves > 0) fail('shelves', 'shelves');
   if (p.topStyle === 'rails' && 2 * p.railDepth > carcassDepth(p)) fail('railDepth', 'rails');
   if (errors.length > 0) return errors;
@@ -129,7 +151,18 @@ export function validateCabinet(p: CarcassParams): CabinetError[] {
   return errors;
 }
 
-const carcassDepth = (p: CarcassParams) => (p.back === 'overlay' ? p.D - p.Tb : p.D);
+export const carcassDepth = (p: CarcassParams) => (p.back === 'overlay' ? p.D - p.Tb : p.D);
+
+/** A blind front inside the carcass, with the door closing over its edge. */
+export const blindBehind = (p: CarcassParams) =>
+  p.blind !== 'none' && p.blindMount === 'behind' && p.doorMount === 'overlay';
+
+/**
+ * From the outer face on the blind side to where the first door starts: past a
+ * blind front in the same plane, or over one behind as a door covers a side.
+ */
+export const doorFromBlind = (p: CarcassParams) =>
+  blindBehind(p) ? p.blindWidth - p.T + p.reveal : p.blindWidth + p.doorGap;
 
 function boards(p: CarcassParams): Board[] {
   const { W, H, D, T, Tf, Tb } = p;
@@ -210,16 +243,51 @@ function boards(p: CarcassParams): Board[] {
     );
   }
 
+  const inset = p.doorMount === 'inset';
+  const frame = inset ? T : 0;
+  const front = inset ? D - Tf : D;
+  const height = H - 2 * frame - 2 * p.reveal;
+  /** The x of something measured from the blind side. */
+  const fromBlind = (at: number, width: number) => (p.blind === 'right' ? W - at - width : at);
+
+  if (p.blind !== 'none') {
+    const edge: Face = p.blind === 'left' ? '+x' : '-x';
+    if (blindBehind(p)) {
+      const width = p.blindWidth - T;
+      add(
+        'blind',
+        'blind',
+        [fromBlind(T, width), T, D - T],
+        [width, H - 2 * T, T],
+        'z',
+        'y',
+        [edge],
+      );
+    } else {
+      const width = p.blindWidth - frame - p.reveal;
+      add(
+        'blind',
+        'blind',
+        [fromBlind(frame + p.reveal, width), frame + p.reveal, front],
+        [width, height, Tf],
+        'z',
+        'y',
+        ['-x', '+x', '-y', '+y'],
+        'front',
+      );
+    }
+  }
+
   if (p.doors > 0) {
-    const inset = p.doorMount === 'inset';
-    const frame = inset ? T : 0;
-    const width = (W - 2 * frame - 2 * p.reveal - (p.doors - 1) * p.doorGap) / p.doors;
-    const height = H - 2 * frame - 2 * p.reveal;
+    const plain = frame + p.reveal;
+    const left = p.blind === 'left' ? doorFromBlind(p) : plain;
+    const right = W - (p.blind === 'right' ? doorFromBlind(p) : plain);
+    const width = (right - left - (p.doors - 1) * p.doorGap) / p.doors;
     for (let i = 0; i < p.doors; i++) {
       add(
         `door-${i + 1}`,
         'door',
-        [frame + p.reveal + i * (width + p.doorGap), frame + p.reveal, inset ? D - Tf : D],
+        [left + i * (width + p.doorGap), frame + p.reveal, front],
         [width, height, Tf],
         'z',
         'y',
