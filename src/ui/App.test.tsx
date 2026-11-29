@@ -575,7 +575,7 @@ describe('Design view', () => {
     click('Add');
     expect(screen.getByRole('cell', { name: '250' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: '343' })).toBeTruthy();
-    expect(screen.getByRole('cell', { name: /95° blind corner hinge \(79B9550\)/ })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: /95° blind corner hinge \(79B9950\)/ })).toBeTruthy();
   });
 
   it('gives drawers their own heights', () => {
