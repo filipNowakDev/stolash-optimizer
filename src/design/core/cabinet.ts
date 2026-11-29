@@ -106,6 +106,8 @@ export interface CarcassParams {
   base: Base;
   /** With sides to the floor: from the front of the box to the front of the plinth. */
   plinthSetback: number;
+  /** The board of drawers made of board; 0 for the same as the body. */
+  Td: number;
 }
 
 export type NumericParam = {
@@ -143,6 +145,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   legs: 0,
   base: 'legs',
   plinthSetback: 50,
+  Td: 0,
 };
 
 export const BASES = ['legs', 'sides'] as const;

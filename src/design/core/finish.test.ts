@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { namesFor } from '../ui/names';
-import { newBox } from './box';
 import { buildCabinet } from './cabinet';
+import { newBox, newOpenCabinet } from './box';
+import { compartmentAt } from './compartments';
+import { buildCustom } from './custom';
+import { addDrawers } from './drawers';
 import { drill } from './drilling';
 import { elements } from './elements';
 import { milledArea, millingLines, paint, PLAIN_MILLING, type Finish } from './finish';
@@ -135,5 +138,46 @@ describe('glued-on milled panels', () => {
     const panel = list.find((e) => e.name.startsWith('Door: panel'))!;
     expect(panel).toMatchObject({ length: 716, width: 298, thickness: 10, holes: [] });
     expect(list.map((e) => e.number)).toEqual(list.map((_, i) => i + 1));
+  });
+});
+
+describe('drawer material and thickness', () => {
+  const open = newOpenCabinet('o');
+  const field = compartmentAt(open.params, buildCustom(open.params, open.boards).boards, 300, 300)!;
+  let n = 0;
+  const filled = (type: string) =>
+    addDrawers(open.params, open.boards, field, 2, () => `d${++n}`, type);
+  const finish: Finish = {
+    body: { kind: 'chipboard', decor: 'White', colour: '#ffffff', grain: false },
+    drawer: { kind: 'plywood', decor: 'Birch', colour: '#e6d3ac', grain: true },
+  };
+  const names = namesFor('en', '', finish);
+  const parts = (type: string, Td: number) =>
+    toParts(buildCustom({ ...open.params, Td }, filled(type)).boards, names);
+
+  it('is what the drawer boards are listed in, at their own thickness', () => {
+    const walls = parts('board', 12).filter((p) => p.material === 'Plywood Birch');
+    expect(walls.length).toBeGreaterThan(0);
+    expect(walls.every((p) => p.thickness === 12)).toBe(true);
+    // The carcass keeps its own.
+    expect(parts('board', 12).find((p) => p.name === 'Side')).toMatchObject({
+      material: 'Laminated chipboard White',
+      thickness: 18,
+    });
+    expect(grainLocks(names)['Plywood Birch']).toBe(true);
+  });
+
+  it('keeps bought drawers at 16 whatever is typed', () => {
+    const wooden = parts('merivobox-M', 12).filter((p) => p.material === 'Plywood Birch');
+    expect(wooden.length).toBeGreaterThan(0);
+    expect(wooden.every((p) => p.thickness === 16)).toBe(true);
+  });
+
+  it('follows the body while nothing is chosen', () => {
+    const plain = toParts(buildCustom(open.params, filled('board')).boards, namesFor('en', ''));
+    expect(plain.find((p) => p.name === 'Drawer side')).toMatchObject({
+      material: 'Carcass board',
+      thickness: 18,
+    });
   });
 });

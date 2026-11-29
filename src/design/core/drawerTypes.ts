@@ -29,7 +29,7 @@ const boardBox: DrawerType = {
   lengths: BOARD_BOX.lengths,
   behind: BOARD_BOX.behind,
   below: BOARD_BOX.below,
-  narrowest: (opening, { T }) => opening - 2 * BOARD_BOX.runner - 2 * T,
+  narrowest: (opening, { T, Td }) => opening - 2 * BOARD_BOX.runner - 2 * (Td || T),
   room: (_floor, ceiling, under, { Tb }) => ceiling - BOARD_BOX.above - under - Tb,
   minRoom: BOARD_BOX.minHeight,
   internal: true,

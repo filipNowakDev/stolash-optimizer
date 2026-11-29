@@ -53,6 +53,7 @@ const outline = (p: CarcassParams | CustomParams): CustomParams => ({
   legs: p.legs,
   base: p.base,
   plinthSetback: p.plinthSetback,
+  Td: p.Td,
 });
 
 export const newCustomBox = (id: string): CustomBox => ({

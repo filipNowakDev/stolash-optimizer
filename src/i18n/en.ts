@@ -214,6 +214,7 @@ export const en = {
   'design.H': 'Height',
   'design.D': 'Depth',
   'design.T': 'Carcass thickness',
+  'design.Td': 'Drawer board thickness',
   'design.Tf': 'Front thickness',
   'design.Tb': 'Back thickness',
   'design.slider': 'slider',
@@ -713,6 +714,9 @@ export const en = {
   'finish.mark.applied': 'glued-on panel',
   'finish.panelMaterial': 'Milled panel',
   'finish.panelPart': '{front}: panel, {mill}, every {pitch} mm',
+  'finish.drawer': 'Drawers',
+  'finish.thickness.drawer': 'Drawer board thickness, mm',
+  'finish.drawerHint': 'Drawer fronts follow the fronts above. The thickness is for drawers made of board; MERIVOBOX bases and backs are always 16 mm, and drawer bottoms of board boxes are the back board.',
 };
 
 export type MessageId = keyof typeof en;

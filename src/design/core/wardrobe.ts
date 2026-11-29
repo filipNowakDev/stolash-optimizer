@@ -147,6 +147,7 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
       legs: 0,
       base: 'legs',
       plinthSetback: PLINTH_SETBACK,
+      Td: 0,
     },
     boards,
   };

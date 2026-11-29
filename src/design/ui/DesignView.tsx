@@ -210,11 +210,12 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             key={`finish:${box.id}`}
             locale={locale}
             finish={box.finish}
-            thickness={{ body: box.params.T, front: box.params.Tf }}
+            thickness={{ body: box.params.T, front: box.params.Tf, drawer: box.params.Td || box.params.T }}
+            drawers={box.template === 'custom'}
             onThickness={(slot, value) => {
               // Text typed for the old thickness would otherwise stand.
               setDrafts({});
-              const field = slot === 'body' ? 'T' : 'Tf';
+              const field = { body: 'T', front: 'Tf', drawer: 'Td' }[slot];
               edit({ ...box, params: { ...box.params, [field]: value } } as Box);
             }}
             onChange={(finish) => {

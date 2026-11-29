@@ -21,11 +21,13 @@ interface Props {
   finish: Finish | undefined;
   onChange: (finish: Finish | undefined) => void;
   /** The board thicknesses of the body and the fronts, mm. */
-  thickness: { body: number; front: number };
+  thickness: { body: number; front: number; drawer: number };
+  /** Whether the box can hold drawers. */
+  drawers: boolean;
   onThickness: (slot: keyof Finish, value: number) => void;
 }
 
-export function FinishSettings({ locale, finish, onChange, thickness, onThickness }: Props) {
+export function FinishSettings({ locale, finish, onChange, thickness, onThickness, drawers }: Props) {
   const set = (slot: keyof Finish, surface: Surface | FrontSurface | undefined) => {
     const next = { ...finish, [slot]: surface };
     if (!surface) delete next[slot];
@@ -158,6 +160,12 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
       <div className="mt-2 flex flex-col gap-4">
         {fields('body')}
         {fields('front')}
+        {drawers && (
+          <>
+            {fields('drawer')}
+            <p className="muted">{t(locale, 'finish.drawerHint')}</p>
+          </>
+        )}
       </div>
     </details>
   );

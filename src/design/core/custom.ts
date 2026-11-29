@@ -79,7 +79,7 @@ export interface CustomBoard {
 /** The size of a box, its board thicknesses and the gaps its fillings leave. */
 export type CustomParams = Pick<
   CarcassParams,
-  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs' | 'base' | 'plinthSetback'
+  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs' | 'base' | 'plinthSetback' | 'Td'
 >;
 
 export const AXES: Axis[] = ['x', 'y', 'z'];
@@ -210,7 +210,12 @@ export function buildCustom(
       let result: [number, number];
       if ('at' in placing) {
         const face = value(placing.at);
-        const thickness = board.thickness ?? params[THICKNESS_OF[board.material]];
+        // A bought drawer says its own; a board drawer may be thinner than the body.
+        const thickness =
+          board.thickness ??
+          (board.drawer && board.material === 'carcass' && params.Td > 0
+            ? params.Td
+            : params[THICKNESS_OF[board.material]]);
         result = placing.grow === 'plus' ? [face, face + thickness] : [face - thickness, face];
       } else if (!isLength(placing.from)) {
         const start = value(placing.from);

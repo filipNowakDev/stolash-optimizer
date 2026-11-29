@@ -216,6 +216,7 @@ export const pl: Record<MessageId, string> = {
   'design.H': 'Wysokość',
   'design.D': 'Głębokość',
   'design.T': 'Grubość korpusu',
+  'design.Td': 'Grubość płyty szuflad',
   'design.Tf': 'Grubość frontu',
   'design.Tb': 'Grubość pleców',
   'design.slider': 'suwak',
@@ -715,4 +716,7 @@ export const pl: Record<MessageId, string> = {
   'finish.mark.applied': 'panel naklejany',
   'finish.panelMaterial': 'Panel frezowany',
   'finish.panelPart': '{front}: panel, {mill}, co {pitch} mm',
+  'finish.drawer': 'Szuflady',
+  'finish.thickness.drawer': 'Grubość płyty szuflad, mm',
+  'finish.drawerHint': 'Fronty szuflad są jak fronty powyżej. Grubość dotyczy szuflad z płyty; dna i tyły MERIVOBOX mają zawsze 16 mm, a dna szuflad z płyty są z płyty na plecy.',
 };

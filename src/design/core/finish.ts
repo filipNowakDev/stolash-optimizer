@@ -71,6 +71,8 @@ export interface FrontSurface extends Surface {
 export interface Finish {
   body?: Surface;
   front?: FrontSurface;
+  /** Drawer boards, boxes and the wooden parts of bought drawers; absent, as the body. */
+  drawer?: Surface;
 }
 
 /** Common decors to start from; the names come from the interface language. */
@@ -165,7 +167,7 @@ export function paint(boards: Board[], finish: Finish | undefined): Board[] {
     if (board.hardware) return board;
     const surface =
       board.material === 'carcass'
-        ? finish?.body
+        ? ((board.drawer && finish?.drawer) || finish?.body)
         : board.material === 'front'
           ? finish?.front
           : undefined;

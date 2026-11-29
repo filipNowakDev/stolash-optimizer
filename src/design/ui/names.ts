@@ -48,7 +48,13 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
     const surface = slot === 'carcass' ? finish?.body : finish?.front;
     return surface && unbanded(surface.kind);
   });
+  const drawer = finish?.drawer;
+  const override = (part: Board) =>
+    drawer && part.drawer && part.material === 'carcass'
+      ? { material: board(drawer, ''), bare: unbanded(drawer.kind) }
+      : undefined;
   return {
+    override,
     milling,
     panel,
     // Lacquered or solid boards take no banding.
@@ -57,11 +63,12 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
       ...(finish?.body && { carcass: finish.body.grain }),
       ...(finish?.front && { front: finish.front.grain }),
     },
-    ...(finish?.front && {
-      panelGrain: {
+    panelGrain: {
+      ...(finish?.front && {
         [`${name('finish.panelMaterial')} ${finish.front.decor.trim()}`.trim()]: finish.front.grain,
-      },
-    }),
+      }),
+      ...(drawer && { [board(drawer, '')]: drawer.grain }),
+    },
     prefix: boxName.trim() && `${boxName.trim()} – `,
     shaped: name('shape.mark'),
     roles: {

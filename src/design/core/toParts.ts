@@ -10,6 +10,8 @@ export interface Names {
   shaped?: string;
   roles: Record<BoardRole, string>;
   materials: Record<MaterialSlot, string>;
+  /** A board made of something other than its slot says, as a drawer's. */
+  override?: (board: Board) => { material: string; bare: boolean } | undefined;
   /** Added to the name of a milled front. */
   milling?: (board: Board) => string | undefined;
   /** The panel glued onto a front, as a part of its own. */
@@ -18,7 +20,7 @@ export interface Names {
   unbanded?: MaterialSlot[];
   /** Where a chosen decor says otherwise than the slot. */
   grain?: Partial<Record<MaterialSlot, boolean>>;
-  /** Grain of the glued-on panels, by material name. */
+  /** Grain of materials outside the slots, as panels and drawer boards, by name. */
   panelGrain?: Record<string, boolean>;
 }
 
@@ -40,6 +42,8 @@ const AXES: Axis[] = ['x', 'y', 'z'];
 const DECIMALS = 1;
 
 function toPart(board: Board, names: Names): Part {
+  const other = names.override?.(board);
+  const bare = other ? other.bare : !!names.unbanded?.includes(board.material);
   const across = AXES.find((a) => a !== board.thicknessAxis && a !== board.grainAxis)!;
   const faces: [Edge, Face][] = [
     ['left', `-${across}`],
@@ -50,7 +54,7 @@ function toPart(board: Board, names: Names): Part {
   const edges: Edges = {};
   for (const [edge, face] of faces) {
     // null: the workshop's edge label and thickness apply.
-    if (board.banded.includes(face) && !names.unbanded?.includes(board.material))
+    if (board.banded.includes(face) && !bare)
       edges[edge] = { label: null, thickness: null };
   }
   return {
@@ -58,7 +62,7 @@ function toPart(board: Board, names: Names): Part {
       (names.prefix ?? '') +
       (board.name?.trim() || names.roles[board.role]) +
       (names.milling?.(board) ? ` (${names.milling(board)})` : ''),
-    material: names.materials[board.material],
+    material: other?.material ?? names.materials[board.material],
     thickness: board.size[board.thicknessAxis],
     length: round(board.size[board.grainAxis], DECIMALS),
     width: round(board.size[across], DECIMALS),
