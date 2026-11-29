@@ -46,6 +46,10 @@ export function drawerRooms(boards: Board[]): DrawerRoom[] {
       ...across.filter((b) => b.position.z > middle).map((b) => b.position.z),
     );
 
+    // A BOXCAP makes the side higher than the metal one under it.
+    const caps = own.filter((b) => b.item === 'boxcap');
+    const tops = (caps.length > 0 ? caps : [left, right]).map((b) => b.position.y + b.size.y);
+
     const above = boards.filter(
       (b) =>
         b.drawer !== drawer &&
@@ -60,7 +64,7 @@ export function drawerRooms(boards: Board[]): DrawerRoom[] {
         // Metal sides stand a little in over the base.
         width: round(x1 - x0 - (left.hardware ? 2 * MERIVOBOX.lip : 0)),
         depth: round(z1 - z0),
-        sides: round(Math.min(left.position.y + left.size.y, right.position.y + right.size.y) - floor),
+        sides: round(Math.min(...tops) - floor),
         clear: above.length > 0 ? round(Math.min(...above.map((b) => b.position.y)) - floor) : null,
       },
     ];

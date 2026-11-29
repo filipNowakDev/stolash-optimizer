@@ -151,7 +151,11 @@ export function completeInnerFronts(custom: CustomBoard[]): CustomBoard[] {
   return [...inner].reduce((list, drawer) => {
     let n = 0;
     // The ids are the same each time, so that a box compares equal to itself.
-    const id = () => `${drawer}-front-${++n}`;
+    const id = () => {
+      let next = `${drawer}-front-${++n}`;
+      while (list.some((b) => b.id === next)) next = `${drawer}-front-${++n}`;
+      return next;
+    };
     return typeOfDrawer(list, drawer).finishInternal?.(list, drawer, 'rail', id) ?? list;
   }, custom);
 }

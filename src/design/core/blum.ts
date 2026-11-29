@@ -24,6 +24,8 @@ export const MERIVOBOX = {
   sideAbove: 12,
   /** Each metal side covers this much of the base inside: 28 from the wall, not 25.5. */
   lip: 2.5,
+  /** The top of a high drawer above its base: the rail, or a BOXCAP side. */
+  highTop: 184,
   heights: {
     N: { back: 60.5, space: 85.5, innerSpace: 85.5, side: 68.5, lengths: [400, 450, 500, 550] },
     M: { back: 83, space: 108, innerSpace: 106, side: 91, lengths: [270, 300, 350, 400, 450, 500, 550, 600] },

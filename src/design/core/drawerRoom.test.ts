@@ -65,6 +65,20 @@ describe('room inside drawers', () => {
     expect([room!.width, room!.depth, room!.sides]).toEqual([508, 524, sides]);
   });
 
+  it('closes the sides of high internal drawers with BOXCAP', () => {
+    const made = (type: string, internal: boolean) =>
+      buildCustom(params, addDrawers(params, open.boards, field, 2, id, type, internal)).boards;
+    const caps = (type: string, internal: boolean) =>
+      made(type, internal).filter((b) => b.item === 'boxcap');
+    expect(caps('merivobox-E', true)).toHaveLength(4);
+    expect(caps('merivobox-E', false)).toEqual([]);
+    expect(caps('merivobox-M', true)).toEqual([]);
+    const [cap] = caps('merivobox-E', true);
+    expect(cap!.size.z).toBe(550);
+    // The side now reaches 204 above the floor of the space: 168 above the base.
+    expect(drawerRooms(made('merivobox-E', true))[0]!.sides).toBe(168);
+  });
+
   it('puts a bought drawer 20 above the floor of its space', () => {
     const boards = buildCustom(
       params,

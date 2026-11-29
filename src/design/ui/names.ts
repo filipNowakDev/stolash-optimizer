@@ -61,6 +61,8 @@ export function hardwareLines(locale: Locale, boards: Board[]): string[] {
           ? t(locale, `hw.${board.item}`, {
               x: formatNumber(locale, board.size.x, 1),
               y: formatNumber(locale, board.size.y, 1),
+              // The length of a drawer's side, without grouping: part of an order number.
+              z: String(Math.round(board.size.z)),
             })
           : board.inner
             ? `${board.name}, ${t(locale, 'design.innerDrawer')}`
