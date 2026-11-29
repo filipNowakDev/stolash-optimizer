@@ -48,6 +48,20 @@ describe('Composition', () => {
     expect(screen.getByRole('button', { name: 'Box 2' })).toBeTruthy();
   });
 
+  it('puts a plinth over the legs of the boxes standing together', () => {
+    open();
+    click('Design');
+    type('Adjustable legs under it, mm (0 = none)', '100');
+    expect(screen.getByText(/4 × adjustable leg, 100 mm/)).toBeTruthy();
+    click('Composition');
+    add('New box');
+    add('New box');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Front' }));
+    // A new box has no legs yet.
+    expect(screen.queryByRole('cell', { name: 'Plinth' })).toBeNull();
+    expect(screen.getByText(/No box stands on legs yet/)).toBeTruthy();
+  });
+
   it('changes many boxes through one parameter', () => {
     open();
     add('New box');

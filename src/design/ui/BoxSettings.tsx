@@ -3,6 +3,7 @@ import { t, type Locale } from '../../i18n';
 import type { CustomBox } from '../core/box';
 import type { CustomError, CustomParams } from '../core/custom';
 import { GAP_FIELDS, setGaps } from '../core/gaps';
+import { setLegs } from '../core/legs';
 import { NumberInput } from './NumberInput';
 
 interface Props {
@@ -31,6 +32,14 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
         <legend className="sr-only">{t(locale, 'panel.size')}</legend>
         {fields(['W', 'H', 'D'])}
       </fieldset>
+      <NumberInput
+        key={`${box.id}:legs`}
+        locale={locale}
+        label={t(locale, 'design.legs')}
+        value={params.legs}
+        onChange={(legs) => onChange({ ...box, ...setLegs(params, box.boards, legs) })}
+      />
+      <p className="muted">{t(locale, 'design.legsHint')}</p>
       <details open={errors.some((e) => e.field?.startsWith('T'))}>
         <summary className="muted cursor-pointer">
           {t(locale, 'panel.thickness')}: {params.T} / {params.Tf} / {params.Tb}

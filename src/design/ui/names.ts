@@ -25,6 +25,8 @@ export const namesFor = (locale: Locale, boxName: string): Names => {
       drawerEnd: name('design.role.drawerEnd'),
       drawerBottom: name('design.role.drawerBottom'),
       drawerBack: name('design.role.drawerBack'),
+      leg: name('design.role.leg'),
+      plinth: name('design.role.plinth'),
     },
     materials: {
       carcass: name('design.material.carcass'),
@@ -41,7 +43,9 @@ export function hardwareLines(locale: Locale, boards: Board[]): string[] {
     boards
       .filter((board) => board.hardware)
       .map((board) => {
-        const text = board.item
+        const text = board.role === 'leg'
+          ? t(locale, 'hw.leg', { h: formatNumber(locale, board.size.y, 1) })
+          : board.item
           ? t(locale, `hw.${board.item}`, {
               x: formatNumber(locale, board.size.x, 1),
               y: formatNumber(locale, board.size.y, 1),

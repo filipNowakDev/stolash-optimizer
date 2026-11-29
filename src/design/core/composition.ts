@@ -4,6 +4,8 @@
 // to a face of another, and then follows it when sizes change.
 import type { Box } from './box';
 import { buildBox } from './box';
+import { legsOf } from './legs';
+import type { Plinth } from './plinth';
 import type { Axis, Board, Vector } from './cabinet';
 
 export const SIDES = ['+x', '-x', '+y', '-y'] as const;
@@ -45,6 +47,7 @@ export interface Composition {
   name: string;
   parameters: Parameter[];
   boxes: PlacedBox[];
+  plinth?: Plinth;
 }
 
 export const newComposition = (id: string): Composition => ({
@@ -75,8 +78,10 @@ export interface ResolvedBox {
   box: Box;
   /** The rear left bottom corner. */
   position: Vector;
+  /** The room it takes, legs included. */
   size: Vector;
-  /** In the box's own coordinates; empty when it cannot be built. */
+  legs: number;
+  /** From `position`, legs included; empty when it cannot be built. */
   boards: Board[];
   valid: boolean;
 }
@@ -111,9 +116,9 @@ export function resolve(composition: Composition): ResolvedBox[] {
                 : base.x + offset.x,
           y:
             side === '+y'
-              ? base.y + a.H + offset.y
+              ? base.y + a.H + a.legs + offset.y
               : side === '-y'
-                ? base.y - b.H - offset.y
+                ? base.y - b.H - b.legs - offset.y
                 : base.y + offset.y,
           z: base.z + offset.z,
         };
@@ -126,35 +131,46 @@ export function resolve(composition: Composition): ResolvedBox[] {
   return composition.boxes.map((placed) => {
     const box = boxes.get(placed.id)!;
     const built = buildBox(box);
-    const { W, H, D } = box.params;
+    const { W, H, D, legs } = box.params;
+    const stands = built.boards ? [...built.boards, ...legsOf(box.params)] : [];
     return {
       placed,
       box,
       position: position(placed, new Set([placed.id])),
-      size: { x: W, y: H, z: D },
-      boards: built.boards ?? [],
+      size: { x: W, y: H + legs, z: D },
+      legs,
+      boards: stands.map((board) => shift(board, { x: 0, y: legs, z: 0 })),
       valid: built.errors.length === 0 && !!built.boards,
     };
   });
 }
 
+const shift = (board: Board, by: Vector): Board => ({
+  ...board,
+  position: {
+    x: board.position.x + by.x,
+    y: board.position.y + by.y,
+    z: board.position.z + by.z,
+  },
+  points: board.points?.map((point) => {
+    const [u, w] = AXES.filter((a) => a !== board.thicknessAxis) as [Axis, Axis];
+    return { ...point, u: point.u + by[u], w: point.w + by[w] };
+  }),
+});
+
 /** Every board of the composition where it stands, ids kept apart by box. */
 export function placedBoards(resolved: ResolvedBox[]): Board[] {
   return resolved.flatMap(({ placed, position, boards }) =>
-    boards.map((board) => ({
-      ...board,
-      id: `${placed.id}:${board.id}`,
-      drawer: board.drawer && `${placed.id}:${board.drawer}`,
-      position: {
-        x: board.position.x + position.x,
-        y: board.position.y + position.y,
-        z: board.position.z + position.z,
-      },
-      points: board.points?.map((point) => {
-        const [u, w] = AXES.filter((a) => a !== board.thicknessAxis) as [Axis, Axis];
-        return { ...point, u: point.u + position[u], w: point.w + position[w] };
-      }),
-    })),
+    boards.map((board) =>
+      shift(
+        {
+          ...board,
+          id: `${placed.id}:${board.id}`,
+          drawer: board.drawer && `${placed.id}:${board.drawer}`,
+        },
+        position,
+      ),
+    ),
   );
 }
 

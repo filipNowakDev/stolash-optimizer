@@ -71,7 +71,7 @@ export interface CustomBoard {
 /** The size of a box, its board thicknesses and the gaps its fillings leave. */
 export type CustomParams = Pick<
   CarcassParams,
-  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback'
+  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs'
 >;
 
 export const AXES: Axis[] = ['x', 'y', 'z'];

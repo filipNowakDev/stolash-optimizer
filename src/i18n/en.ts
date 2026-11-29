@@ -560,6 +560,20 @@ export const en = {
   'fixed.hung.side': 'On the cabinet side',
   'fixed.add': 'Add',
   'design.cornerHinges': 'Blum CLIP top BLUMOTION 95° blind corner hinges (79B9550), for doors: {n}',
+  'design.legs': 'Adjustable legs under it, mm (0 = none)',
+  'design.legsHint': 'The height above is without the legs.',
+  'design.role.leg': 'Leg',
+  'design.role.plinth': 'Plinth',
+  'hw.leg': 'adjustable leg, {h} mm',
+  'plinth.title': 'Plinth',
+  'plinth.hint': 'Covers the legs of boxes standing together on the floor.',
+  'plinth.noLegs': 'No box stands on legs yet. Set the legs in a box\'s design.',
+  'plinth.side.front': 'Front',
+  'plinth.side.left': 'Left',
+  'plinth.side.right': 'Right',
+  'plinth.side.back': 'Back',
+  'plinth.setback': 'Set back, mm',
+  'plinth.maxLength': 'Longest piece, mm',
 };
 
 export type MessageId = keyof typeof en;

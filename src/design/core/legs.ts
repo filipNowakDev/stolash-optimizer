@@ -1,0 +1,58 @@
+// Adjustable legs a box stands on (docs/PRD-designer.md section 8). Pure.
+//
+// Box coordinates keep their origin at the underside of the box, so legs reach
+// below zero. They are bought, not cut.
+import type { Board } from './cabinet';
+import { atBox, type CustomBoard, type CustomParams } from './custom';
+
+const LEG = 40;
+/** From the sides and the back to a leg. */
+const INSET = 40;
+/** From the front to a leg: room for a recessed plinth. */
+const FRONT_INSET = 100;
+/** The widest span left between two pairs of legs. */
+const SPAN = 800;
+
+export function legsOf({ W, D, legs }: { W: number; D: number; legs: number }): Board[] {
+  if (!(legs > 0)) return [];
+  const pairs = Math.max(2, Math.ceil((W - 2 * INSET) / SPAN) + 1);
+  const rows = [INSET, Math.max(INSET, D - FRONT_INSET - LEG)];
+  return Array.from({ length: pairs }, (_, i) => INSET + (i * (W - 2 * INSET - LEG)) / (pairs - 1))
+    .flatMap((x) => rows.map((z) => ({ x, z })))
+    .map(({ x, z }, i) => ({
+      id: `leg-${i + 1}`,
+      role: 'leg',
+      material: 'carcass',
+      position: { x, y: -legs, z },
+      size: { x: LEG, y: legs, z: LEG },
+      thicknessAxis: 'y',
+      grainAxis: 'x',
+      banded: [],
+      hardware: true,
+    }));
+}
+
+/**
+ * Puts a custom box on legs. A wardrobe's own fixed plinth gives way to them: it
+ * goes, and the bottom comes down to the underside of the box.
+ */
+export function setLegs(
+  params: CustomParams,
+  boards: CustomBoard[],
+  legs: number,
+): { params: CustomParams; boards: CustomBoard[] } {
+  const plinth = boards.find((b) => b.id === 'plinth');
+  const replace = legs > 0 && plinth && boards.some((b) => b.id === 'bottom');
+  return {
+    params: { ...params, legs },
+    boards: replace
+      ? boards
+          .filter((b) => b !== plinth)
+          .map((b) =>
+            b.id === 'bottom'
+              ? { ...b, axes: { ...b.axes, y: { at: atBox(0), grow: 'plus' } } }
+              : b,
+          )
+      : boards,
+  };
+}

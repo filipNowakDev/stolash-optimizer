@@ -2,6 +2,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
+import type { Board } from '../core/cabinet';
 import { followers, type Composition, type ResolvedBox } from '../core/composition';
 import { VIEW_HEIGHT } from './viewHeight';
 
@@ -27,6 +28,8 @@ interface Props {
   selected: string | null;
   clashing: Set<string>;
   hideFronts: boolean;
+  /** The plinth as seen from the front. */
+  plinth: Board[];
   onSelect: (id: string | null) => void;
   onDrop: (id: string, x: number, y: number, snap: number) => void;
 }
@@ -111,7 +114,7 @@ export function Elevation(props: Props) {
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
       />
-      {resolved.map(({ placed, position, size, boards, valid }) => {
+      {resolved.map(({ placed, position, size, legs, boards, valid }) => {
         const moving = moved && drag.current?.moving.has(placed.id);
         const at = {
           x: position.x + (moving ? moved.x : 0),
@@ -130,14 +133,14 @@ export function Elevation(props: Props) {
               x={at.x}
               y={-at.y - size.y}
               width={size.x}
-              height={size.y}
+              height={size.y - legs}
               fill={placed.id === selected ? '#e0e7ff' : '#f1ead9'}
               stroke={bad ? '#dc2626' : placed.id === selected ? '#4f46e5' : '#6b5636'}
               strokeWidth={bad || placed.id === selected ? 3 : 1.5}
               vectorEffect="non-scaling-stroke"
             />
             {boards
-              .filter((b) => !b.hardware && !(hideFronts && b.material === 'front'))
+              .filter((b) => (!b.hardware || b.role === 'leg') && !(hideFronts && b.material === 'front'))
               .filter((b) => b.material !== 'back')
               .map((b) => (
                 <rect
@@ -146,7 +149,7 @@ export function Elevation(props: Props) {
                   y={-at.y - b.position.y - b.size.y}
                   width={b.size.x}
                   height={b.size.y}
-                  fill={b.material === 'front' ? '#e7e0cd' : '#d9b98c'}
+                  fill={b.role === 'leg' ? '#9ca3af' : b.material === 'front' ? '#e7e0cd' : '#d9b98c'}
                   fillOpacity={b.material === 'front' ? 0.9 : 0.55}
                   stroke="#8b7355"
                   vectorEffect="non-scaling-stroke"
@@ -164,12 +167,28 @@ export function Elevation(props: Props) {
             >
               {names.get(placed.id)}
               <tspan x={at.x + size.x / 2} dy={text * 1.2}>
-                {mm(size.x)} × {mm(size.y)}
+                {mm(size.x)} × {mm(size.y - legs)}
               </tspan>
             </text>
           </g>
         );
       })}
+      {props.plinth
+        .filter((b) => b.thicknessAxis === 'z')
+        .map((b) => (
+          <rect
+            key={b.id}
+            data-testid="plinth"
+            x={b.position.x}
+            y={-b.position.y - b.size.y}
+            width={b.size.x}
+            height={b.size.y}
+            fill="#e7e0cd"
+            stroke="#6b5636"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        ))}
     </svg>
   );
 }

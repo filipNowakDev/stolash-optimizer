@@ -144,6 +144,7 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
       doorGap,
       shelfClearance,
       shelfSetback: SHELF_SETBACK,
+      legs: 0,
     },
     boards,
   };

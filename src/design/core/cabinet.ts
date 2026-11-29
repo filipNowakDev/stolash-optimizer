@@ -5,7 +5,7 @@ export type Face = '-x' | '+x' | '-y' | '+y' | '-z' | '+z';
 export type Vector = Record<Axis, number>;
 
 export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door' | 'panel' | 'blind'
-  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack';
+  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
 
 import type { Tilt } from './rotate';
@@ -90,6 +90,8 @@ export interface CarcassParams {
   /** From the outer face of the box to the free edge of the blind front. */
   blindWidth: number;
   blindMount: Choice<'blindMount'>;
+  /** Height of the adjustable legs the box stands on; 0 for none. */
+  legs: number;
 }
 
 export type NumericParam = {
@@ -124,6 +126,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   blind: 'none',
   blindWidth: 300,
   blindMount: 'flush',
+  legs: 0,
 };
 
 /** The side a door hangs on: as set, or outwards, so that a pair opens apart. */

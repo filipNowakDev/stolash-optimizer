@@ -17,12 +17,14 @@ import {
   resolve,
   type Composition,
 } from '../core/composition';
+import { plinthBoards } from '../core/plinth';
 import { grainLocks, toParts } from '../core/toParts';
 import { AddBoxDialog } from './AddBoxDialog';
 import { Elevation } from './Elevation';
 import { hardwareLines, namesFor } from './names';
 import { NumberInput } from './NumberInput';
 import { PlacedBoxPanel } from './PlacedBoxPanel';
+import { PlinthSettings } from './PlinthSettings';
 import { VIEW_HEIGHT } from './viewHeight';
 import { Viewer3D } from './Viewer3D';
 
@@ -51,9 +53,10 @@ export function CompositionView(props: Props) {
   const invalid = resolved.filter((r) => !r.valid);
   const current = resolved.find((r) => r.placed.id === selected);
 
+  const plinth = useMemo(() => plinthBoards(composition, resolved), [composition, resolved]);
   const shown = useMemo(
-    () =>
-      placedBoards(
+    () => [
+      ...placedBoards(
         resolved.map((r) => ({
           ...r,
           // Hinge sides are settled box by box, before the boards are moved apart.
@@ -62,7 +65,9 @@ export function CompositionView(props: Props) {
             .map((b) => (b.role === 'door' ? { ...b, hinge: hingeOf(b, r.size.x) } : b)),
         })),
       ),
-    [resolved, hideFronts],
+      ...plinth,
+    ],
+    [resolved, hideFronts, plinth],
   );
   const highlighted = useMemo(
     () => (selected ? shown.filter((b) => b.id.startsWith(`${selected}:`)).map((b) => b.id) : []),
@@ -73,6 +78,11 @@ export function CompositionView(props: Props) {
     const words = namesFor(locale, names.get(r.placed.id)!);
     return { words, parts: toParts(r.boards, words) };
   });
+  // The plinth belongs to the composition, not to any one box.
+  if (plinth.length > 0) {
+    const words = namesFor(locale, composition.name);
+    perBox.push({ words, parts: toParts(plinth, words) });
+  }
   const parts = perBox.flatMap((b) => b.parts);
   const hardware = hardwareLines(
     locale,
@@ -196,6 +206,13 @@ export function CompositionView(props: Props) {
             {t(locale, 'compose.addParameter')}
           </button>
         </section>
+
+        <PlinthSettings
+          locale={locale}
+          composition={composition}
+          resolved={resolved}
+          onChange={onChange}
+        />
       </div>
 
       <div className="flex min-w-0 flex-col gap-6">
@@ -219,6 +236,7 @@ export function CompositionView(props: Props) {
             selected={selected}
             clashing={clashing}
             hideFronts={hideFronts}
+            plinth={composition.plinth?.sides.includes('front') ? plinth : []}
             onSelect={setSelected}
             onDrop={(id, x, y, snap) => onChange(drop(composition, id, x, y, snap))}
           />
@@ -258,8 +276,9 @@ export function CompositionView(props: Props) {
                 </tr>
               </thead>
               <tbody>
-                {parts.map((part) => (
-                  <tr key={part.boardIds.join() + part.name}>
+                {parts.map((part, i) => (
+                  // Two boxes of one name give rows that look alike.
+                  <tr key={i}>
                     <td>{part.name}</td>
                     <td>{part.material}</td>
                     <td>{formatNumber(locale, part.thickness!)}</td>

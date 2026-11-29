@@ -15,6 +15,7 @@ import { toCustom, type Box } from '../core/box';
 import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
 import { grainLocks, toParts } from '../core/toParts';
+import { legsOf } from '../core/legs';
 import { backOf } from '../core/back';
 import { doorsOverInner } from '../core/openings';
 import { Library } from './Library';
@@ -65,21 +66,27 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, pla
   ).join();
   const selected = useMemo(() => (selectedKey ? selectedKey.split(',') : []), [selectedKey]);
   const boxWidth = box.params.W;
+  const legHeight = box.params.legs;
+  const boxDepth = box.params.D;
+  const legs = useMemo(
+    () => legsOf({ W: boxWidth, D: boxDepth, legs: legHeight }),
+    [boxWidth, boxDepth, legHeight],
+  );
   const shown = useMemo(
     () =>
-      boards
+      [...boards, ...legs]
         // A blind front is fixed: it stays when the doors are out of the way.
         .filter((board) => !(hideFronts && board.material === 'front' && board.role !== 'blind'))
         .map((board) =>
           board.role === 'door' ? { ...board, hinge: hingeOf(board, boxWidth) } : board,
         ),
-    [boards, hideFronts, boxWidth],
+    [boards, legs, hideFronts, boxWidth],
   );
 
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
-  const hardware = hardwareLines(locale, boards);
+  const hardware = hardwareLines(locale, [...boards, ...legs]);
   const milling =
     box.template === 'custom'
       ? backOf(box.params, box.boards)
