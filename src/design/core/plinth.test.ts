@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildBox, newBox, newOpenCabinet, toCustom, type Box, type CarcassBox } from './box';
 import { compartmentAt, resize } from './compartments';
 import { buildCustom } from './custom';
-import { addBox, newComposition, resolve, type Composition } from './composition';
+import { addBox, newComposition, resolve, type Composition, type PlacedBox } from './composition';
+import { extent } from './frame';
 import { legsOf, setLegs } from './legs';
 import { NO_PLINTH, plinthBoards, type PlinthSide } from './plinth';
 import { newWardrobe } from './wardrobe';
@@ -168,5 +169,75 @@ describe('the plinth', () => {
       [0, 1500],
       [1500, 3000],
     ]);
+  });
+});
+
+describe('a plinth round a corner', () => {
+  const place = (angle: number, x: number, z: number, W: number, id: string): PlacedBox => ({
+    id,
+    box: { ...(box({ W }) as Box), id },
+    placement: { kind: 'free', position: { x, y: 0, z } },
+    links: {},
+    ...(angle && { angle }),
+  });
+  /** The plinth seen from above: [left, right, rear, front] of each piece. */
+  const seen = (boxes: PlacedBox[], sides: PlinthSide[] = ['front']) => {
+    const c = { ...newComposition('c'), boxes, plinth: { ...NO_PLINTH, sides } };
+    return plinthBoards(c, resolve(c)).map((b) => {
+      const { x, z } = extent(b);
+      return [...x, ...z];
+    });
+  };
+  // A box is 578 deep with its door, 560 without; the plinth faces 510.
+  it('makes an L where the run along the wall fills the corner', () => {
+    expect(seen([place(0, 0, 0, 1200, 'a'), place(90, 0, 578, 600, 'b')])).toEqual([
+      [492, 1200, 492, 510],
+      [492, 510, 510, 1178],
+    ]);
+  });
+
+  it('makes an L where the turned run fills the corner', () => {
+    expect(seen([place(0, 578, 0, 1200, 'a'), place(90, 0, 0, 600, 'b')])).toEqual([
+      [492, 1778, 492, 510],
+      [492, 510, 510, 600],
+    ]);
+  });
+
+  it('mirrors, in the right hand corner', () => {
+    expect(seen([place(0, 0, 0, 1200, 'a'), place(270, 622, 578, 600, 'b')])).toEqual([
+      [0, 708, 492, 510],
+      [690, 708, 510, 1178],
+    ]);
+  });
+
+  it('joins a shallow run to a deep one', () => {
+    const shallow = place(90, 0, 0, 900, 'b');
+    shallow.box = { ...shallow.box, params: { ...shallow.box.params, D: 200 } } as Box;
+    expect(seen([place(0, 218, 0, 1200, 'a'), shallow])).toEqual([
+      [132, 1418, 492, 510],
+      [132, 150, 510, 900],
+    ]);
+  });
+
+  it('puts no end pieces into the corner', () => {
+    const pieces = seen(
+      [place(0, 0, 0, 1200, 'a'), place(90, 0, 578, 600, 'b')],
+      ['front', 'left', 'right'],
+    );
+    // Two front pieces, and one end at each far end of the L.
+    expect(pieces).toHaveLength(4);
+  });
+
+  it('leaves runs far apart alone', () => {
+    expect(seen([place(0, 0, 0, 600, 'a'), place(90, 3000, 2000, 600, 'b')])[0]).toEqual([
+      0, 600, 492, 510,
+    ]);
+  });
+
+  it('keeps the rows of legs of a shallow box apart', () => {
+    const rows = legsOf({ W: 600, D: 200, legs: 100, base: 'legs', plinthSetback: 50 }).map(
+      (l) => l.position.z,
+    );
+    expect([...new Set(rows)]).toEqual([40, 80]);
   });
 });

@@ -24,7 +24,9 @@ export function legsOf(params: {
   // Sides that reach the floor stand instead of legs.
   if (!(legs > 0) || sidesToFloor(params)) return [];
   const pairs = Math.max(2, Math.ceil((W - 2 * INSET) / SPAN) + 1);
-  const rows = [INSET, Math.max(INSET, D - plinthSetback - BEHIND_PLINTH - LEG)];
+  // In a shallow box the front row stands just clear of the rear one.
+  const front = Math.max(INSET + LEG, D - plinthSetback - BEHIND_PLINTH - LEG);
+  const rows = [INSET, Math.max(INSET, Math.min(front, D - LEG))];
   return Array.from({ length: pairs }, (_, i) => INSET + (i * (W - 2 * INSET - LEG)) / (pairs - 1))
     .flatMap((x) => rows.map((z) => ({ x, z })))
     .map(({ x, z }, i) => ({
