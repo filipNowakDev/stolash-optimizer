@@ -18,5 +18,7 @@ interface Props {
 
 export default function DrawingsView({ locale, name, project, size, boards, names, onClose }: Props) {
   const box = { key: 'box', name: name.trim() || t(locale, 'sources.box'), size, boards, names };
-  return <PrintSet locale={locale} project={project} boxes={[box]} onClose={onClose} />;
+  return (
+    <PrintSet locale={locale} projects={[{ key: 'box', title: project, boxes: [box] }]} onClose={onClose} />
+  );
 }

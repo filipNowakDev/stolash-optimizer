@@ -1,28 +1,39 @@
 // The window the sheets are shown and printed from: how to drill them, whose
 // they are, and their numbering through the whole set.
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t, type Locale } from '../../../i18n';
 import { JOINTS, type Joint } from '../../core/drilling';
 import { useDefaults } from '../defaultsContext';
 import { boxPages, BoxSheets, type BoxDrawing, type Drill } from './BoxSheets';
 
-interface Props {
-  locale: Locale;
-  /** The project to start with, as the composition's name. */
-  project: string;
+/** The sheets of one project: a box, or a composition. */
+export interface Project {
+  key: string;
+  /** What it is called to begin with, as the composition's name. */
+  title: string;
   boxes: BoxDrawing[];
   /** Sheets before those of the boxes, and how many there are. */
-  lead?: { pages: number; render: (project: string, sheet: (n: number) => string) => ReactNode };
+  lead?: {
+    pages: number;
+    render: (project: string, sheet: (n: number) => string, drill: Drill) => ReactNode;
+  };
+}
+
+interface Props {
+  locale: Locale;
+  projects: Project[];
   onClose: () => void;
 }
 
-export function PrintSet({ locale, project: given, boxes, lead, onClose }: Props) {
+export function PrintSet({ locale, projects, onClose }: Props) {
   const defaults = useDefaults();
   const [joint, setJoint] = useState<Joint>(defaults.joint);
   const [grid, setGrid] = useState(defaults.grid);
   const [adjust, setAdjust] = useState(defaults.pinAdjust);
-  const [project, setProject] = useState(given);
+  /** A project renamed for its sheets; there is a field only for a single one. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const single = projects.length === 1;
 
   useEffect(() => {
     // Printing shows the sheets and nothing of the page behind them.
@@ -36,10 +47,18 @@ export function PrintSet({ locale, project: given, boxes, lead, onClose }: Props
   }, [onClose]);
 
   const drill: Drill = { joint, grid, adjust };
-  // Sheets are numbered through the set, so that a loose one can be put back.
-  const counts = boxes.map((box) => boxPages(box, drill));
-  const before = counts.map((_, i) => (lead?.pages ?? 0) + counts.slice(0, i).reduce((a, b) => a + b, 0));
-  const total = (lead?.pages ?? 0) + counts.reduce((a, b) => a + b, 0);
+  // Sheets are numbered through the whole set, so that a loose one can be put back.
+  let total = 0;
+  const placed = projects.map((project) => {
+    const start = total;
+    total += project.lead?.pages ?? 0;
+    const boxes = project.boxes.map((box) => {
+      const before = total;
+      total += boxPages(box, drill);
+      return { box, before };
+    });
+    return { project, start, boxes };
+  });
   const sheet = (n: number) => t(locale, 'drawings.sheet', { n, of: total });
 
   return createPortal(
@@ -70,10 +89,16 @@ export function PrintSet({ locale, project: given, boxes, lead, onClose }: Props
           <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
           {t(locale, 'drawings.adjust')}
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          {t(locale, 'drawings.project')}
-          <input className="input" value={project} onChange={(e) => setProject(e.target.value)} />
-        </label>
+        {single && (
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            {t(locale, 'drawings.project')}
+            <input
+              className="input"
+              value={typed ?? projects[0]!.title}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </label>
+        )}
         <button type="button" className="btn btn-primary" onClick={() => window.print()}>
           {t(locale, 'drawings.print')}
         </button>
@@ -84,17 +109,24 @@ export function PrintSet({ locale, project: given, boxes, lead, onClose }: Props
       </div>
 
       <div className="mx-auto flex max-w-6xl flex-col gap-4 print:block print:max-w-none">
-        {lead?.render(project, sheet)}
-        {boxes.map((box, i) => (
-          <BoxSheets
-            key={box.key}
-            locale={locale}
-            drawing={box}
-            drill={drill}
-            project={project}
-            sheet={(n) => sheet(before[i]! + n)}
-          />
-        ))}
+        {placed.map(({ project, start, boxes }) => {
+          const name = single ? (typed ?? project.title) : project.title;
+          return (
+            <Fragment key={project.key}>
+              {project.lead?.render(name, (n) => sheet(start + n), drill)}
+              {boxes.map(({ box, before }) => (
+                <BoxSheets
+                  key={box.key}
+                  locale={locale}
+                  drawing={box}
+                  drill={drill}
+                  project={name}
+                  sheet={(n) => sheet(before + n)}
+                />
+              ))}
+            </Fragment>
+          );
+        })}
       </div>
     </div>,
     document.body,

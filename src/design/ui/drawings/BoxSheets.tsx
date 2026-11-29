@@ -3,10 +3,11 @@ import { t, type Locale } from '../../../i18n';
 import { formatNumber } from '../../../ui/format';
 import type { Board } from '../../core/cabinet';
 import { drill, type Joint } from '../../core/drilling';
-import { elements, fixings } from '../../core/elements';
+import { elements } from '../../core/elements';
 import type { Names } from '../../core/toParts';
 import { boardLabels } from '../labels';
-import { hardwareLines } from '../names';
+import { hardwareRows } from '../hardware';
+import { HardwareTable } from '../HardwareTable';
 import { AssemblySheet } from './AssemblySheet';
 import { PartSheet, ROWS } from './PartSheet';
 
@@ -57,8 +58,7 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
   const { name, note, size, boards } = drawing;
   const mm = (value: number) => formatNumber(locale, value, 1);
   const { drilling, found, fronts } = worked(drawing, how);
-  const counts = fixings(drilling);
-  const hardware = hardwareLines(locale, boards);
+  const hardware = hardwareRows(locale, boards, size.W, how.joint);
   // Which pieces of the box a numbered element stands for.
   const labels = boardLabels(locale, boards.filter((b) => !b.hardware));
   const whose = [
@@ -123,14 +123,11 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
             ))}
           </tbody>
         </table>
-        <p className="mt-3">
-          <span className="font-semibold">{t(locale, 'drawings.fixings')}</span>{' '}
-          {t(locale, 'drawings.counts', counts)}
-        </p>
         {hardware.length > 0 && (
-          <p>
-            <span className="font-semibold">{t(locale, 'design.hardware')}</span> {hardware.join('; ')}
-          </p>
+          <>
+            <h3 className="mt-3 font-semibold">{t(locale, 'design.hardware')}</h3>
+            <HardwareTable locale={locale} rows={hardware} />
+          </>
         )}
         {drilling.unplaced.length > 0 && <p>{t(locale, 'drawings.unplaced')}</p>}
         {drilling.clashes.length > 0 && (

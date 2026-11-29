@@ -2,7 +2,7 @@
 // from above, what it is made of, and then each box's own sheets.
 import { t, type Locale } from '../../../i18n';
 import { formatNumber } from '../../../ui/format';
-import { planOf, type Composition, type ResolvedBox } from '../../core/composition';
+import { planOf, resolve, type Composition } from '../../core/composition';
 import { buildBox } from '../../core/box';
 import type { Board } from '../../core/cabinet';
 import { paint } from '../../core/finish';
@@ -14,20 +14,15 @@ import { toParts } from '../../core/toParts';
 import { surfacesOf } from '../batch';
 import { seenFromFront } from '../Elevation';
 import { namesFor } from '../names';
-import type { BoxDrawing } from './BoxSheets';
+import { hardwareRows, mergeRows } from '../hardware';
+import { HardwareTable } from '../HardwareTable';
+import type { BoxDrawing, Drill } from './BoxSheets';
 import { Across, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
-import { PrintSet } from './PrintSet';
+import { PrintSet, type Project } from './PrintSet';
 
 interface Props {
   locale: Locale;
-  composition: Composition;
-  /** What the composition is called. */
-  title: string;
-  resolved: ResolvedBox[];
-  /** By placed box id. */
-  names: Map<string, string>;
-  /** What has to be bought for all of it. */
-  hardware: string[];
+  compositions: { composition: Composition; title: string }[];
   onClose: () => void;
 }
 
@@ -50,8 +45,14 @@ const balloon = (x: number, y: number, label: number) => (
 const marks = (values: number[]) =>
   [...values].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.5);
 
-export default function CompositionDrawings({ locale, composition, title, resolved, names, hardware, onClose }: Props) {
+/** One composition's sheets: how it stands, what it is made of, and its boxes. */
+function projectOf(locale: Locale, composition: Composition, title: string): Project {
   const mm = (value: number) => formatNumber(locale, value, 1);
+  const resolved = resolve(composition);
+  // A box without a name goes by its number.
+  const names = new Map(
+    resolved.map((r, i) => [r.placed.id, r.box.name.trim() || t(locale, 'compose.box', { n: i + 1 })]),
+  );
   const plinth = plinthBoards(composition, resolved);
   const own = composition.plinth?.surface;
   const plinthWords = namesFor(locale, '', plinthFinish(resolved), own ? [own] : []);
@@ -88,7 +89,10 @@ export default function CompositionDrawings({ locale, composition, title, resolv
   const front = Math.max(...resolved.map((r) => r.position.z + r.size.z));
   const across = east - west;
 
-  const lead = (project: string, sheet: (n: number) => string) => {
+  const lead = (project: string, sheet: (n: number) => string, how: Drill) => {
+    const hardware = mergeRows(
+      resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, how.joint)),
+    );
     const whose = `${t(locale, 'drawings.project')}: ${project.trim() || title}`;
     const block = (name: string, scale: number, n: number) => (
       <TitleBlock
@@ -264,22 +268,20 @@ export default function CompositionDrawings({ locale, composition, title, resolv
             </>
           )}
           {hardware.length > 0 && (
-            <p className="mt-3">
-              <span className="font-semibold">{t(locale, 'design.hardware')}</span> {hardware.join('; ')}
-            </p>
+            <>
+              <h3 className="mt-3 font-semibold">{t(locale, 'design.hardware')}</h3>
+              <HardwareTable locale={locale} rows={hardware} />
+            </>
           )}
         </section>
       </>
     );
   };
 
-  return (
-    <PrintSet
-      locale={locale}
-      project={title}
-      boxes={boxes}
-      lead={{ pages: 3, render: lead }}
-      onClose={onClose}
-    />
-  );
+  return { key: composition.id, title, boxes, lead: { pages: 3, render: lead } };
+}
+
+export default function CompositionDrawings({ locale, compositions, onClose }: Props) {
+  const projects = compositions.map(({ composition, title }) => projectOf(locale, composition, title));
+  return <PrintSet locale={locale} projects={projects} onClose={onClose} />;
 }

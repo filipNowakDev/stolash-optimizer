@@ -70,6 +70,24 @@ describe('Composition', () => {
     expect(set.textContent).toContain(`sheet ${total} of ${total}`);
   });
 
+  it('prints several compositions at once and lists hinges in a table', async () => {
+    open();
+    add('New box');
+    const hardware = () => screen.getByRole('table', { name: 'Hardware to buy' });
+    expect(within(hardware()).getByRole('cell', { name: /CLIP top BLUMOTION hinge/ })).toBeTruthy();
+    expect(within(hardware()).getByRole('cell', { name: 'confirmat screw' })).toBeTruthy();
+
+    click('Copy composition');
+    for (const box of screen.getAllByRole('checkbox', { name: /^Tick/ })) fireEvent.click(box);
+    click('Drawings for the ticked');
+    const set = await screen.findByRole('dialog', { name: 'Printable drawings' }, { timeout: 5000 });
+    expect(within(set).getAllByRole('region', { name: 'Composition from the front' })).toHaveLength(2);
+    const total = set.querySelectorAll('.sheet').length;
+    expect(set.textContent).toContain(`sheet ${total} of ${total}`);
+    // Each keeps its own name, so there is no field to rename them all by.
+    expect(within(set).queryByLabelText('Project')).toBeNull();
+  });
+
   it('gives the plinth a material of its own', () => {
     open();
     add('New box');
@@ -85,7 +103,7 @@ describe('Composition', () => {
     open();
     click('Design');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Plinth' }));
-    expect(screen.getByText(/4 × adjustable leg, 100 mm/)).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'adjustable leg, 100 mm' }).closest('tr')!.textContent).toContain('4');
     click('Composition');
     add('New box');
     add('New box');

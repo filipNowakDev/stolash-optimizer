@@ -404,7 +404,7 @@ export const en = {
   'design.role.drawerEnd': 'Drawer front and back wall',
   'design.role.drawerBottom': 'Drawer bottom',
   'design.role.drawerBack': 'Drawer back',
-  'design.hardware': 'Hardware to buy:',
+  'design.hardware': 'Hardware to buy',
   'fill.system': 'Drawer type',
   'fill.system.board': 'Board box',
   'library.start': 'Start a new box…',
@@ -874,6 +874,17 @@ export const en = {
   'drawings.inComposition': 'in the composition: {numbers}',
   'drawings.copies': 'copies: {n}',
   'drawings.planNote': 'The thick line is the wall side. Dashed: plinth. Numbers refer to the list of boxes.',
+  'hw.column': 'Hardware',
+  'hw.hinge.clip': 'Blum CLIP top BLUMOTION hinge',
+  'hw.hinge.corner': 'Blum CLIP top BLUMOTION 95° blind corner hinge (79B9550)',
+  'hw.hinge.zero': 'Blum CLIP top 155° zero protrusion hinge',
+  'hw.hinge.free': 'Blum CLIP top hinge without spring, for TIP-ON',
+  'hw.plates': 'hinge mounting plate',
+  'hw.runners': 'runners for a board drawer, pair, drawer side {mm} mm',
+  'hw.confirmats': 'confirmat screw',
+  'hw.dowels': 'dowel',
+  'hw.pins': 'shelf support',
+  'drawings.ticked': 'Drawings for the ticked',
 };
 
 export type MessageId = keyof typeof en;

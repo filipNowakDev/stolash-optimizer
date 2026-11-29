@@ -28,7 +28,10 @@ import { AddBoxDialog } from './AddBoxDialog';
 import { SCROLLS_WIDE } from './columnClasses';
 import { Elevation } from './Elevation';
 import type { History } from './useHistory';
-import { hardwareLines, namesFor } from './names';
+import { useDefaults } from './defaultsContext';
+import { hardwareRows, mergeRows } from './hardware';
+import { HardwareTable } from './HardwareTable';
+import { namesFor } from './names';
 import { NumberInput } from './NumberInput';
 import { PlanView } from './PlanView';
 import { PlacedBoxPanel } from './PlacedBoxPanel';
@@ -59,6 +62,7 @@ export function CompositionView(props: Props) {
   const [hideFronts, setHideFronts] = useState(false);
   const [from, setFrom] = useState<'front' | 'top'>('front');
   const [drawing, setDrawing] = useState(false);
+  const defaults = useDefaults();
   const closeDrawings = useCallback(() => setDrawing(false), []);
 
   const resolved = useMemo(() => resolve(composition), [composition]);
@@ -109,12 +113,9 @@ export function CompositionView(props: Props) {
     perBox.push({ words, parts: toParts(plinth, words) });
   }
   const parts = perBox.flatMap((b) => b.parts);
-  // Counted with the boxes far apart, so that one's doors never meet another's drawers.
-  const hardware = hardwareLines(
-    locale,
-    placedBoards(
-      resolved.map(({ frame: _, ...r }, i) => ({ ...r, position: { x: i * 1e6, y: 0, z: 0 } })),
-    ),
+  // Box by box, so that one's doors never meet another's drawers.
+  const hardware = mergeRows(
+    resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, defaults.joint)),
   );
 
   const duplicate = () => {
@@ -373,10 +374,10 @@ export function CompositionView(props: Props) {
             </table>
           </div>
           {hardware.length > 0 && (
-            <p className="text-sm">
-              <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
-              {hardware.join('; ')}
-            </p>
+            <>
+              <h3 className="font-semibold">{t(locale, 'design.hardware')}</h3>
+              <HardwareTable locale={locale} rows={hardware} />
+            </>
           )}
           <button
             type="button"
@@ -403,11 +404,9 @@ export function CompositionView(props: Props) {
             <Suspense fallback={<p className="muted">…</p>}>
               <CompositionDrawings
                 locale={locale}
-                composition={composition}
-                title={composition.name.trim() || t(locale, 'nav.compose')}
-                resolved={resolved}
-                names={names}
-                hardware={hardware}
+                compositions={[
+                  { composition, title: composition.name.trim() || t(locale, 'nav.compose') },
+                ]}
                 onClose={closeDrawings}
               />
             </Suspense>

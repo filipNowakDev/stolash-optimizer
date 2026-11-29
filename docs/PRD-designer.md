@@ -571,3 +571,9 @@ The composition's plinth may have a material of its own (decor, kind, name, colo
 ### Printing a composition
 
 The composition has its own printable set: how it stands from the front (box numbers, widths, overall size) and from above (wall, plinth, overall width and depth), a list of the boxes with their sizes, the plinth's pieces and the hardware for all of it, then each box's sheets as printed from its design. Boxes of one design are drawn once, saying which numbers they are and how many. Sheets are numbered through the whole set.
+
+Ticked compositions can be printed together: each with its own overview and box sheets under its own name, numbered through the one set.
+
+### Hardware table
+
+What is to be bought besides boards is a table: drawer pieces and sets, a pair of runners for each drawer made of board (by the length of its side), hinges counted door by door by kind (ordinary, blind corner, zero protrusion, springless for TIP-ON) with a mounting plate each, handles and TIP-ONs, legs, confirmats, dowels and shelf supports. It is shown for a box, for a composition (summed box by box) and on the printed lists. Confirmats and dowels follow the chosen joint. Runner makes and nominal lengths for board drawers are not chosen.

@@ -575,7 +575,7 @@ describe('Design view', () => {
     click('Add');
     expect(screen.getByRole('cell', { name: '250' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: '343' })).toBeTruthy();
-    expect(screen.getByText(/95° blind corner hinges \(79B9550\), for doors: 1/)).toBeTruthy();
+    expect(screen.getByRole('cell', { name: /95° blind corner hinge \(79B9550\)/ })).toBeTruthy();
   });
 
   it('gives drawers their own heights', () => {
@@ -645,11 +645,13 @@ describe('Design view', () => {
     const sheets = await screen.findByRole('dialog', { name: 'Printable drawings' });
     expect(sheets.querySelectorAll('.sheet').length).toBeGreaterThan(5);
     expect(screen.getByRole('region', { name: 'Assembly: carcass' })).toBeTruthy();
-    expect(sheets.textContent).toContain('confirmats 12, dowels 0');
+    const quantity = (name: string) =>
+      within(sheets).queryByRole('cell', { name })?.closest('tr')!.lastElementChild!.textContent;
+    expect([quantity('confirmat screw'), quantity('dowel')]).toEqual(['12', undefined]);
     fireEvent.change(screen.getByRole('combobox', { name: 'Carcass joints' }), {
       target: { value: 'confirmatDowel' },
     });
-    expect(sheets.textContent).toContain('confirmats 8, dowels 12');
+    expect([quantity('confirmat screw'), quantity('dowel')]).toEqual(['8', '12']);
     click('Close (Esc)');
     expect(screen.queryByRole('dialog', { name: 'Printable drawings' })).toBeNull();
   });
