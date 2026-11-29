@@ -6,6 +6,8 @@
 | Date | 2026-11-29 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
+**Scope for now:** a private, non-commercial project by one person. No company, no payments, no own domain. Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
+
 ## 1. Decision: Supabase
 
 The app is a static front end, the data is JSON documents, and the target is workshops with members and a subscription. That needs sign-in, per-row access rules, and relations between users, workshops and documents, without a server of our own. Supabase gives all of it on Postgres.
@@ -30,7 +32,7 @@ Checked on supabase.com on 2026-11-29.
 | No automatic backups | We make our own (section 9). |
 | 2 active projects | One production project. Development uses the local stack. |
 
-Take Pro (from $25 a month: no pausing, daily backups kept 7 days) before the first paying workshop.
+The free plan is what we use. Pro (from $25 a month: no pausing, daily backups kept 7 days) matters only if it ever becomes commercial.
 
 ## 2. Principles
 
@@ -42,11 +44,14 @@ Take Pro (from $25 a month: no pausing, daily backups kept 7 days) before the fi
 
 ## 3. Sign-in
 
-**Google sign-in first.** It sends no email, so it needs no mail provider.
+**Google only.** It sends no email, so it needs no mail provider and no domain. This replaces the magic link of PRD.md section 16.
 
-**Email sign-in later**, with a six-digit code rather than a link (a link can open in another browser than the one that asked). Supabase's built-in mail sends only to the project's own team and only a few messages an hour, so this needs a custom SMTP provider and a domain. Add CAPTCHA (Turnstile or hCaptcha) with it.
+- Ask for `openid`, `email` and `profile` only. These need no Google app review.
+- Publish the consent screen. In testing mode only listed test users can sign in.
+- Without brand verification, Google's screen may not show the app's name and logo, and may name the Supabase project's address instead. Accepted for now.
+- Disable Supabase's email sign-up, so Google is the only way in.
 
-PRD.md section 16 says magic link; this replaces it.
+Email sign-in, if ever wanted, needs a mail provider, a domain and CAPTCHA.
 
 ## 4. Admin approval
 
@@ -205,28 +210,39 @@ Today a visit starts empty and the job is never stored, and a job holds the impo
 
 This changes PRD.md sections 14, 15 and acceptance criterion 9 ("the user's file is not sent anywhere") for signed-in users only. Guests keep that promise.
 
-## 8. Security outside the database
+## 8. Hosting and landing page
 
-- **Own domain before real users.** All GitHub Pages sites of one account share the origin `<user>.github.io`, so any of them could read the sign-in token in localStorage.
-- **Static host with headers**, for example Cloudflare. GitHub Pages cannot set `Content-Security-Policy` with `frame-ancestors` or other security headers, and its terms restrict running a commercial SaaS on it (check the current wording before charging).
+Stays on GitHub Pages, from this repository, without an own domain.
+
+| Address under `/stolash-optimizer/` | Content | Source |
+|---|---|---|
+| `/` | Landing page: what the app does, screenshots, "Open the app", privacy note | `index.html`, `src/landing/` |
+| `/app/` | The app | `app/index.html`, `src/main.tsx` as now |
+| `/privacy/` | Privacy note | `privacy/index.html` |
+
+- One Vite build with several HTML entries, one CI workflow, one deployment.
+- The landing page is static HTML and Tailwind with a small script for English and Polish. It loads no React and no Supabase.
+- Work already in a browser survives the move: localStorage belongs to the origin, not the path.
+- A bookmark to the root now opens the landing page, one click from the app.
+- Check that the HiGHS file still loads from `/app/`, in the built site and not only in development.
+- The only sign-in redirect addresses are the production `/app/` and the local one.
+
+### Security outside the database
+
+- **Shared origin.** All Pages sites of the account share `filipnowakdev.github.io`, so any of them can read the sign-in token in localStorage. Today the other one is `symulator-kredytu`. Accepted while every site there is the owner's own: add no third-party scripts to any of them. An own domain removes this.
+- **No security headers.** GitHub Pages cannot send them. A `Content-Security-Policy` meta tag limits scripts and connections but cannot stop the page being framed.
 - **Keys:** only the publishable key (`sb_publishable_...`) is in the build. It is public by design. The secret key is never in the front end or the repository. Do not use the legacy `anon` and `service_role` keys, which are being retired.
-- **Redirect URLs:** list the exact production and local addresses.
-- **Dashboard accounts** (Supabase, GitHub, Google, domain) have two-factor sign-in: whoever holds them holds all data.
-- **Personal data (GDPR):** EU region, a privacy notice, account deletion, and data export (the workspace file already does most of it). Needed before people other than the owner register.
+- **Dashboard accounts** (Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data.
+- **Personal data:** other people's accounts and projects are stored, company or not. EU region, a short privacy note (who runs it, what is stored, how to have it deleted), account deletion. Export exists already: the workspace file.
 - Run Supabase's security advisor after every schema change.
 
 ## 9. Backups
 
 On the free plan, a nightly `pg_dump`, encrypted, stored somewhere private. **Not as an artifact or file of this repository: it is public.** Use a private repository or object storage, and restore once to prove it works.
 
-## 10. Subscription (later)
+## 10. Subscription (not planned now)
 
-- The subscription belongs to the workshop. The owner pays.
-- A payment provider's webhook, verified in an Edge Function, writes the plan. The client has no right to write it.
-- Limits are enforced in the database, not only in the interface.
-- A lapsed subscription makes the workshop read-only. Reading and export are never blocked.
-- Choose the provider then; a merchant of record (Paddle, Lemon Squeezy) handles VAT for you, Stripe leaves it to you.
-- The code is Apache-2.0 and public, so anyone may host their own copy. What is sold is the hosted service.
+Nothing is built for it beyond `workshops.plan`, which the client cannot write. If it ever becomes commercial, first settle: a legal form for taking money, a payment provider, Supabase Pro, a domain, and hosting that allows commercial use (check GitHub Pages' current terms). A subscription would belong to the workshop, and a lapsed one would leave reading and export working.
 
 ## 11. Testing
 
@@ -239,25 +255,32 @@ On the free plan, a nightly `pg_dump`, encrypted, stored somewhere private. **No
 
 | Phase | Delivers | Done when |
 |---|---|---|
+| 0 | Landing page, app moved to `/app/` | Deployed; stored work still there; HiGHS runs |
 | 1 | Schema, policies, database tests, local stack, CI | All access tests pass |
 | 2 | Google sign-in, pending screen, admin page | A second account is useless until approved |
 | 3 | Sync of boxes, compositions and preferences | Work made on one computer appears on another, offline edits included |
 | 4 | Saved cut-list jobs | PRD.md updated, guest sends nothing |
-| 5 | Domain, headers, backups with a tested restore, privacy notice, account deletion | Others may register |
-| 6 | Workshop members and invitations | Two people share a workshop |
-| 7 | Subscription, Supabase Pro | First payment |
+| 5 | Backups with a tested restore, privacy note, account deletion | Others may be approved |
+| Later | Workshop members; subscription | Not scheduled |
 
-New members invited in phase 6 still need admin approval until decided otherwise.
+Phase 0 needs no Supabase and can ship on its own.
 
-## 13. To decide
+## 13. Decisions
 
-1. Google sign-in only at first, or email codes from the start (needs a domain and mail provider)?
-2. Save cut-list jobs automatically, as above, or only on a "Save" button?
-3. Which domain, and move hosting at phase 5?
+Made on 2026-11-29:
+
+- Google sign-in only.
+- No own domain; stay on GitHub Pages.
+- Non-commercial; registrations approved by the owner.
+- Landing page in this repository, on the same site.
+
+Open:
+
+1. Save cut-list jobs automatically (assumed), or only on a "Save" button?
+2. Which contact address goes in the public privacy note?
 
 ## 14. What the owner has to set up
 
-1. A Supabase project in an EU region.
-2. A Google OAuth client, with its id and secret entered in the Supabase dashboard.
-3. Docker for the local stack.
-4. A domain, by phase 5.
+1. Docker for the local stack (phase 1).
+2. A Supabase project in an EU region (phase 2).
+3. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
