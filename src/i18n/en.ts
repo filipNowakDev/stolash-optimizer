@@ -891,6 +891,7 @@ export const en = {
   'hw.group.handles': 'Handles and TIP-ON',
   'hw.group.legs': 'Legs',
   'hw.group.fixings': 'Fixings',
+  'drawings.heavy': 'Taller or heavier than the hinge chart covers (2500 mm, 22 kg): {doors}. Check with Blum.',
 };
 
 export type MessageId = keyof typeof en;

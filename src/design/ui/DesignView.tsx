@@ -116,7 +116,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
   const rooms = drawerRooms(boards);
-  const hardware = hardwareRows(locale, [...boards, ...legs], boxWidth, defaults.joint);
+  const hardware = hardwareRows(locale, paint([...boards, ...legs], box.finish), boxWidth, defaults.joint);
   const milling =
     box.template === 'custom'
       ? backOf(box.params, box.boards)

@@ -130,6 +130,13 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
           </>
         )}
         {drilling.unplaced.length > 0 && <p>{t(locale, 'drawings.unplaced')}</p>}
+        {drilling.heavy.length > 0 && (
+          <p className="font-semibold">
+            {t(locale, 'drawings.heavy', {
+              doors: drilling.heavy.map((id) => labels.get(id) ?? id).join(', '),
+            })}
+          </p>
+        )}
         {drilling.clashes.length > 0 && (
           <p className="font-semibold">
             {t(locale, 'drawings.clash', {

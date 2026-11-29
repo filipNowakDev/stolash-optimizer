@@ -893,4 +893,5 @@ export const pl: Record<MessageId, string> = {
   'hw.group.handles': 'Uchwyty i TIP-ON',
   'hw.group.legs': 'Nóżki',
   'hw.group.fixings': 'Łączniki',
+  'drawings.heavy': 'Wyższe lub cięższe, niż obejmuje tabela zawiasów (2500 mm, 22 kg): {doors}. Sprawdź u Blum.',
 };

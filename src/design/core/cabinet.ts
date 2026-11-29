@@ -34,6 +34,8 @@ export interface Board {
   milling?: Milling;
   /** A front's own material, in place of the box's. */
   surface?: Surface;
+  /** What board it is, where chosen: its weight goes by it. */
+  boardKind?: Surface['kind'];
   handle?: Handle;
   /** For a handle: the front it opens with. */
   leaf?: Board;

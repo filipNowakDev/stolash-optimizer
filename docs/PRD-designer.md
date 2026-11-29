@@ -577,3 +577,7 @@ Ticked compositions can be printed together: each with its own overview and box 
 ### Hardware table
 
 What is to be bought besides boards is a table: drawer pieces and sets, a pair of runners for each drawer made of board (by the length of its side), hinges counted door by door by kind (ordinary, blind corner, zero protrusion, springless for TIP-ON) with a mounting plate each, handles and TIP-ONs, legs, confirmats, dowels and shelf supports. It is shown for a box, for a composition (summed box by box) and on the printed lists, under headings in this order: drawers, hinges, handles and TIP-ON, legs, fixings; by name within each. Confirmats and dowels follow the chosen joint. Runner makes and nominal lengths for board drawers are not chosen.
+
+### Number of hinges
+
+From Blum's chart of front height and weight, which is drawn for a door 600 wide. A door narrower than 590 goes by its weight, but takes no more than one hinge fewer than its height asks and never fewer than two (this allowance is ours, not Blum's). Otherwise the greater of the two: up to 750 mm or 6 kg 2 hinges, up to 1500 mm or 12 kg 3, up to 2100 mm or 17 kg 4, above that 5. The weight is estimated from the door's size and board kind (chipboard 680, MDF 760, blockboard 500, plywood 650, solid 700 kg/m³; these are working figures, not Blum's), with any glued-on panel and without the handle. A door over 2500 mm or 22 kg is named on the list sheet.

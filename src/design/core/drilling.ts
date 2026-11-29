@@ -6,6 +6,7 @@
 import { handleHoles } from './fronts';
 import { hingeOf, type Axis, type Board, type Face } from './cabinet';
 import { MERIVOBOX } from './blum';
+import { beyondChart, doorWeight, hingeCount } from './hinges';
 
 export const JOINTS = ['confirmat', 'confirmatDowel'] as const;
 export type Joint = (typeof JOINTS)[number];
@@ -101,6 +102,8 @@ export interface Drilling {
   unplaced: string[];
   /** Doors with a hinge no height could be found for clear of what is inside. */
   clashes: string[];
+  /** Doors taller or heavier than the hinge chart covers. */
+  heavy: string[];
   /** Shelf pins to buy. */
   pins: number;
 }
@@ -272,9 +275,6 @@ function shelfPins(boards: Board[], grid: boolean, adjust: boolean) {
   return { holes, pins };
 }
 
-export const hingeCount = (height: number) =>
-  height <= 900 ? 2 : height <= 1600 ? 3 : height <= 2000 ? 4 : 5;
-
 /**
  * Whether a hinge centred at `y` on this face of a side is clear of drawer
  * runners, shelves and holes already there. `z` is where the plate screws go.
@@ -324,7 +324,9 @@ function hinges(boards: Board[], width: number, found: Drilling): Hole[] {
     const left = hingeOf(door, width) === 'left';
     const edge = left ? low(door, 'x') : high(door, 'x');
     const inward = left ? 1 : -1;
-    const n = hingeCount(door.size.y);
+    const weight = doorWeight(door);
+    const n = hingeCount(door.size.y, weight, door.size.x);
+    if (beyondChart(door.size.y, weight)) found.heavy.push(door.id);
     const first = low(door, 'y') + hinge.fromEnd;
     const step = (door.size.y - 2 * hinge.fromEnd) / (n - 1);
     const rear = low(door, 'z');
@@ -492,7 +494,7 @@ export function drill(
   adjust = false,
 ): Drilling {
   const shelves = shelfPins(boards, grid, adjust);
-  const found: Drilling = { holes: [], marks: [], unplaced: [], clashes: [], pins: shelves.pins };
+  const found: Drilling = { holes: [], marks: [], unplaced: [], clashes: [], heavy: [], pins: shelves.pins };
   found.holes.push(...joints(boards, joint, grid), ...shelves.holes);
   // Runners go in before hinges, which then keep clear of them.
   drawers(boards, found);
