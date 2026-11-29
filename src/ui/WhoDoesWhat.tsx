@@ -1,9 +1,11 @@
 import { WHOLE } from '../core/boards';
+import type { BoardType } from '../core/boardTypes';
 import type { Result } from '../core/job';
 import type { Part, PartException, Settings } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { Banding } from './drawing';
 import { formatNumber, materialName } from './format';
+import { typeName } from './OrderReport';
 
 
 const quantity = (items: PartException[]) => items.reduce((sum, e) => sum + e.part.quantity, 0);
@@ -13,11 +15,17 @@ export function WhoDoesWhat({
   locale,
   settings,
   result,
+  types,
+  selfCut,
 }: {
   locale: Locale;
   settings: Settings;
+  /** With what is ordered only; its strips are all there still. */
   result: Result;
+  types: BoardType[];
+  selfCut: string[];
 }) {
+  const bought = types.filter((type) => selfCut.includes(type.key) && type.boards.length > 0);
   const whole = result.exceptions.filter((e) => WHOLE.includes(e.reason));
   const rest = result.exceptions.filter((e) => !WHOLE.includes(e.reason));
   const strips = result.rows.reduce((sum, row) => sum + row.quantity, 0);
@@ -50,6 +58,14 @@ export function WhoDoesWhat({
         <strong>{t(locale, 'who.wholesaler')}:</strong>{' '}
         {t(locale, 'who.ordered', { strips, whole: quantity(whole) })}
       </p>
+      {bought.length > 0 && (
+        <p>
+          <strong>{t(locale, 'who.boughtWhole')}:</strong>{' '}
+          {bought
+            .map((type) => `${typeName(locale, type)}: ${t(locale, 'report.count', { n: type.boards.length })}`)
+            .join('; ')}
+        </p>
+      )}
       <p>
         <strong>{t(locale, 'who.you')}:</strong> {t(locale, 'who.cut', { pieces, rips })}
       </p>

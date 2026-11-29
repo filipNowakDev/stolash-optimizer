@@ -13,10 +13,12 @@ interface Props {
   number: number;
   total: number;
   strips: Strip[];
+  /** Bought whole: all its cuts are made in the shop. */
+  selfCut?: boolean;
 }
 
 /** A whole board to scale, with the strips ripped from it and their parts. */
-export function BoardView({ locale, settings, board, number, total, strips }: Props) {
+export function BoardView({ locale, settings, board, number, total, strips, selfCut }: Props) {
   const hatch = useId();
   const mm = (value: number) => formatNumber(locale, value, 1);
   const { maxLength, maxWidth, sawKerf } = settings;
@@ -28,8 +30,8 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
     t(locale, 'boards.board', { n: number, total }),
     `${mm(maxLength)} × ${mm(maxWidth)} mm`,
     `${t(locale, 'boards.waste')}: ${formatNumber(locale, stats.wastePercent, 1)} %`,
-    `${t(locale, 'who.wholesalerCuts')}: ${board.cuts} (${meters(board.cutLength)} m)`,
-    `${t(locale, 'who.yourCuts')}: ${stats.own} (${meters(stats.ownLength)} m)`,
+    selfCut ? '' : `${t(locale, 'who.wholesalerCuts')}: ${board.cuts} (${meters(board.cutLength)} m)`,
+    `${t(locale, 'who.yourCuts')}: ${stats.own + (selfCut ? board.cuts : 0)} (${meters(stats.ownLength + (selfCut ? board.cutLength : 0))} m)`,
   ];
 
   return (
@@ -110,7 +112,16 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
                 </g>
               );
             })}
-            <Ordered length={blank.length} height={blank.width} />
+            {selfCut ? (
+              <>
+                <OwnCut x1={0} y1={0} x2={blank.length} y2={0} />
+                <OwnCut x1={0} y1={blank.width} x2={blank.length} y2={blank.width} />
+                <OwnCut x1={0} y1={0} x2={0} y2={blank.width} />
+                <OwnCut x1={blank.length} y1={0} x2={blank.length} y2={blank.width} />
+              </>
+            ) : (
+              <Ordered length={blank.length} height={blank.width} />
+            )}
             {blank.strips.length === 2 && (
               <OwnCut x1={0} y1={blank.width / 2} x2={blank.length} y2={blank.width / 2} />
             )}
@@ -126,7 +137,7 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
       </svg>
       <figcaption className="text-center text-sm">
         {footer.filter(Boolean).join(' · ')}
-        <CutLegend locale={locale} />
+        <CutLegend locale={locale} selfCut={selfCut} />
       </figcaption>
     </figure>
   );

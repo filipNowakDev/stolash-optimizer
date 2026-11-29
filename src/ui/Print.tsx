@@ -5,7 +5,7 @@ import { t, type Locale, type MessageId } from '../i18n';
 import { DataTable } from './DataTable';
 import { buildTable } from './tables';
 
-export const PRINT_SECTIONS = ['who', 'order', 'finished', 'unbanded', 'boards', 'strips'] as const;
+export const PRINT_SECTIONS = ['who', 'order', 'finished', 'unbanded', 'boards', 'strips', 'report'] as const;
 export type PrintSection = (typeof PRINT_SECTIONS)[number];
 
 const LABELS: Record<PrintSection, MessageId> = {
@@ -15,6 +15,7 @@ const LABELS: Record<PrintSection, MessageId> = {
   unbanded: 'tab.unbanded',
   boards: 'print.boards',
   strips: 'print.strips',
+  report: 'tab.report',
 };
 
 export function PrintPanel({
@@ -79,6 +80,7 @@ export function PrintSheet({
   who,
   boards,
   strips,
+  report,
 }: {
   locale: Locale;
   settings: Settings;
@@ -88,6 +90,7 @@ export function PrintSheet({
   who: () => ReactNode;
   boards: (heading: ReactNode) => ReactNode;
   strips: (heading: ReactNode) => ReactNode;
+  report: () => ReactNode;
 }) {
   return (
     <div
@@ -102,6 +105,15 @@ export function PrintSheet({
           return (
             <section key={id} className="not-first:mt-6">
               {id === 'boards' ? boards(heading) : strips(heading)}
+            </section>
+          );
+        }
+        // Each board type of the report holds together by itself.
+        if (id === 'report') {
+          return (
+            <section key={id} className="not-first:mt-6">
+              {heading}
+              {report()}
             </section>
           );
         }

@@ -5,7 +5,7 @@ import { useId, type ReactNode } from 'react';
 import { t, type Locale, type MessageId } from '../i18n';
 import { Banding, Hatch, Ordered, OwnCut } from './drawing';
 
-export function CutLegend({ locale }: { locale: Locale }) {
+export function CutLegend({ locale, selfCut }: { locale: Locale; selfCut?: boolean }) {
   const hatch = useId();
   const item = (text: MessageId, mark: ReactNode, strong?: boolean) => (
     <li className="flex items-center gap-1">
@@ -20,8 +20,8 @@ export function CutLegend({ locale }: { locale: Locale }) {
       aria-label={t(locale, 'legend.title')}
       className="hidden flex-wrap justify-center gap-x-4 gap-y-1 text-xs print:flex"
     >
-      {item('legend.ordered', <Ordered length={160} height={60} />, true)}
-      {item('legend.own', <OwnCut x1={0} y1={30} x2={160} y2={30} />)}
+      {!selfCut && item('legend.ordered', <Ordered length={160} height={60} />, true)}
+      {item(selfCut ? 'legend.self' : 'legend.own', <OwnCut x1={0} y1={30} x2={160} y2={30} />, selfCut)}
       {item('legend.banding', <Banding length={160} y={36} />)}
       {item(
         'legend.waste',

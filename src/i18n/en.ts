@@ -819,6 +819,22 @@ export const en = {
   'legend.banding': 'Edge to band',
   'legend.waste': 'Waste',
   'who.after': 'Band after cutting',
+  'tab.report': 'Order by board',
+  'report.boards': 'boards: {n}',
+  'report.count': '{n} pcs',
+  'report.strip': 'strip {width} mm wide, {length} mm long',
+  'report.banded0': 'no banding',
+  'report.banded1': 'banded on one side',
+  'report.banded2': 'banded on two sides',
+  'report.element': 'element cut to size {length} × {width} mm',
+  'report.edges': 'banded:',
+  'report.wholeBoards': 'whole boards {size} mm, we cut them ourselves',
+  'report.bandSelf': 'Banding of these is not ordered: do it yourself',
+  'report.selfCut': 'bought whole, cut by us',
+  'report.choose': 'Ordered cut by the wholesaler',
+  'report.chooseHint': 'Untick boards you buy whole and cut yourself. Their strips and elements leave the order.',
+  'legend.self': 'We cut these ourselves',
+  'who.boughtWhole': 'Buy whole boards',
 };
 
 export type MessageId = keyof typeof en;

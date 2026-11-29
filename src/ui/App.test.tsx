@@ -154,11 +154,11 @@ describe('App', () => {
     expect(panel().getAllByRole('cell', { name: '600' })).toHaveLength(2);
 
     const sheet = () => document.querySelector('[data-testid="print-sheet"]')!;
-    expect(sheet().querySelectorAll('section')).toHaveLength(6);
+    expect(sheet().querySelectorAll(':scope > section')).toHaveLength(7);
     // 4 of part A, 10 across-grain, 3 unbanded and 2 mirror strips; the 4 doors come whole.
     expect(sheet().textContent).toContain('strips: 19, whole elements: 4');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Board drawings' }));
-    expect(sheet().querySelectorAll('section')).toHaveLength(5);
+    expect(sheet().querySelectorAll(':scope > section')).toHaveLength(6);
 
     expect(sheet().classList.contains('mono')).toBe(false);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Black and white' }));
@@ -856,6 +856,36 @@ describe('changing the material of listed elements', () => {
     expect(legends.length).toBe(sheet.querySelectorAll('figure ul').length);
     expect(legends.length).toBeGreaterThan(0);
     expect(legends[0]!.textContent).toContain('Cut by the wholesaler');
+  });
+
+  it('orders by board type, and leaves out boards bought whole', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.settings,
+      JSON.stringify({ ...FACTORY_SETTINGS, algorithm: 'optimized' }),
+    );
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: {
+        value: 'name;material;length;width;quantity;thickness\nSide;White;700;300;2;18\nBack;Hdf;600;500;1;3\n',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate cut lists' }));
+    const sheet = () => within(screen.getByTestId('print-sheet'));
+    const white = () => sheet().getAllByRole('region', { name: 'White · 18 mm (boards: 1)', hidden: true });
+    expect(sheet().getAllByText(/strip 300 mm wide/).length).toBe(1);
+    // Once over its cut maps and once in the report.
+    expect(white()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hdf · 3 mm (boards: 1)' }));
+    expect(screen.getByTestId('print-sheet').textContent).toContain(
+      'whole boards 2760 × 2030 mm, we cut them ourselves: 1 pcs',
+    );
+    expect(screen.getByTestId('print-sheet').textContent).not.toContain('strip 500 mm wide');
+    fireEvent.click(screen.getByRole('tab', { name: 'Strip order' }));
+    expect(
+      within(screen.getByTestId('results-panel')).queryByRole('cell', { name: 'Hdf' }),
+    ).toBeNull();
   });
 
   it('changes one element, or all of a material', () => {

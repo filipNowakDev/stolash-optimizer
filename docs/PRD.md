@@ -681,3 +681,9 @@ Every printed cut map has its own legend, worded for the wholesaler: which outli
 Banding follows cutting, so a part banded only on its ends, narrower than 200 mm and at least three times as long as wide (a plinth), is not turned: it lies along an ordinary unbanded strip of its own width. Its ends are marked on the drawings and listed under "Band after cutting".
 
 A banded strip is banded along its whole length, so drawings mark the banding from end to end of the strip, over its offcut too, not only along the parts.
+
+### Board types
+
+Cut maps are grouped by board type (material and thickness), by material name and the thicker first, each group under a heading and numbered by itself. A last tab and print section, "Order by board", says in words for each type what is ordered: strips with their banding, elements cut to size, ends to band after cutting and anything left uncovered, with a button to copy it as text.
+
+Each type is ordered cut by default. One unticked is bought as whole boards and cut in the shop: its strips and elements leave the order tables, their exports and the strip drawings, the report asks for whole boards, and its cut maps show every cut as the shop's. The choice is not stored.
