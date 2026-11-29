@@ -1,5 +1,7 @@
 // Shared marks of the cutting schematics.
 
+import type { Edges } from '../core/types';
+
 const PERIOD = 24;
 const DEPTH = 11;
 
@@ -50,18 +52,41 @@ interface PieceProps {
   widthText: string;
   /** Number of banded long edges: L1 is drawn at the bottom, L2 at the top. */
   banded: 0 | 1 | 2;
+  /** For an element cut to size, which of its four edges are banded. */
+  edges?: Edges;
 }
 
 /** A part: length on top with its edge mark, width on the left, name bottom right. */
-export function Piece({ x, y = 0, length, height, name, lengthText, widthText, banded }: PieceProps) {
+export function Piece({ x, y = 0, length, height, name, lengthText, widthText, banded, edges }: PieceProps) {
   const font = Math.min(52, height / 3.4, length / 4.5);
-  const mark = ['', '-', '='][banded];
+  // Seen with the grain running to the right, the left edge is the top one; the
+  // bottom and top ends are those on the left and right.
+  const [top, bottom] = edges ? [!!edges.left, !!edges.right] : [banded === 2, banded > 0];
+  const [start, end] = [!!edges?.bottom, !!edges?.top];
+  const marks = ['', '-', '='];
+  const mark = marks[Number(top) + Number(bottom)];
+  const endMark = marks[Number(start) + Number(end)];
   return (
     <svg x={x} y={y} width={length} height={height}>
       <title>{`${name} ${lengthText} × ${widthText}`.trim()}</title>
-      <rect className="piece" width="100%" height="100%" fill={banded ? '#d9ead3' : '#d6deef'} stroke="#111827" strokeWidth="5" />
-      {banded > 0 && <Banding length={length} y={height - 14} />}
-      {banded === 2 && <Banding length={length} y={14} />}
+      <rect
+        className="piece"
+        width="100%"
+        height="100%"
+        fill={top || bottom || start || end ? '#d9ead3' : '#d6deef'}
+        stroke="#111827"
+        strokeWidth="5"
+      />
+      {bottom && <Banding length={length} y={height - 14} />}
+      {top && <Banding length={length} y={14} />}
+      {[start && 18, end && length - 18].map(
+        (at) =>
+          at !== false && (
+            <g key={at} transform={`translate(${at} 0) rotate(90)`}>
+              <Banding length={height} y={0} />
+            </g>
+          ),
+      )}
       {/* Below this the text is unreadable; the title and piece list still have it. */}
       {font >= 22 && (
         <g fontSize={font} fill="#111827">
@@ -69,12 +94,13 @@ export function Piece({ x, y = 0, length, height, name, lengthText, widthText, b
             {lengthText}
             {mark}
           </text>
-          <text x="14" y={height / 2 + font / 3}>
+          <text x={start ? 32 : 14} y={height / 2 + font / 3}>
             {widthText}
+            {endMark}
           </text>
           {/* Long names shrink instead of running off a small part. */}
           <text
-            x={length - 14}
+            x={length - (end ? 32 : 14)}
             y={height - 26}
             textAnchor="end"
             fontSize={Math.min(font, (length - 28) / (name.length * 0.55))}

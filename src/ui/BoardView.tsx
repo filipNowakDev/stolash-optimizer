@@ -74,6 +74,7 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
                 lengthText={mm(blank.length)}
                 widthText={mm(blank.width)}
                 banded={0}
+                edges={blank.whole.edges}
               />
             )}
             {blank.strips.map((index, half) => {

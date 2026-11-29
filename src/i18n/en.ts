@@ -803,6 +803,8 @@ export const en = {
   'drawings.box': 'Box',
   'drawings.sheet': 'sheet {n} of {of}',
   'drawings.pieces': 'In the box',
+  'parts.otherMaterial': 'Another material…',
+  'parts.newMaterial': 'Name of the material',
 };
 
 export type MessageId = keyof typeof en;

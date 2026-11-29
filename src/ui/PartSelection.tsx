@@ -1,7 +1,7 @@
 import type { Part } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
 import { formatNumber, materialName } from './format';
-import { MaterialInput } from './MaterialInput';
+import { MaterialSelect } from './MaterialSelect';
 import { ExportParts } from './ExportParts';
 import { describeEdges } from './tables';
 
@@ -24,6 +24,7 @@ export function PartSelection({ locale, parts, sources, excluded, onChange, onMa
   const several = sources.length > 1;
   const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const out = new Set(excluded);
+  const materials = [...new Set(parts.map((p) => p.material))].filter(Boolean);
   const mm = (value: number | null) => (value === null ? '' : formatNumber(locale, value));
 
   return (
@@ -42,11 +43,6 @@ export function PartSelection({ locale, parts, sources, excluded, onChange, onMa
           <ExportParts locale={locale} parts={parts.filter((_, i) => !out.has(i))} sources={sources} />
         </span>
       </div>
-      <datalist id="materials">
-        {[...new Set(parts.map((p) => p.material))].filter(Boolean).map((material) => (
-          <option key={material} value={material} />
-        ))}
-      </datalist>
       <p className="muted">{t(locale, 'parts.materialHint')}</p>
       <div className="max-h-96 overflow-auto">
         <table className="data w-full">
@@ -76,12 +72,12 @@ export function PartSelection({ locale, parts, sources, excluded, onChange, onMa
                 </td>
                 <td>{part.name}</td>
                 <td>
-                  <MaterialInput
-                    key={part.material}
+                  <MaterialSelect
+                    locale={locale}
                     label={`${t(locale, 'column.material')} ${i + 1} ${part.name}`.trim()}
                     value={part.material}
+                    materials={materials}
                     placeholder={materialName(locale, '')}
-                    list="materials"
                     onCommit={(material) => onMaterial(i, material)}
                   />
                 </td>

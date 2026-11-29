@@ -33,6 +33,8 @@ export interface Blank extends Rect {
   whole?: Part;
   /** The strip runs across the grain, so along y. */
   turned: boolean;
+  /** A whole element with no grain to keep: it may lie either way. */
+  either?: boolean;
   /** Along the strip. */
   length: number;
   /** Across the strip. */
@@ -126,7 +128,9 @@ interface Sheet {
   cutLength: number;
 }
 
-/** Places the items one by one. Every item must fit an empty board. */
+const rotate = (item: Item): Item => ({ ...item, turned: !item.turned, dx: item.dy, dy: item.dx });
+
+/** Places the items one by one. Every item must fit an empty board, as it is given. */
 function place(
   order: Item[],
   boardDx: number,
@@ -134,27 +138,32 @@ function place(
   kerf: number,
   fit: (typeof FITS)[number],
   split: (typeof SPLITS)[number],
+  turning = false,
 ): Sheet[] {
   const sheets: Sheet[] = [];
   for (const item of order) {
-    const dx = um(item.dx);
-    const dy = um(item.dy);
-    let choice: { sheet: Sheet; at: number; score: number[] } | null = null;
+    const ways = turning && item.either && item.dx !== item.dy ? [item, rotate(item)] : [item];
+    let choice: { sheet: Sheet; at: number; way: Item; score: number[] } | null = null;
     for (const sheet of sheets) {
       for (let at = 0; at < sheet.free.length; at++) {
         const f = sheet.free[at]!;
-        if (dx > f.dx || dy > f.dy) continue;
-        const score = fit(f, item);
-        if (!choice || compare(score, choice.score) < 0) choice = { sheet, at, score };
+        for (const way of ways) {
+          if (um(way.dx) > f.dx || um(way.dy) > f.dy) continue;
+          // Between two ways into one space, the flatter one.
+          const score = [...fit(f, way), um(way.dy)];
+          if (!choice || compare(score, choice.score) < 0) choice = { sheet, at, way, score };
+        }
       }
     }
     if (!choice) {
       const sheet = { blanks: [], free: [{ x: 0, y: 0, dx: boardDx, dy: boardDy }], cuts: 0, cutLength: 0 };
       sheets.push(sheet);
-      choice = { sheet, at: 0, score: [] };
+      choice = { sheet, at: 0, way: item, score: [] };
     }
 
-    const { sheet } = choice;
+    const { sheet, way } = choice;
+    const dx = um(way.dx);
+    const dy = um(way.dy);
     const f = sheet.free.splice(choice.at, 1)[0]!;
     const alongX = split(f, dx, dy);
     const cut = (length: number) => {
@@ -168,7 +177,7 @@ function place(
     if (dx < f.dx) cut(alongX ? dy : f.dy);
     keep({ x: f.x, y: f.y + dy + kerf, dx: alongX ? f.dx : dx, dy: f.dy - dy - kerf });
     keep({ x: f.x + dx + kerf, y: f.y, dx: f.dx - dx - kerf, dy: alongX ? dy : f.dy });
-    sheet.blanks.push({ ...item, x: f.x / 1000, y: f.y / 1000 });
+    sheet.blanks.push({ ...way, x: f.x / 1000, y: f.y / 1000 });
   }
   return sheets;
 }
@@ -206,8 +215,8 @@ function pack(
     Choice,
     { score: number[]; sheets: Sheet[] }[]
   >;
-  const consider = (order: Item[], fit: number, split: number) => {
-    const sheets = place(order, boardDx, boardDy, kerf, FITS[fit]!, SPLITS[split]!);
+  const consider = (order: Item[], fit: number, split: number, turning: boolean) => {
+    const sheets = place(order, boardDx, boardDy, kerf, FITS[fit]!, SPLITS[split]!, turning);
     for (const choice of choices) {
       const top = kept[choice];
       const score = CHOICES[choice](sheets);
@@ -219,9 +228,14 @@ function pack(
     }
   };
   const sorted = ORDERS.map((key) => [...list].sort((a, b) => compare(key(b), key(a))));
+  // Turning is tried as well as not: the greedy choice to turn can cost a board.
+  const turnable = list.some((item) => item.either);
   for (const order of sorted) {
     for (let fit = 0; fit < FITS.length; fit++) {
-      for (let split = 0; split < SPLITS.length; split++) consider(order, fit, split);
+      for (let split = 0; split < SPLITS.length; split++) {
+        consider(order, fit, split, false);
+        if (turnable) consider(order, fit, split, true);
+      }
     }
   }
 
@@ -235,7 +249,7 @@ function pack(
       const b = random(order.length);
       [order[a], order[b]] = [order[b]!, order[a]!];
     }
-    consider(order, random(FITS.length), random(SPLITS.length));
+    consider(order, random(FITS.length), random(SPLITS.length), turnable && random(2) === 0);
   }
   return Object.fromEntries(choices.map((c) => [c, kept[c].map((k) => k.sheets)])) as Record<
     Choice,
@@ -281,6 +295,7 @@ export function layoutChoices(
         strips: [],
         whole: part,
         turned,
+        either: mayTurn,
         length,
         width,
         dx: turned ? width : length,

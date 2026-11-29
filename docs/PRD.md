@@ -672,3 +672,4 @@ v1 ends at local calculation and export, in both languages. The cloud phase will
 
 PRO100 and Tektonis marks say only whether an edge is banded; banding names and thicknesses are not carried, and PRO100 does not say which of two edges a single mark is.
 
+Whole elements of a material with no grain to keep are turned where that packs the boards better. On a cut map every banded edge of a whole element is marked. In the element list each part's material is picked from a dropdown of the job's materials, or typed as another.

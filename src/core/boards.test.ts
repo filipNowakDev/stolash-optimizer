@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardStats, layoutBoards, type Board } from './boards';
+import { boardStats, layoutBoards, layoutChoices, type Board } from './boards';
 import { FACTORY_SETTINGS } from './settings';
 import type { Strip, StripFlag } from './types';
 
@@ -155,5 +155,22 @@ describe('elements delivered cut to size', () => {
     expect(placed(layoutBoards([], sheet, 0, [{ part: long, mayTurn: true }]))[0]!.turned).toBe(true);
     const huge = part(3000, 500, 1);
     expect(layoutBoards([], sheet, 0, [{ part: huge, mayTurn: true }])).toEqual([]);
+  });
+});
+
+describe('whole elements without grain', () => {
+  const settings = { ...FACTORY_SETTINGS, maxLength: 2800, maxWidth: 2070, sawKerf: 4 };
+  const part = (length: number, width: number, quantity: number) => ({
+    name: 'p', material: 'm', thickness: 18, length, width, quantity, edges: {},
+  });
+  // A long door leaves a low strip under it, where a drawer front fits only lying down.
+  const wholes = (mayTurn: boolean) => [
+    { part: part(2700, 1750, 1), mayTurn },
+    { part: part(210, 736, 2), mayTurn },
+  ];
+
+  it('are turned to save a board', () => {
+    expect(layoutChoices([], settings, 0, wholes(false))[0]).toHaveLength(2);
+    expect(layoutChoices([], settings, 0, wholes(true))[0]).toHaveLength(1);
   });
 });

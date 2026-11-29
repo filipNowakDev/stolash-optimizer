@@ -807,7 +807,10 @@ describe('changing the material of listed elements', () => {
       fireEvent.keyDown(field, { key: 'Enter' });
     };
 
-    commit(screen.getByRole('combobox', { name: 'Material 2 Shelf' }), 'Birch');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Material 2 Shelf' }), {
+      target: { value: ' other' },
+    });
+    commit(screen.getByRole('textbox', { name: 'Material 2 Shelf' }), 'Birch');
     expect([value('Material 1 Side'), value('Material 2 Shelf')]).toEqual(['Oak', 'Birch']);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Materials' }));

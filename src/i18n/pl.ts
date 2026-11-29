@@ -805,4 +805,6 @@ export const pl: Record<MessageId, string> = {
   'drawings.box': 'Bryła',
   'drawings.sheet': 'arkusz {n} z {of}',
   'drawings.pieces': 'W bryle',
+  'parts.otherMaterial': 'Inny materiał…',
+  'parts.newMaterial': 'Nazwa materiału',
 };
