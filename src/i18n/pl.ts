@@ -460,4 +460,6 @@ export const pl: Record<MessageId, string> = {
   'fill.group.removable': 'Półki ruchome',
   'panel.removable': 'Półka ruchoma, nie dzieli wnęki',
   'elements.removable': 'ruchoma',
+  'import.tektonis': 'Lista formatek Tektonis',
+  'parts.materialHint': 'Materiał można zmienić tutaj dla elementu, a dla wszystkich na karcie Materiały.',
 };

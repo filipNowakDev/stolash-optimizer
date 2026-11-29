@@ -1,6 +1,7 @@
 import type { Part } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
 import { formatNumber, materialName } from './format';
+import { MaterialInput } from './MaterialInput';
 import { describeEdges } from './tables';
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   /** Indexes of the parts left out of the cut lists. */
   excluded: number[];
   onChange: (excluded: number[]) => void;
+  onMaterial: (index: number, material: string) => void;
 }
 
 const COLUMNS: MessageId[] = [
@@ -16,7 +18,7 @@ const COLUMNS: MessageId[] = [
   'column.thickness', 'column.quantity', 'column.edges',
 ];
 
-export function PartSelection({ locale, parts, excluded, onChange }: Props) {
+export function PartSelection({ locale, parts, excluded, onChange, onMaterial }: Props) {
   const out = new Set(excluded);
   const mm = (value: number | null) => (value === null ? '' : formatNumber(locale, value));
 
@@ -33,6 +35,12 @@ export function PartSelection({ locale, parts, excluded, onChange }: Props) {
           {t(locale, 'parts.title', { n: parts.length - out.size, total: parts.length })}
         </span>
       </div>
+      <datalist id="materials">
+        {[...new Set(parts.map((p) => p.material))].filter(Boolean).map((material) => (
+          <option key={material} value={material} />
+        ))}
+      </datalist>
+      <p className="muted">{t(locale, 'parts.materialHint')}</p>
       <div className="max-h-96 overflow-auto">
         <table className="data w-full">
           <thead>
@@ -59,7 +67,16 @@ export function PartSelection({ locale, parts, excluded, onChange }: Props) {
                   />
                 </td>
                 <td>{part.name}</td>
-                <td>{materialName(locale, part.material)}</td>
+                <td>
+                  <MaterialInput
+                    key={part.material}
+                    label={`${t(locale, 'column.material')} ${i + 1} ${part.name}`.trim()}
+                    value={part.material}
+                    placeholder={materialName(locale, '')}
+                    list="materials"
+                    onCommit={(material) => onMaterial(i, material)}
+                  />
+                </td>
                 <td>{mm(part.length)}</td>
                 <td>{mm(part.width)}</td>
                 <td>{mm(part.thickness)}</td>

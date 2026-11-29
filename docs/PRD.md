@@ -654,3 +654,10 @@ Until that phase the repo has no Supabase client, no environment variables, and 
 ## 19. After this document
 
 v1 ends at local calculation and export, in both languages. The cloud phase will add auth, schema, and RLS in a follow-up document. Sections 11–13 stay as they are.
+
+## Additions: Tektonis part list and changing materials
+
+**Tektonis export** (CSV, `;`, UTF-8 with BOM). Recognised by its header: `Kod`, `Mebel`, `Płyta`, `Element`, `Długość mm (słoje)`, `Szerokość mm`, `Grubość mm`, `Ilość`, `Obrzeże przód`, `Obrzeże tył`, `Obrzeże lewy koniec`, `Obrzeże prawy koniec`. The part name is `Kod Mebel – Element`. Length is along the grain. `przód` and `tył` are the two edges along the length, the ends the two along the width. An edge cell of `1` is banded with the default banding, `0` or empty is not; any other value skips the row as an unknown edge.
+
+**Materials** of a loaded list can be changed: per element in the element list, or for every element of a material on the Materials tab. The grain choice follows a new name. Results shown are out of date until Generate is pressed again. Changes live in the session only, like the list itself.
+

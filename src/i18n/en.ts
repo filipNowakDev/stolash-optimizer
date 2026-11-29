@@ -458,6 +458,8 @@ export const en = {
   'fill.group.removable': 'Removable shelves',
   'panel.removable': 'Removable shelf, does not divide',
   'elements.removable': 'removable',
+  'import.tektonis': 'Tektonis part list',
+  'parts.materialHint': 'A material can be changed per element here, or for all of them on the Materials tab.',
 };
 
 export type MessageId = keyof typeof en;

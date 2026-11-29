@@ -560,3 +560,30 @@ describe('Design view', () => {
   });
 });
 
+describe('changing the material of listed elements', () => {
+  it('changes one element, or all of a material', () => {
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: {
+        value:
+          'name;material;length;width;quantity\nSide;Oak;700;300;2\nShelf;Oak;500;280;1\n',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+    const value = (name: string) =>
+      (screen.getByRole('combobox', { name }) as HTMLInputElement).value;
+    const commit = (field: HTMLElement, text: string) => {
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+    };
+
+    commit(screen.getByRole('combobox', { name: 'Material 2 Shelf' }), 'Birch');
+    expect([value('Material 1 Side'), value('Material 2 Shelf')]).toEqual(['Oak', 'Birch']);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Materials' }));
+    commit(screen.getByRole('textbox', { name: 'Material: Oak' }), 'Walnut');
+    fireEvent.click(screen.getByRole('tab', { name: /^Elements/ }));
+    expect([value('Material 1 Side'), value('Material 2 Shelf')]).toEqual(['Walnut', 'Birch']);
+  });
+});
+

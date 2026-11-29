@@ -7,6 +7,7 @@ export interface Snapshot {
   settings: Settings;
   excluded: number[];
   grainLock: Record<string, boolean>;
+  parts: Part[];
 }
 
 export interface Session {

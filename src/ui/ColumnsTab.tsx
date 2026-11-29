@@ -17,6 +17,7 @@ export interface Draft {
   encoding: Encoding | null;
   map: ColumnMap;
   formatek: boolean;
+  tektonis?: boolean;
 }
 
 const MODE_ROLES: Record<EdgeMode, Role[]> = {

@@ -28,6 +28,7 @@ const snapshot = (session: Session, settings: Settings): Snapshot => ({
   settings,
   excluded: [...session.excluded].sort((a, b) => a - b),
   grainLock: session.grainLock,
+  parts: session.parts,
 });
 
 /** Equal values compare equal whatever order their keys were written in. */
@@ -96,6 +97,10 @@ export function App({ store, library: given }: Props) {
     });
   };
 
+  /** The user changed what the parts are made of. */
+  const changeParts = (parts: Part[], grain = session!.grainLock) =>
+    changeSession({ ...session!, parts, grainLock: suggestedGrain(parts, grain) });
+
   const load = (table: Table, encoding: Encoding | null) => {
     setTab('elements');
     read({ table, encoding, ...proposeMap(table, store.loadColumnMap()) }, {});
@@ -152,7 +157,7 @@ export function App({ store, library: given }: Props) {
     if (!session || !generated || (needsSolver && !solver && !solverFailed)) return null;
     const run = (settings: Settings) =>
       calculateVersions(
-        session.parts.filter((_, i) => !generated.excluded.includes(i)),
+        generated.parts.filter((_, i) => !generated.excluded.includes(i)),
         settings,
         generated.grainLock,
         session.doubledGroups,
@@ -210,6 +215,9 @@ export function App({ store, library: given }: Props) {
             parts={session.parts}
             excluded={session.excluded}
             onChange={(excluded) => changeSession({ ...session, excluded })}
+            onMaterial={(index, material) =>
+              changeParts(session.parts.map((p, i) => (i === index ? { ...p, material } : p)))
+            }
           />
         ) : (
           needsFile
@@ -225,6 +233,15 @@ export function App({ store, library: given }: Props) {
             parts={session.parts}
             grainLock={session.grainLock}
             onChange={(grainLock) => changeSession({ ...session, grainLock })}
+            onRename={(from, to) =>
+              changeParts(
+                session.parts.map((p) => (p.material === from ? { ...p, material: to } : p)),
+                // A new name takes the grain choice along.
+                to in session.grainLock
+                  ? session.grainLock
+                  : { ...session.grainLock, [to]: session.grainLock[from] ?? true },
+              )
+            }
           />
         ) : (
           needsFile
@@ -321,6 +338,7 @@ export function App({ store, library: given }: Props) {
                   {t(locale, 'import.loaded', { n: session.parts.length })}
                 </span>
                 {draft?.formatek && <span className="badge">{t(locale, 'import.profile')}</span>}
+                {draft?.tektonis && <span className="badge">{t(locale, 'import.tektonis')}</span>}
                 {draft?.encoding && <span className="muted">{draft.encoding}</span>}
                 {session.skipped.length > 0 && (
                   <span className="text-amber-700">

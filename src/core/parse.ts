@@ -32,6 +32,10 @@ export interface ColumnMap {
   edgeTable: Record<string, Edge[]>;
   /** Header cells or column count; a stored map is reused only on a match. */
   signature: string;
+  /** Columns written before the name, such as a part code and the piece of furniture. */
+  prefix?: number[];
+  /** The edge columns hold 1 or 0, not a banding product. */
+  flags?: boolean;
 }
 
 export interface Table {
@@ -159,6 +163,43 @@ const FORMATEK_COLUMNS: Partial<Record<Role, number>> = {
   material: 7,
 };
 
+// The part list exported by Tektonis (tektonis.co): which column holds what.
+// "przód" and "tył" run along the length, which is the grain; the two ends across it.
+const TEKTONIS: [string, Role | 'code' | 'furniture'][] = [
+  ['kod', 'code'],
+  ['mebel', 'furniture'],
+  ['plyta', 'material'],
+  ['element', 'name'],
+  ['dlugosc mm (sloje)', 'length'],
+  ['szerokosc mm', 'width'],
+  ['grubosc mm', 'thickness'],
+  ['ilosc', 'quantity'],
+  ['obrzeze przod', 'left'],
+  ['obrzeze tyl', 'right'],
+  ['obrzeze lewy koniec', 'top'],
+  ['obrzeze prawy koniec', 'bottom'],
+];
+
+function tektonisMap(header: string[], edgeTable: ColumnMap['edgeTable']): ColumnMap | null {
+  const cells = header.map(normalize);
+  if (!TEKTONIS.every(([name]) => cells.includes(name))) return null;
+  const columns: ColumnMap['columns'] = {};
+  const prefix: number[] = [];
+  for (const [name, role] of TEKTONIS) {
+    if (role === 'code' || role === 'furniture') prefix.push(cells.indexOf(name));
+    else columns[role] = cells.indexOf(name);
+  }
+  return {
+    mode: 'four',
+    hasHeader: true,
+    columns,
+    prefix,
+    flags: true,
+    edgeTable,
+    signature: 'tektonis',
+  };
+}
+
 function matchHeader(header: string[]): Partial<Record<Role, number>> {
   const cells = header.map(normalize);
   const columns: Partial<Record<Role, number>> = {};
@@ -181,7 +222,7 @@ function guessMode(columns: ColumnMap['columns']): EdgeMode {
 export function proposeMap(
   table: Table,
   stored: ColumnMap | null,
-): { map: ColumnMap; formatek: boolean } {
+): { map: ColumnMap; formatek: boolean; tektonis?: boolean } {
   const edgeTable = { ...STARTER_EDGE_TABLE, ...stored?.edgeTable };
   if (isFormatekProfile(table)) {
     const map: ColumnMap = {
@@ -195,6 +236,8 @@ export function proposeMap(
   }
 
   const first = table.rows[0] ?? [];
+  const tektonis = tektonisMap(first, edgeTable);
+  if (tektonis) return { map: tektonis, formatek: false, tektonis: true };
   const matched = matchHeader(first);
   const hasHeader =
     Object.keys(matched).length > 0 ||
@@ -243,6 +286,12 @@ function readEdges(row: string[], map: ColumnMap): Edges | null {
       edges[first] = defaultProduct();
       if (mark === '=') edges[second] = defaultProduct();
     }
+  } else if (map.mode === 'four' && map.flags) {
+    for (const edge of FOUR) {
+      const value = cell(edge);
+      if (value === '1') edges[edge] = defaultProduct();
+      else if (value !== '' && value !== '0') return null;
+    }
   } else if (map.mode === 'four') {
     for (const edge of FOUR) {
       const product = namedEdge(cell(edge));
@@ -282,8 +331,9 @@ export function parseRows(table: Table, map: ColumnMap): { parts: Part[]; skippe
     const edges = readEdges(row, map);
     if (!edges) return skip('unknownEdge');
 
+    const before = (map.prefix ?? []).map((i) => (row[i] ?? '').trim()).filter(Boolean);
     parts.push({
-      name: cell('name'),
+      name: [before.join(' '), cell('name')].filter(Boolean).join(' – '),
       material: cell('material'),
       thickness,
       length,
