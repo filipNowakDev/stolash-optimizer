@@ -490,3 +490,7 @@ Shelves one over another in a space, and drawers in a compartment, behave alike 
 ### Materials and finish
 
 Chosen per box in its settings, for body and fronts separately: a decor (presets or own name and colour), the board (laminated chipboard, blockboard, MDF), whether it has a grain direction, and for fronts that are not chipboard a milled pattern (frame, ribbed, horizontal lines). The part list names the material by board and decor and marks milled fronts in the part name; lacquered MDF fronts get no edge banding (an assumption). Drawings and the 3D view use the colour; patterns are drawn as lines on doors, drawer fronts and fixed fronts, for the picture only: no milling dimensions are produced. The composition's plinth takes the fronts' board of the first box on legs that has one. The back is not chosen here.
+
+### Room inside drawers
+
+Under the part list, for every drawer: usable height (from the drawer's bottom to whatever hangs over it), height of its sides, inner width and depth. Computed from the modelled boards; for bought systems the sides and runners are approximate, so a few millimetres should be spared. Drawers are numbered from the top, as in the element list and the size form (drawers made before this keep their old order in the list).

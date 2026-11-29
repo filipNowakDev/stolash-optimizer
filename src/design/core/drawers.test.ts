@@ -54,7 +54,7 @@ describe('drawers', () => {
 
   it('keeps fronts near equal and evenly spaced in a taller box', () => {
     const tall = { ...params, H: 1200 };
-    const [a, b, c] = of(drawers(3), 'drawerFront', tall);
+    const [a, b, c] = of(drawers(3), 'drawerFront', tall).sort((x, y) => x.position.y - y.position.y);
     for (const front of [a!, b!, c!]) expect(front.size.y).toBeGreaterThan(385);
     expect(b!.position.y - (a!.position.y + a!.size.y)).toBeCloseTo(3, 0);
     expect(clashes(drawers(3), tall)).toEqual([]);

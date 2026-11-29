@@ -644,6 +644,9 @@ export const en = {
   'decor.sonoma': 'Sonoma oak',
   'decor.artisan': 'Artisan oak',
   'decor.walnut': 'Walnut',
+  'room.title': 'Room inside the drawers',
+  'room.line': 'Drawer {n}: height {clear} mm (sides {sides} mm), width {width} mm, depth {depth} mm',
+  'room.hint': 'Height is from the drawer bottom to whatever is above it; leave a few millimetres to spare. Things taller than the sides stick up past them. Bought drawers are measured approximately.',
 };
 
 export type MessageId = keyof typeof en;

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { drawerRooms } from '../core/drawerRoom';
 import { paint } from '../core/finish';
 import { FinishSettings } from './FinishSettings';
 import type { Part } from '../../core/types';
@@ -92,6 +93,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
+  const rooms = drawerRooms(boards);
   const hardware = hardwareLines(locale, [...boards, ...legs]);
   const milling =
     box.template === 'custom'
@@ -312,6 +314,25 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
               <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
               {hardware.join('; ')}
             </p>
+          )}
+          {rooms.length > 0 && (
+            <div className="text-sm">
+              <p className="font-semibold">{t(locale, 'room.title')}</p>
+              <ul aria-label={t(locale, 'room.title')}>
+                {rooms.map((room, i) => (
+                  <li key={room.drawer}>
+                    {t(locale, 'room.line', {
+                      n: i + 1,
+                      clear: room.clear === null ? '–' : formatNumber(locale, room.clear, 1),
+                      sides: formatNumber(locale, room.sides, 1),
+                      width: formatNumber(locale, room.width, 1),
+                      depth: formatNumber(locale, room.depth, 1),
+                    })}
+                  </li>
+                ))}
+              </ul>
+              <p className="muted">{t(locale, 'room.hint')}</p>
+            </div>
           )}
           {milling?.style === 'groove' && (
             <p className="muted">

@@ -54,14 +54,18 @@ describe('configurable gaps', () => {
   it('is used for fronts added afterwards', () => {
     const wide = setGaps(params, open.boards, 'doorGap', 5);
     const boards = addDrawers(wide.params, wide.boards, field(wide.boards), 2, id);
-    const [a, b] = built(wide.params, boards).filter((f) => f.role === 'drawerFront');
+    const [a, b] = built(wide.params, boards)
+      .filter((f) => f.role === 'drawerFront')
+      .sort((x, y) => x.position.y - y.position.y);
     expect(b!.position.y - (a!.position.y + a!.size.y)).toBeCloseTo(5, 6);
   });
 
   it('moves drawer fronts already there', () => {
     const boards = addDrawers(params, open.boards, field(open.boards), 3, id);
     const { params: p, boards: changed } = setGaps(params, boards, 'doorGap', 4);
-    const fronts = built(p, changed).filter((f) => f.role === 'drawerFront');
+    const fronts = built(p, changed)
+      .filter((f) => f.role === 'drawerFront')
+      .sort((x, y) => x.position.y - y.position.y);
     for (let i = 1; i < 3; i++)
       expect(fronts[i]!.position.y - (fronts[i - 1]!.position.y + fronts[i - 1]!.size.y)).toBeCloseTo(4, 6);
   });

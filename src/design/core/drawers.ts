@@ -241,5 +241,7 @@ export function addDrawers(
         result,
       )
     : result;
-  return [...without().filter((b) => !gone.has(b.id)), ...finished];
+  // Listed from the top, as the interface numbers them.
+  const listed = [...added].reverse().flatMap((drawer) => finished.filter((b) => b.drawer === drawer));
+  return [...without().filter((b) => !gone.has(b.id)), ...listed];
 }

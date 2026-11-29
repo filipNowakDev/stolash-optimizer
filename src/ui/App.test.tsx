@@ -594,6 +594,9 @@ describe('Design view', () => {
       '370',
     );
     click('Apply sizes');
+    const room = screen.getByRole('list', { name: 'Room inside the drawers' });
+    expect(room.children).toHaveLength(3);
+    expect(room.textContent).toMatch(/Drawer 1: height \d/);
     for (const width of ['140', '200', '370'])
       expect(screen.getAllByRole('cell', { name: width }).length).toBeGreaterThan(0);
   });

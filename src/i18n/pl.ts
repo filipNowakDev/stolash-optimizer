@@ -646,4 +646,7 @@ export const pl: Record<MessageId, string> = {
   'decor.sonoma': 'Dąb sonoma',
   'decor.artisan': 'Dąb artisan',
   'decor.walnut': 'Orzech',
+  'room.title': 'Miejsce w szufladach',
+  'room.line': 'Szuflada {n}: wysokość {clear} mm (boki {sides} mm), szerokość {width} mm, głębokość {depth} mm',
+  'room.hint': 'Wysokość liczona od dna szuflady do tego, co jest nad nią; zostaw kilka milimetrów zapasu. Rzeczy wyższe niż boki wystają ponad nie. Szuflady kupne mierzone w przybliżeniu.',
 };
