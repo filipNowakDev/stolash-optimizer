@@ -13,6 +13,27 @@ export function Banding({ length, y }: { length: number; y: number }) {
   return <path d={path} fill="none" stroke="#111827" strokeWidth="3" />;
 }
 
+/**
+ * The banding of an ordered strip: the wholesaler bands its whole length, what
+ * is left over included. L1 is at the bottom, L2 at the top.
+ */
+export function StripBanding({
+  strip,
+  length,
+  height,
+}: {
+  strip: { edgeL1?: unknown; edgeL2?: unknown };
+  length: number;
+  height: number;
+}) {
+  return (
+    <>
+      {strip.edgeL1 !== undefined && <Banding length={length} y={height - 14} />}
+      {strip.edgeL2 !== undefined && <Banding length={length} y={14} />}
+    </>
+  );
+}
+
 /** A cut made in the shop. Dashed, so it survives black and white printing. */
 export function OwnCut({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
   return (
@@ -54,13 +75,15 @@ interface PieceProps {
   banded: 0 | 1 | 2;
   /** For an element cut to size, which of its four edges are banded. */
   edges?: Edges;
+  /** The banding is the strip's, and is drawn along the whole of it. */
+  carried?: boolean;
 }
 
 /** Narrower than this, mm of the board, a piece is lettered to suit. */
 const THIN = 180;
 
 /** A part: length on top with its edge mark, width on the left, name bottom right. */
-export function Piece({ x, y = 0, length, height, name, lengthText, widthText, banded, edges }: PieceProps) {
+export function Piece({ x, y = 0, length, height, name, lengthText, widthText, banded, edges, carried }: PieceProps) {
   // Seen with the grain running to the right, the left edge is the top one; the
   // bottom and top ends are those on the left and right.
   const [top, bottom] = edges ? [!!edges.left, !!edges.right] : [banded === 2, banded > 0];
@@ -95,8 +118,8 @@ export function Piece({ x, y = 0, length, height, name, lengthText, widthText, b
         stroke="#111827"
         strokeWidth="5"
       />
-      {bottom && <Banding length={length} y={height - 14} />}
-      {top && <Banding length={length} y={14} />}
+      {bottom && !(carried && !edges) && <Banding length={length} y={height - 14} />}
+      {top && !(carried && !edges) && <Banding length={length} y={14} />}
       {[start && 18, end && length - 18].map(
         (at) =>
           at !== false && (

@@ -3,7 +3,7 @@ import { boardStats, type Board } from '../core/boards';
 import { CutLegend } from './CutLegend';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale } from '../i18n';
-import { crossCuts, Hatch, Ordered, OwnCut, Piece } from './drawing';
+import { crossCuts, Hatch, Ordered, OwnCut, Piece, StripBanding } from './drawing';
 import { formatNumber, materialName } from './format';
 
 interface Props {
@@ -100,11 +100,13 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
                           widthText={mm(piece.width)}
                           banded={banded}
                           edges={piece.after}
+                          carried
                         />
                         {y > 0 && <OwnCut x1={x} y1={y} x2={x + piece.length} y2={y} />}
                       </g>
                     );
                   })}
+                  <StripBanding strip={strip} length={blank.length} height={strip.stripWidth} />
                 </g>
               );
             })}
