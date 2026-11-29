@@ -316,6 +316,7 @@ Suggestion from the name, which the user can override:
 
 - Off when the name contains, ignoring case and Polish diacritics: `bial`, `szar`, `czarn`, `gladk`, `uni`, `jednolit`, `kolor`, `white`, `grey`, `gray`, `black`, `solid`, `color`, `colour`, `lustr`, `mirror`, `szkl`, `glass`. The Polish entries are word stems, so `biały`, `biała` and `białe` all match.
 - On otherwise, including unknown decors. The safer default is to keep grain.
+- Wood wins over colour: a name containing a wood or wooden board (`dab`, `oak`, `orzech`, `jesion`, `buk`, `sosn`, `brzoz`, `sonoma`, `artisan`, `fornir`, `sklejk`, `stolarsk` and the like) keeps grain even when it also says `szary` or `biały`.
 
 The choice is stored in the session.
 

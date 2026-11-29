@@ -1,6 +1,6 @@
 // A material of one board's own: decor, kind, name and colour.
 import { t, type Locale } from '../../i18n';
-import { DECORS, KINDS, type Kind, type Surface } from '../core/finish';
+import { DECORS, keepsGrain, KINDS, type Kind, type Surface } from '../core/finish';
 
 interface Props {
   locale: Locale;
@@ -13,7 +13,10 @@ interface Props {
 }
 
 export function SurfaceFields({ locale, name, value, unset, onChange }: Props) {
-  const change = (part: Partial<Surface>) => onChange({ ...value!, ...part });
+  const change = (part: Partial<Surface>) => {
+    const next = { ...value!, ...part };
+    onChange({ ...next, grain: next.grain || keepsGrain(next) });
+  };
   return (
     <>
       <select
@@ -23,12 +26,13 @@ export function SurfaceFields({ locale, name, value, unset, onChange }: Props) {
         onChange={(event) => {
           const decor = DECORS.find((d) => d.id === event.target.value);
           if (!event.target.value) return onChange(undefined);
-          onChange({
+          const next: Surface = {
             kind: value?.kind ?? 'chipboard',
             decor: decor ? t(locale, `decor.${decor.id}`) : (value?.decor ?? ''),
             colour: decor?.colour ?? value?.colour ?? '#cccccc',
             grain: decor?.grain ?? value?.grain ?? false,
-          });
+          };
+          onChange({ ...next, grain: next.grain || keepsGrain(next) });
         }}
       >
         <option value="">{unset}</option>

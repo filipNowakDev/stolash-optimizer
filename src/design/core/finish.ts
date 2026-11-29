@@ -1,4 +1,5 @@
 // What a box is made of and how it looks (docs/PRD-designer.md section 8). Pure.
+import { isWood } from '../../core/parse';
 import type { Board } from './cabinet';
 
 /** The board itself with how it is faced, as it is ordered. */
@@ -22,6 +23,9 @@ export const facedThin = (kind: Kind) =>
 /** The thickness a board of this kind is usually bought in, mm. */
 export const usualThickness = (kind: Kind) =>
   kind === 'blockboard' || kind === 'blockboardVeneer' ? 19 : 18;
+/** Whether a board of this kind and decor shows a grain, which parts must follow. */
+export const keepsGrain = ({ kind, decor }: { kind: Kind; decor: string }) =>
+  !['chipboard', 'mdf'].includes(kind) || isWood(decor);
 /** Lacquered or solid: no edge to cover. */
 export const unbanded = (kind: Kind) => kind === 'mdf' || kind === 'solid';
 

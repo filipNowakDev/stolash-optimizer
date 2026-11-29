@@ -7,6 +7,7 @@ import {
   millable,
   PLAIN_MILLING,
   PATTERNS,
+  keepsGrain,
   usualThickness,
   type Finish,
   type FrontSurface,
@@ -70,6 +71,8 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
               colour: decor?.colour ?? surface?.colour ?? '#cccccc',
               grain: decor?.grain ?? surface?.grain ?? false,
             };
+            // A wooden board has a grain; the box below can still be unticked.
+            next.grain ||= keepsGrain(next);
             // A new decor keeps what is milled.
             set(slot, slot === 'front' ? { pattern: 'smooth', ...finish?.front, ...next } : next);
           }}
@@ -93,7 +96,8 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
                 // A thickness set by hand stays; a usual one follows the kind.
                 const usual = thickness[slot] === usualThickness(surface.kind);
                 const size = usualThickness(kind);
-                set(slot, { ...surface, kind }, usual && size !== thickness[slot] ? size : undefined);
+                const grain = surface.grain || keepsGrain({ ...surface, kind });
+                set(slot, { ...surface, kind, grain }, usual && size !== thickness[slot] ? size : undefined);
               }}
             >
               {KINDS.map((kind) => (
@@ -108,7 +112,10 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
                 aria-label={label('name')}
                 placeholder={t(locale, 'finish.name')}
                 value={surface.decor}
-                onChange={(event) => change({ decor: event.target.value })}
+                onChange={(event) => {
+                  const decor = event.target.value;
+                  change({ decor, grain: surface.grain || keepsGrain({ ...surface, decor }) });
+                }}
               />
               <input
                 type="color"

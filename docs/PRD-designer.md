@@ -559,3 +559,5 @@ The composition's plinth is banded only on short ends left in sight: where it st
 Hinges start evenly spaced and each moves to the nearest height that is clear: 40 mm from a drawer runner's screws, 25 mm past a shelf's faces, 12 mm from plate screws to other holes at that depth, 100 mm from each other and 60 mm from the door's ends. A door with a hinge that has no such height keeps the even one and is named on the list sheet. These are working allowances, not catalogue figures, and the drawer's own body is not checked.
 
 A shelf gets one hole front and rear in each side. Spare holes 32 mm above and below are an option of the drawings and of the default settings, off to begin with.
+
+A veneered, plywood, solid or blockboard surface, and a decor named after a wood, keeps the grain to begin with; the box's "has a grain" tick can still be taken off.

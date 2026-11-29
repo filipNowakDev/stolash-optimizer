@@ -353,8 +353,22 @@ const PLAIN_MATERIALS = [
   'solid', 'color', 'colour', 'lustr', 'mirror', 'szkl', 'glass',
 ];
 
+/** Woods and wooden boards, which have a grain whatever colour they are stained. */
+const WOOD_MATERIALS = [
+  'dab', 'debow', 'oak', 'orzech', 'walnut', 'jesion', 'buk', 'beech', 'sosn', 'pine', 'brzoz',
+  'birch', 'olch', 'olsz', 'alder', 'klon', 'maple', 'akacj', 'acacia', 'czeresn', 'cherry',
+  'modrzew', 'wiaz', 'teak', 'wenge', 'sonoma', 'artisan', 'drewn', 'wood', 'fornir', 'veneer',
+  'sklejk', 'plywood', 'stolarsk', 'blockboard',
+];
+
+/** Whether a material's name says it is wood, or made to look like it. */
+export function isWood(material: string): boolean {
+  const name = normalize(material);
+  return WOOD_MATERIALS.some((word) => name.includes(word));
+}
+
 /** Suggested "Keep grain direction" for a material name. */
 export function suggestGrainLock(material: string): boolean {
   const name = normalize(material);
-  return !PLAIN_MATERIALS.some((word) => name.includes(word));
+  return isWood(material) || !PLAIN_MATERIALS.some((word) => name.includes(word));
 }
