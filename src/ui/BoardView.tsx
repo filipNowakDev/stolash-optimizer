@@ -54,16 +54,28 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
             </text>
           );
         })}
-        {board.blanks.map((blank) => (
+        {board.blanks.map((blank, n) => (
           // Drawn along the strip; an across-grain one is turned a quarter.
           <g
-            key={blank.strips[0]}
+            key={blank.strips[0] ?? `whole-${n}`}
             transform={
               blank.turned
                 ? `translate(${blank.x + blank.width} ${blank.y}) rotate(90)`
                 : `translate(${blank.x} ${blank.y})`
             }
           >
+            {blank.whole && (
+              <Piece
+                x={0}
+                y={0}
+                length={blank.length}
+                height={blank.width}
+                name={blank.whole.name}
+                lengthText={mm(blank.length)}
+                widthText={mm(blank.width)}
+                banded={0}
+              />
+            )}
             {blank.strips.map((index, half) => {
               const strip = strips[index]!;
               const banded = strip.edgeL2 !== undefined ? 2 : strip.edgeL1 !== undefined ? 1 : 0;

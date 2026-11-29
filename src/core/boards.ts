@@ -4,7 +4,17 @@
 // rotated against the grain: an along-grain strip lies along x, an across-grain
 // strip along y. Every cut is a guillotine cut, edge to edge of the piece it
 // divides. The goal is the fewest boards, then the fewest meters of cuts.
-import type { Settings, Strip } from './types';
+import type { Part, ReasonId, Settings, Strip } from './types';
+
+/** Why a part is delivered cut to size instead of as part of a strip. */
+export const WHOLE: ReasonId[] = ['finishedPart', 'adjacentEdges', 'mixedEdgeProducts'];
+
+/** One part delivered cut to size; it takes its place on a board like the strips. */
+export interface Whole {
+  part: Part;
+  /** Whether it may be laid across the board when it does not fit along it. */
+  mayTurn: boolean;
+}
 
 export interface Rect {
   x: number;
@@ -17,8 +27,10 @@ export interface Rect {
 
 /** One piece the wholesaler delivers: a strip, or two still joined as a double blank. */
 export interface Blank extends Rect {
-  /** Indexes into the strip list. */
+  /** Indexes into the strip list; none for a whole element. */
   strips: number[];
+  /** The element, when this is not a strip. */
+  whole?: Part;
   /** The strip runs across the grain, so along y. */
   turned: boolean;
   /** Along the strip. */
@@ -236,19 +248,50 @@ function pack(
  * shortest cuts. Takes strips that went through applyDoubling. Material and
  * thickness never share a board.
  */
-export function layoutChoices(strips: Strip[], settings: Settings, effort?: number): Board[][] {
+export function layoutChoices(
+  strips: Strip[],
+  settings: Settings,
+  effort?: number,
+  wholes: Whole[] = [],
+): Board[][] {
   const { maxLength, maxWidth, sawKerf } = settings;
-  const stocks = new Map<string, number[]>();
-  strips.forEach((strip, i) => {
-    const key = JSON.stringify([strip.material, strip.thickness]);
-    stocks.set(key, [...(stocks.get(key) ?? []), i]);
-  });
+  interface Stock {
+    material: string;
+    thickness: number | null;
+    indexes: number[];
+    whole: Item[];
+  }
+  const stocks = new Map<string, Stock>();
+  const stock = (material: string, thickness: number | null) => {
+    const key = JSON.stringify([material, thickness]);
+    const found = stocks.get(key) ?? { material, thickness, indexes: [], whole: [] };
+    stocks.set(key, found);
+    return found;
+  };
+  strips.forEach((strip, i) => stock(strip.material, strip.thickness).indexes.push(i));
+  for (const { part, mayTurn } of wholes) {
+    const { length, width } = part;
+    const along = length <= maxLength && width <= maxWidth;
+    const turned = !along && mayTurn && width <= maxLength && length <= maxWidth;
+    // One too big for any board stays on its list only.
+    if (!(length > 0 && width > 0) || (!along && !turned)) continue;
+    const found = stock(part.material, part.thickness);
+    for (let n = 0; n < part.quantity; n++)
+      found.whole.push({
+        strips: [],
+        whole: part,
+        turned,
+        length,
+        width,
+        dx: turned ? width : length,
+        dy: turned ? length : width,
+      });
+  }
 
   const choices = Object.keys(CHOICES) as Choice[];
   const result: Board[][] = Array.from({ length: KEPT * choices.length }, () => []);
-  for (const indexes of stocks.values()) {
-    const { material, thickness } = strips[indexes[0]!]!;
-    const list = items(strips, indexes, sawKerf);
+  for (const { material, thickness, indexes, whole } of stocks.values()) {
+    const list = [...items(strips, indexes, sawKerf), ...whole];
     // Fewer restarts for big jobs, to stay responsive.
     const restarts = effort ?? (list.length > 80 ? 200 : 1500);
     const packed = pack(list, um(maxLength), um(maxWidth), um(sawKerf), restarts);
@@ -276,8 +319,12 @@ export function layoutChoices(strips: Strip[], settings: Settings, effort?: numb
 }
 
 /** The layout with the fewest boards, then the shortest cuts. */
-export const layoutBoards = (strips: Strip[], settings: Settings, effort?: number): Board[] =>
-  layoutChoices(strips, settings, effort)[0]!;
+export const layoutBoards = (
+  strips: Strip[],
+  settings: Settings,
+  effort?: number,
+  wholes?: Whole[],
+): Board[] => layoutChoices(strips, settings, effort, wholes)[0]!;
 
 /** Waste share, the shop's cuts and every leftover rectangle of one board. */
 export function boardStats(board: Board, strips: Strip[], settings: Settings) {
@@ -292,6 +339,8 @@ export function boardStats(board: Board, strips: Strip[], settings: Settings) {
   };
 
   for (const blank of board.blanks) {
+    // A whole element arrives cut: nothing left for the shop.
+    if (blank.whole) used += blank.length * blank.width;
     // The shop rips a double blank apart.
     if (blank.strips.length === 2) cut(blank.length);
     blank.strips.forEach((index, half) => {

@@ -1,11 +1,10 @@
+import { WHOLE } from '../core/boards';
 import type { Result } from '../core/job';
-import type { Part, PartException, ReasonId, Settings } from '../core/types';
+import type { Part, PartException, Settings } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { Banding } from './drawing';
 import { formatNumber, materialName } from './format';
 
-/** Exceptions the wholesaler makes whole. The rest cannot be ordered as they are. */
-const WHOLE: ReasonId[] = ['finishedPart', 'adjacentEdges', 'mixedEdgeProducts'];
 
 const quantity = (items: PartException[]) => items.reduce((sum, e) => sum + e.part.quantity, 0);
 

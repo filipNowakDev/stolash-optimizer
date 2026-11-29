@@ -74,7 +74,7 @@ export const en = {
   'boards.edgeBanding': 'edge banding',
   'boards.waste': 'Waste',
   'boards.note':
-    'How the strips are cut from whole boards, with edge-to-edge cuts and the grain along the board length. Strip numbers match the drawings below.',
+    'How the strips and the whole elements are cut from whole boards, with edge-to-edge cuts and the grain along the board length. Strip numbers match the drawings below; whole elements carry no number.',
 
   'parts.title': 'Elements: {n} of {total} selected',
   'parts.all': 'Select all',

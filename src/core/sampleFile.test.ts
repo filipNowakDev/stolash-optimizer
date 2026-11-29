@@ -46,9 +46,17 @@ describe('exported sample file', () => {
     },
   );
 
+  it('lays the whole doors on the boards too', () => {
+    for (const algorithm of ['ffd', 'optimized', 'highs'] as const) {
+      const placed = run(algorithm).boards.flatMap((b) => b.blanks.filter((k) => k.whole));
+      expect(placed).toHaveLength(5);
+    }
+  });
+
   it('saves a board with HiGHS on this job', () => {
-    expect(run('highs').metrics.boards).toBe(6);
-    expect(run('optimized').metrics.boards).toBe(7);
-    expect(run('ffd').metrics.boards).toBe(7);
+    // The five doors take two boards of their own decor in each.
+    expect(run('highs').metrics.boards).toBe(8);
+    expect(run('optimized').metrics.boards).toBe(9);
+    expect(run('ffd').metrics.boards).toBe(9);
   });
 });

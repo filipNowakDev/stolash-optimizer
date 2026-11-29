@@ -76,7 +76,7 @@ export const pl: Record<MessageId, string> = {
   'boards.edgeBanding': 'okleina',
   'boards.waste': 'Odpad',
   'boards.note':
-    'Rozkrój całych płyt na pasy: cięcia od krawędzi do krawędzi, usłojenie wzdłuż długości płyty. Numery pasów odpowiadają rysunkom poniżej.',
+    'Rozkrój całych płyt na pasy i gotowe elementy: cięcia od krawędzi do krawędzi, usłojenie wzdłuż długości płyty. Numery pasów odpowiadają rysunkom poniżej; gotowe elementy nie mają numeru.',
 
   'parts.title': 'Elementy: wybrano {n} z {total}',
   'parts.all': 'Zaznacz wszystkie',

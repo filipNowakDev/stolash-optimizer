@@ -1,5 +1,5 @@
 // The whole calculation from parsed parts to result lists. Pure.
-import { boardStats, layoutBoards, layoutChoices, type Board } from './boards';
+import { boardStats, layoutBoards, layoutChoices, WHOLE, type Board, type Whole } from './boards';
 import { classify } from './classify';
 import { packColumns, type Solver } from './columns';
 import { mergeStrips, type Score } from './fill';
@@ -28,10 +28,12 @@ export interface Metrics {
 }
 
 function measureBoards(strips: Strip[], boards: Board[], settings: Settings): Metrics {
-  const parts = strips.reduce(
-    (sum, s) => sum + s.pieces.reduce((a, p) => a + p.length * p.width, 0),
-    0,
-  );
+  const parts =
+    strips.reduce((sum, s) => sum + s.pieces.reduce((a, p) => a + p.length * p.width, 0), 0) +
+    boards.reduce(
+      (sum, b) => sum + b.blanks.reduce((a, k) => a + (k.whole ? k.length * k.width : 0), 0),
+      0,
+    );
   const metrics: Metrics = {
     boards: boards.length,
     cutLength: 0,
@@ -77,6 +79,7 @@ function layouts(
   settings: Settings,
   doubled: Record<string, boolean>,
   solver: Solver | undefined,
+  grainLock: Record<string, boolean>,
 ) {
   const { algorithm } = settings;
   // Ways to fill the strips. Earlier ones win ties: they order less.
@@ -85,13 +88,17 @@ function layouts(
     { ...settings, fitNarrower: false },
     algorithm === 'ffd' ? 0 : undefined,
   );
+  // Parts delivered cut to size are laid on the boards beside the strips.
+  const wholes: Whole[] = [...classified.exceptions, ...plain.exceptions]
+    .filter((e) => WHOLE.includes(e.reason))
+    .map(({ part }) => ({ part, mayTurn: !(grainLock[part.material] ?? true) }));
   let plans = [{ proven: plain.proven, strips: plain.strips }];
   let areaBound: number | null = null;
   if (algorithm !== 'ffd' && settings.fitNarrower) {
     const fitted = pack(classified.candidates, settings);
     const rate = (stock: Strip[]): Score => {
       // No random restarts: this runs once for every merge tried.
-      const boards = layoutBoards(applyDoubling(stock, settings, doubled), settings, 0);
+      const boards = layoutBoards(applyDoubling(stock, settings, doubled), settings, 0, wholes);
       return [boards.length, boards.reduce((sum, board) => sum + board.cutLength, 0)];
     };
     plans.unshift(
@@ -111,7 +118,7 @@ function layouts(
 
   const candidates = plans.flatMap((plan) => {
     const strips = applyDoubling(plan.strips, settings, doubled);
-    return layoutChoices(strips, settings).map((boards) => ({
+    return layoutChoices(strips, settings, undefined, wholes).map((boards) => ({
       proven: plan.proven,
       strips,
       boards,
@@ -137,7 +144,13 @@ export function calculateVersions(
   solver?: Solver,
 ) {
   const classified = classify(parts, settings, grainLock);
-  const { candidates, exceptions, areaBound } = layouts(classified, settings, doubled, solver);
+  const { candidates, exceptions, areaBound } = layouts(
+    classified,
+    settings,
+    doubled,
+    solver,
+    grainLock,
+  );
 
   type Candidate = (typeof candidates)[number];
   // Figures that would read the same in the table count as the same version.
@@ -179,7 +192,7 @@ export function calculateVersions(
   // Offered last, so it never becomes the default.
   if (!settings.shortStrips) {
     const shortened = { ...settings, shortStrips: true, shortStripRatio: 1 };
-    const best = ranked('cuts', layouts(classified, shortened, doubled, solver).candidates)[0]!;
+    const best = ranked('cuts', layouts(classified, shortened, doubled, solver, grainLock).candidates)[0]!;
     if (!chosen.some((c) => same(c.candidate, best))) {
       chosen.push({ candidate: best, goals: [], short: true });
     }
