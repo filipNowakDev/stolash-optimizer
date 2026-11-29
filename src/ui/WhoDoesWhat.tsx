@@ -1,11 +1,11 @@
 import { materialSize } from '../core/settings';
-import { WHOLE } from '../core/boards';
-import type { BoardType } from '../core/boardTypes';
+import { banding, WHOLE_REASONS } from '../core/banding';
+import { typeKey, type BoardType } from '../core/boardTypes';
 import type { Result } from '../core/job';
 import type { Part, PartException, Settings } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { Banding } from './drawing';
-import { formatNumber, materialName } from './format';
+import { edgeName, formatNumber, materialName } from './format';
 import { typeName } from './OrderReport';
 
 
@@ -27,8 +27,15 @@ export function WhoDoesWhat({
   selfCut: string[];
 }) {
   const bought = types.filter((type) => selfCut.includes(type.key) && type.boards.length > 0);
-  const whole = result.exceptions.filter((e) => WHOLE.includes(e.reason));
-  const rest = result.exceptions.filter((e) => !WHOLE.includes(e.reason));
+  const whole = result.exceptions.filter((e) => WHOLE_REASONS.includes(e.reason));
+  const rest = result.exceptions.filter((e) => !WHOLE_REASONS.includes(e.reason));
+  // Only what the wholesaler is asked to band: nothing on boards bought whole.
+  const bands = banding(
+    result.strips.filter((s) => !selfCut.includes(typeKey(s.material, s.thickness))),
+    result.exceptions,
+    settings,
+  );
+  const banded = bands.reduce((sum, b) => sum + b.strips + b.whole, 0);
   const strips = result.rows.reduce((sum, row) => sum + row.quantity, 0);
   const pieces = result.strips.reduce((sum, strip) => sum + strip.pieces.length, 0);
   const rips = result.strips.filter((s) => s.flags.includes('doubled')).length / 2;
@@ -60,6 +67,27 @@ export function WhoDoesWhat({
       <p>
         <strong>{t(locale, 'who.you')}:</strong> {t(locale, 'who.cut', { pieces, rips })}
       </p>
+      {bands.length > 0 && (
+        <div>
+          <p>
+            <strong>{t(locale, 'banding.total')}:</strong>{' '}
+            {formatNumber(locale, banded / 1000, 2)} m
+          </p>
+          <ul className="list-disc pl-5 text-sm">
+            {bands.map(({ label, strips, whole }) => (
+              <li key={label ?? ''}>
+                {t(locale, 'banding.product', {
+                  name: edgeName(locale, settings, label),
+                  total: formatNumber(locale, (strips + whole) / 1000, 2),
+                  strips: formatNumber(locale, strips / 1000, 2),
+                  whole: formatNumber(locale, whole / 1000, 2),
+                })}
+              </li>
+            ))}
+          </ul>
+          <p className="muted">{t(locale, 'banding.note')}</p>
+        </div>
+      )}
       {whole.length > 0 && (
         <>
           <h3 className="font-semibold">{t(locale, 'who.whole')}</h3>

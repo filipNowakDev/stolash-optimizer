@@ -4,16 +4,12 @@
 // rotated against the grain: an along-grain strip lies along x, an across-grain
 // strip along y. Every cut is a guillotine cut, edge to edge of the piece it
 // divides. The goal is the fewest boards, then the fewest meters of cuts.
+import { WHOLE_REASONS } from './banding';
 import { materialSize } from './settings';
 import type { Part, ReasonId, Settings, Strip } from './types';
 
 /** Why a part is delivered cut to size instead of as part of a strip. */
-export const WHOLE: ReasonId[] = [
-  'finishedPart',
-  'adjacentEdges',
-  'mixedEdgeProducts',
-  'narrowEnds',
-];
+export const WHOLE: ReasonId[] = WHOLE_REASONS;
 
 /** One part delivered cut to size; it takes its place on a board like the strips. */
 export interface Whole {
