@@ -30,6 +30,7 @@ import {
 import { addDrawers, type DrawerSystem } from '../core/drawers';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
+import { cutOut, join, joinable } from '../core/remove';
 import { CountForm } from './CountForm';
 import { SizeForm } from './SizeForm';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
@@ -653,6 +654,44 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                 />
               </>
             )}
+            {field &&
+              (() => {
+                const sides = joinable(box.params, box.boards, field);
+                const cuts = (['x', 'y'] as const)
+                  .map((axis) => ({ axis, next: cutOut(box.params, box.boards, field, axis) }))
+                  .filter((cut) => cut.next);
+                if (sides.length === 0 && cuts.length === 0) return null;
+                return (
+                  <>
+                    <span>{t(locale, 'fill.group.remove')}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {sides.map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          className="btn text-red-700"
+                          onClick={() => fill(join(box.params, box.boards, field, side))}
+                        >
+                          {t(locale, `fill.join.${side}`)}
+                        </button>
+                      ))}
+                      {cuts.map(({ axis, next }) => (
+                        <button
+                          key={axis}
+                          type="button"
+                          className="btn text-red-700"
+                          onClick={() => {
+                            setChosen([]);
+                            onChange({ ...box, ...next! });
+                          }}
+                        >
+                          {t(locale, `fill.cut.${axis}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             <span>{t(locale, 'fill.group.doors')}</span>
             <div className="flex flex-wrap gap-2">
               {([1, 2] as const).map((count) => {

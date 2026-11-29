@@ -462,4 +462,11 @@ export const pl: Record<MessageId, string> = {
   'elements.removable': 'ruchoma',
   'import.tektonis': 'Lista formatek Tektonis',
   'parts.materialHint': 'Materiał można zmienić tutaj dla elementu, a dla wszystkich na karcie Materiały.',
+  'fill.group.remove': 'Usuń',
+  'fill.join.left': 'Połącz z lewą',
+  'fill.join.right': 'Połącz z prawą',
+  'fill.join.bottom': 'Połącz z dolną',
+  'fill.join.top': 'Połącz z górną',
+  'fill.cut.x': 'Wytnij, bryła węższa',
+  'fill.cut.y': 'Wytnij, bryła niższa',
 };

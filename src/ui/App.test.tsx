@@ -535,6 +535,31 @@ describe('Design view', () => {
     expect([count('drawerBottom'), count('drawerFront')]).toEqual([0, 0]);
   });
 
+  it('deletes a compartment, joining it or shrinking the box', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    const pick = (x: number) => {
+      fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: 300 }));
+      fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    };
+    const dividers = () =>
+      (JSON.parse(localStorage.getItem('stolash.box.v1')!).boards as { name?: string }[]).filter(
+        (b) => b.name === 'Divider',
+      ).length;
+
+    pick(300);
+    click('Side by side');
+    pick(100);
+    click('Join with the right');
+    expect([dividers(), value('Width')]).toEqual([0, '600']);
+    pick(300);
+    click('Side by side');
+    pick(100);
+    click('Cut out, box narrower');
+    expect([dividers(), value('Width')]).toEqual([0, '309']);
+  });
+
   it('splits a compartment by button and sets its exact size', () => {
     open();
     click('New cabinet to divide');

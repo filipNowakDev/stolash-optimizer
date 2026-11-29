@@ -460,6 +460,13 @@ export const en = {
   'elements.removable': 'removable',
   'import.tektonis': 'Tektonis part list',
   'parts.materialHint': 'A material can be changed per element here, or for all of them on the Materials tab.',
+  'fill.group.remove': 'Delete',
+  'fill.join.left': 'Join with the left',
+  'fill.join.right': 'Join with the right',
+  'fill.join.bottom': 'Join with the one below',
+  'fill.join.top': 'Join with the one above',
+  'fill.cut.x': 'Cut out, box narrower',
+  'fill.cut.y': 'Cut out, box lower',
 };
 
 export type MessageId = keyof typeof en;
