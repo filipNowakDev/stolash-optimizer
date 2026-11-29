@@ -5,10 +5,11 @@ export type Face = '-x' | '+x' | '-y' | '+y' | '-z' | '+z';
 export type Vector = Record<Axis, number>;
 
 export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door' | 'panel' | 'blind'
-  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth';
+  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth' | 'handle';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
 
-import type { Milling } from './finish';
+import type { Milling, Surface } from './finish';
+import type { Handle } from './fronts';
 import type { Frame } from './frame';
 import type { Tilt } from './rotate';
 import type { Point } from './shape';
@@ -31,6 +32,11 @@ export interface Board {
   milled?: Milling;
   /** A front's own milling, in place of the box's. */
   milling?: Milling;
+  /** A front's own material, in place of the box's. */
+  surface?: Surface;
+  handle?: Handle;
+  /** For a handle: the front it opens with. */
+  leaf?: Board;
   /** Narrow faces only. */
   banded: Face[];
   /** Set when the board is not a rectangle: its points, in box coordinates. */

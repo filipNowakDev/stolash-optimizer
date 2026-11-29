@@ -3,6 +3,7 @@
 // Holes are worked out from where the boards stand, in the box's own
 // coordinates. The offsets in DRILLING are common practice, not a standard:
 // check them against the workshop's before drilling.
+import { handleHoles } from './fronts';
 import { hingeOf, type Axis, type Board, type Face } from './cabinet';
 import { MERIVOBOX } from './blum';
 
@@ -10,6 +11,8 @@ export const JOINTS = ['confirmat', 'confirmatDowel'] as const;
 export type Joint = (typeof JOINTS)[number];
 
 export const DRILLING = {
+  /** For M4 handle screws, through the front. */
+  handle: { d: 5 },
   /**
    * For a multi-spindle drill: holes along a joint stand 32 apart from one
    * another, the first 37 from the edge set against the fence.
@@ -60,7 +63,8 @@ export type HoleKind =
   | 'runner'
   | 'frontFix'
   | 'backFix'
-  | 'baseFix';
+  | 'baseFix'
+  | 'handle';
 
 export interface Hole {
   board: string;
@@ -415,5 +419,15 @@ export function drill(boards: Board[], width: number, joint: Joint, grid = false
     ...hinges(boards, width, found.unplaced),
   );
   drawers(boards, found);
+  for (const front of boards)
+    for (const hole of handleHoles(front, width))
+      found.holes.push({
+        board: front.id,
+        face: '+z',
+        at: point({ x: hole.x, y: hole.y, z: front.position.z + front.size.z }),
+        d: DRILLING.handle.d,
+        depth: null,
+        kind: 'handle',
+      });
   return found;
 }

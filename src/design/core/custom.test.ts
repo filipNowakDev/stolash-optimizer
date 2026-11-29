@@ -108,7 +108,7 @@ describe('custom boxes', () => {
 });
 
 const names: Names = {
-  roles: { side: 'side', top: 'top', bottom: 'bottom', rail: 'rail', shelf: 'shelf', back: 'back', door: 'door', panel: 'panel', blind: 'blind', drawerFront: 'drawerFront', drawerSide: 'drawerSide', drawerEnd: 'drawerEnd', drawerBottom: 'drawerBottom', drawerBack: 'drawerBack', leg: 'leg', plinth: 'plinth' },
+  roles: { side: 'side', top: 'top', bottom: 'bottom', rail: 'rail', shelf: 'shelf', back: 'back', door: 'door', panel: 'panel', blind: 'blind', drawerFront: 'drawerFront', drawerSide: 'drawerSide', drawerEnd: 'drawerEnd', drawerBottom: 'drawerBottom', drawerBack: 'drawerBack', leg: 'leg', plinth: 'plinth', handle: 'handle' },
   materials: { carcass: 'carcass', front: 'front', back: 'hdf' },
 };
 

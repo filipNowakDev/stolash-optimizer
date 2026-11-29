@@ -99,6 +99,7 @@ export const isFace = (board: Board) =>
 export function millingOf(board: Board, finish: Finish | undefined): Milling | null {
   if (!isFace(board) || board.hardware) return null;
   const front = finish?.front;
+  const made = board.surface ?? front;
   const chosen =
     board.milling ??
     (front && {
@@ -110,7 +111,7 @@ export function millingOf(board: Board, finish: Finish | undefined): Milling | n
       panel: front.panel,
     });
   if (!chosen || chosen.pattern === 'smooth') return null;
-  const applied = chosen.applied || (!!front && !millable(front.kind));
+  const applied = chosen.applied || (!!made && !millable(made.kind));
   return { ...chosen, applied, panel: chosen.panel ?? PANEL_THICKNESS };
 }
 
@@ -162,14 +163,14 @@ export function millingLines(board: Board): Line[] {
 
 /** The boards with the colours and milling they are to be drawn with. */
 export function paint(boards: Board[], finish: Finish | undefined): Board[] {
-  if (!finish && !boards.some((b) => b.milling)) return boards;
+  if (!finish && !boards.some((b) => b.milling || b.surface)) return boards;
   return boards.map((board) => {
     if (board.hardware) return board;
     const surface =
       board.material === 'carcass'
         ? ((board.drawer && finish?.drawer) || finish?.body)
         : board.material === 'front'
-          ? finish?.front
+          ? (board.surface ?? finish?.front)
           : undefined;
     const milled = millingOf(board, finish);
     if (!surface && !milled) return board;

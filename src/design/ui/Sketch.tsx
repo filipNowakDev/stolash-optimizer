@@ -1,4 +1,5 @@
 // Flat front, side and top views of a custom box, where boards and points are dragged.
+import { dress, handleHoles } from '../core/fronts';
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
@@ -463,6 +464,28 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
             <title>{labels.get(board.id)}</title>
           </polygon>
         ))}
+        {front && (
+          <g pointerEvents="none" strokeWidth={4} strokeLinecap="round">
+            {dress(visible, box).map((b) => {
+              const [a, c = a] = handleHoles(b, box.params.W);
+              return (
+                a && (
+                  <line
+                    key={b.id}
+                    data-testid="handle"
+                    x1={a.x}
+                    y1={y(a.y)}
+                    x2={c!.x}
+                    y2={y(c!.y)}
+                    stroke={b.handle!.colour}
+                    strokeWidth={c === a ? 12 : 4}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )
+              );
+            })}
+          </g>
+        )}
         {front && (
           <g pointerEvents="none" stroke="#6b6258">
             {paint(visible, box.finish)

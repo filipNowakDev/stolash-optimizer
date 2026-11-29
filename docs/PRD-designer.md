@@ -514,3 +514,9 @@ Not covered: runner holes for board drawers (only their line is marked); plates 
 - The part name says the pattern, the part and its width, and the spacing; the part drawing shows the area, grooves and sizes (dashed when on the face not drawn). **Groove profile and depth are not specified**, and handles are not modelled.
 
 Drawers may have their own material and board thickness (custom boxes). It covers board drawer walls and the wooden base and back of bought drawers, whose 16 mm stays; board drawer bottoms remain the back board and drawer fronts follow the fronts. Unchosen, drawers use the body's material and thickness.
+
+### Handles, TIP-ON and single fronts
+
+- **Per box:** one choice for doors and one for drawer fronts: bar (hole spacing 96-320, as sold), knob, milled grip, TIP-ON, or not decided; model or colour, position (near top, middle, near bottom), distance from the opening side (doors, 40 by default) and from top or bottom (100 doors, 50 drawers).
+- **Per front** (any box): its own handle and its own material (kind, decor, colour, grain); the rest follow the box. Choices are kept by board id, so setting a compartment's drawers again forgets theirs.
+- Door bars are upright by the opening edge, drawer bars level and centred. Handle holes are 5 mm through the front on its drawing; handles and TIP-ONs are listed as hardware (TIP-ON BLUMOTION for MERIVOBOX; TIP-ON doors need hinges without a spring). Fixed fronts take none from the box. Order numbers, TIP-ON drilling and milled-grip profiles are not worked out. Example in mind: a tubular steel bar, 160 spacing, 8 mm rod.

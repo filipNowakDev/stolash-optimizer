@@ -6,7 +6,13 @@ import type { Board } from '../core/cabinet';
 import { doorsOverInner } from '../core/openings';
 import type { Names } from '../core/toParts';
 
-export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Names => {
+export const namesFor = (
+  locale: Locale,
+  boxName: string,
+  finish?: Finish,
+  /** The materials single fronts have of their own. */
+  surfaces: Surface[] = [],
+): Names => {
   const name = (id: MessageId) => t(locale, id);
   /** A chosen board is named by what is ordered; an open choice by its use. */
   const board = (surface: Surface | undefined, use: string) =>
@@ -49,10 +55,11 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
     return surface && unbanded(surface.kind);
   });
   const drawer = finish?.drawer;
-  const override = (part: Board) =>
-    drawer && part.drawer && part.material === 'carcass'
-      ? { material: board(drawer, ''), bare: unbanded(drawer.kind) }
-      : undefined;
+  const override = (part: Board) => {
+    const other =
+      part.surface ?? (drawer && part.drawer && part.material === 'carcass' ? drawer : undefined);
+    return other && { material: board(other, ''), bare: unbanded(other.kind) };
+  };
   return {
     override,
     milling,
@@ -68,6 +75,7 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
         [`${name('finish.panelMaterial')} ${finish.front.decor.trim()}`.trim()]: finish.front.grain,
       }),
       ...(drawer && { [board(drawer, '')]: drawer.grain }),
+      ...Object.fromEntries(surfaces.map((s) => [board(s, ''), s.grain])),
     },
     prefix: boxName.trim() && `${boxName.trim()} – `,
     shaped: name('shape.mark'),
@@ -87,6 +95,7 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
       drawerBottom: name('design.role.drawerBottom'),
       drawerBack: name('design.role.drawerBack'),
       leg: name('design.role.leg'),
+      handle: name('design.role.handle'),
       plinth: name('design.role.plinth'),
     },
     materials: {
@@ -102,7 +111,8 @@ export function hardwareLines(locale: Locale, boards: Board[]): string[] {
   // One entry per drawer and piece: its two metal sides are one set.
   const lines = new Set(
     boards
-      .filter((board) => board.hardware)
+      // Handles are counted from the fronts they are on.
+      .filter((board) => board.hardware && board.role !== 'handle')
       .map((board) => {
         const text = board.role === 'leg'
           ? t(locale, 'hw.leg', { h: formatNumber(locale, board.size.y, 1) })
@@ -125,10 +135,24 @@ export function hardwareLines(locale: Locale, boards: Board[]): string[] {
     bought.set(item, (bought.get(item) ?? 0) + 1);
   }
   const hinged = doorsOverInner(boards).length;
+  /** Handles and TIP-ONs, one to a front. */
+  const openers = new Map<string, number>();
+  for (const front of boards) {
+    const handle = front.handle;
+    if (!handle || handle.type === 'grip') continue;
+    // A bought drawer takes a TIP-ON of its own system.
+    const bought = boards.some((b) => b.drawer === front.drawer && b.hardware && /MERIVOBOX/.test(b.name ?? ''));
+    const line =
+      handle.type === 'tipon'
+        ? t(locale, front.role === 'door' ? 'hw.tipon.door' : front.drawer && bought ? 'hw.tipon.merivobox' : 'hw.tipon.drawer')
+        : `${handle.type === 'bar' ? t(locale, 'hw.handle.bar', { mm: handle.spacing }) : t(locale, 'hw.handle.knob')}${handle.name.trim() && `, ${handle.name.trim()}`}`;
+    openers.set(line, (openers.get(line) ?? 0) + 1);
+  }
   const cornered = boards.filter((b) => b.onFixed).length;
   return [
     ...(cornered > 0 ? [t(locale, 'design.cornerHinges', { n: cornered })] : []),
     ...[...bought].map(([item, n]) => `${n} × ${item}`),
+    ...[...openers].map(([item, n]) => `${n} × ${item}`),
     ...(hinged > 0 ? [t(locale, 'design.zeroHinges', { n: hinged })] : []),
   ];
 }

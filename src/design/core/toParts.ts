@@ -20,7 +20,7 @@ export interface Names {
   unbanded?: MaterialSlot[];
   /** Where a chosen decor says otherwise than the slot. */
   grain?: Partial<Record<MaterialSlot, boolean>>;
-  /** Grain of materials outside the slots, as panels and drawer boards, by name. */
+  /** Grain of materials outside the slots, as panels, drawer boards and single fronts, by name. */
   panelGrain?: Record<string, boolean>;
 }
 

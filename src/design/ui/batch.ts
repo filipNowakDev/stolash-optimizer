@@ -1,4 +1,5 @@
 // The parts of saved designs, for sending several to the cut lists or a file at once.
+import { dress } from '../core/fronts';
 import type { Part } from '../../core/types';
 import { t, type Locale } from '../../i18n';
 import { buildBox, type Box } from '../core/box';
@@ -20,13 +21,17 @@ export interface Batch {
 const plain = (parts: ReturnType<typeof toParts>): Part[] =>
   parts.map(({ boardIds: _, shape: __, ...part }) => part);
 
+/** The materials single fronts of a box have of their own. */
+export const surfacesOf = (box: Box) =>
+  Object.values(box.fronts ?? {}).flatMap((front) => (front.surface ? [front.surface] : []));
+
 export function boxBatch(locale: Locale, box: Box): Batch {
-  const words = namesFor(locale, box.name, box.finish);
+  const words = namesFor(locale, box.name, box.finish, surfacesOf(box));
   const built = buildBox(box);
   return {
     id: `design:${box.id}`,
     name: `${t(locale, 'nav.design')}: ${box.name.trim() || t(locale, 'sources.box')}`,
-    parts: plain(toParts(built.boards ?? [], words)),
+    parts: plain(toParts(dress(built.boards ?? [], box), words)),
     grainLock: grainLocks(words),
     valid: built.errors.length === 0 && !!built.boards,
   };
@@ -43,6 +48,7 @@ export function compositionBatch(locale: Locale, composition: Composition, name:
       locale,
       r.box.name.trim() || t(locale, 'compose.box', { n: i + 1 }),
       r.box.finish,
+      surfacesOf(r.box),
     );
     return { words, parts: toParts(r.boards, words) };
   });

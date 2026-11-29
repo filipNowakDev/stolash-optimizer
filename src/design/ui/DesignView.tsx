@@ -2,6 +2,9 @@ import { useMemo, useRef, useState, lazy, Suspense, useCallback } from 'react';
 
 // Loaded when asked for: only printing needs it.
 const DrawingsView = lazy(() => import('./drawings/DrawingsView'));
+import { dress, handleBoards } from '../core/fronts';
+import { FrontSettings } from './FrontSettings';
+import { surfacesOf } from './batch';
 import { drawerRooms } from '../core/drawerRoom';
 import { paint } from '../core/finish';
 import { FinishSettings } from './FinishSettings';
@@ -63,12 +66,16 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   // shows the boards that can be worked out.
   const lastBoards = useRef<Board[]>([]);
   lastBoards.current = custom?.boards ?? carcass?.boards ?? lastBoards.current;
-  const boards = lastBoards.current;
+  const built = lastBoards.current;
+  const boards = useMemo(
+    () => dress(built, box),
+    [built, box.handles, box.fronts],
+  );
 
   // A carcass field holding text that is not a number blocks the cut lists too.
   const unread = !!carcass && Object.values(drafts).some((text) => parseInput(text) === null);
   const valid = (custom ? custom.errors.length === 0 : !!carcass?.boards) && !unread;
-  const names = namesFor(locale, box.name, box.finish);
+  const names = namesFor(locale, box.name, box.finish, surfacesOf(box));
   const parts = toParts(boards, names);
   const selectedKey = (
     (selectedRow !== null && parts[selectedRow]?.boardIds) ||
@@ -86,7 +93,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   );
   const shown = useMemo(
     () =>
-      paint([...boards, ...legs], box.finish)
+      paint([...boards, ...legs, ...handleBoards(boards, boxWidth)], box.finish)
         // A blind front is fixed: it stays when the doors are out of the way.
         .filter((board) => !(hideFronts && board.material === 'front' && board.role !== 'blind'))
         .map((board) =>
@@ -221,6 +228,18 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             onChange={(finish) => {
               const { finish: _, ...plain } = box;
               edit(finish ? { ...plain, finish } : plain);
+            }}
+          />
+          <FrontSettings
+            key={`fronts:${box.id}`}
+            locale={locale}
+            boards={built}
+            handles={box.handles}
+            fronts={box.fronts}
+            onChange={({ handles, fronts }) => {
+              const { handles: _, fronts: __, ...plain } = box;
+              const used = handles?.door || handles?.drawer;
+              edit({ ...plain, ...(used && { handles }), ...(fronts && { fronts }) } as Box);
             }}
           />
         </section>

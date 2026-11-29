@@ -1,4 +1,6 @@
 // The second design step: boxes put side by side and on top of each other.
+import { handleBoards } from '../core/fronts';
+import { surfacesOf } from './batch';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Part } from '../../core/types';
 import { t, type Locale, type MessageId } from '../../i18n';
@@ -75,6 +77,8 @@ export function CompositionView(props: Props) {
         })),
       ),
       ...paint(plinth, plinthFinish(resolved)),
+      // Handles go with their boxes, turned or not.
+      ...placedBoards(drawn.map((r) => ({ ...r, boards: handleBoards(r.boards, r.box.params.W) }))),
     ],
     [drawn, hideFronts, plinth, resolved],
   );
@@ -84,7 +88,7 @@ export function CompositionView(props: Props) {
   );
 
   const perBox = resolved.map((r) => {
-    const words = namesFor(locale, names.get(r.placed.id)!, r.box.finish);
+    const words = namesFor(locale, names.get(r.placed.id)!, r.box.finish, surfacesOf(r.box));
     return { words, parts: toParts(r.boards, words) };
   });
   // The plinth belongs to the composition, not to any one box.

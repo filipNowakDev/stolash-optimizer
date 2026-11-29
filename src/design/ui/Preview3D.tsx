@@ -191,7 +191,8 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
       /** Puts something drawn on the board where the board goes. */
       const move = (shape: THREE.BufferGeometry) => {
         if (board.tilt) tilt(shape, board);
-        if (open && board.role === 'door' && board.hinge) swing(shape, board);
+        const leaf = board.leaf ?? board;
+        if (open && leaf.role === 'door' && leaf.hinge) swing(shape, leaf);
         if (open && board.drawer) shape.translate(0, 0, pull.get(board.drawer)!);
         // Last, so that doors and drawers open the way the box faces.
         if (board.frame) {
@@ -202,7 +203,7 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
       move(geometry);
       const color = selected.includes(board.id)
         ? SELECTED
-        : board.hardware
+        : board.hardware && board.role !== 'handle'
           ? METAL
           : (board.colour ?? COLORS[board.material]);
       const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));

@@ -1,5 +1,6 @@
 // The box put together: views with overall and inner dimensions, and the numbers
 // of the elements.
+import { handleHoles } from '../../core/fronts';
 import { t, type Locale } from '../../../i18n';
 import { formatNumber } from '../../../ui/format';
 import { hingeOf, type Board } from '../../core/cabinet';
@@ -107,6 +108,13 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
           .map(([x0, y0, x1, y1], i) => (
             <line key={`mill-${i}`} x1={x(x0)} y1={y(y0)} x2={x(x1)} y2={y(y1)} {...THIN} />
           ))}
+      {fronts &&
+        drawn.map((b) => {
+          const [a, c = a] = handleHoles(b, size.W);
+          return (
+            a && <line key={`handle-${b.id}`} x1={x(a.x)} y1={y(a.y)} x2={x(c!.x)} y2={y(c!.y)} {...THICK} />
+          );
+        })}
       <Across x1={x(0)} x2={x(size.W)} at={base + 16} from={base} text={mm(size.W)} />
       <Up y1={y(low + tall)} y2={base} at={left - 14} from={left} text={mm(tall)} />
       {chain(columns).map(([a, b]) => (
