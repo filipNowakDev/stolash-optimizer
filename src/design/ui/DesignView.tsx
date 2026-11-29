@@ -7,6 +7,7 @@ import { outfitted } from '../core/panels';
 import { PanelSettings } from './PanelSettings';
 import { FrontSettings } from './FrontSettings';
 import { surfacesOf } from './batch';
+import { tooDeep } from '../core/tooDeep';
 import { drawerRooms } from '../core/drawerRoom';
 import { paint } from '../core/finish';
 import { FinishSettings } from './FinishSettings';
@@ -419,6 +420,11 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             </p>
           )}
           {zeroHinged > 0 && <p className="muted">{t(locale, 'design.zeroHingesNote')}</p>}
+          {tooDeep(boards).length > 0 && (
+            <p role="alert" className="text-sm text-red-700">
+              {t(locale, 'design.tooDeep', { n: tooDeep(boards).length })}
+            </p>
+          )}
           {clashes.length > 0 && (
             <p className="text-sm text-amber-700">
               {t(locale, 'custom.overlap')}{' '}

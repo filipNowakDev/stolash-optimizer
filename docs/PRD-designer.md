@@ -587,3 +587,7 @@ From Blum's chart of front height and weight, which is drawn for a door 600 wide
 A hinge and its mounting plate are one line. Zero-protrusion (155°) hinges take the standard cruciform 37/32 plates with 0 spacing (Blum catalogue 2024, en/85-87, 152-153), with an additional screw per that catalogue; no special plate.
 
 Inner drawer front pieces are bought as lengths and cut: front piece ZV4.1042M and grooved ZV4.1042NN, 1042 mm; cross rail ZR4.1059U, 1059 mm (pl/258, 262, 270, 272). The hardware table counts lengths, not cuts, with a bracket set to each front (ZI4.0MS1 M, ZI4.1KS1 K, ZI4.2ES1 E with rail, ZI4.4ES1 E with glass). A cutting table lists which front, by box and drawer from the top, comes from which length, with 3 mm per cut; longest first, each into the length it leaves least of. It is planned over a box, over a composition, and over everything printed together. Glass is bought to size.
+
+### Setback of inner drawers
+
+A drawer behind a door stands back from the front of the box, whole, with its inner front, rail and BOXCAP: 10 mm by default, set per box under its gaps and in the default settings. Its runner holes move back with it, and its runner is chosen to fit the depth that is left. The figure is not Blum's. Drawers already designed move back too, keeping their runner length; where that no longer fits before the back, the design screen and the list sheet say so, and setting the drawers again picks a runner that does.

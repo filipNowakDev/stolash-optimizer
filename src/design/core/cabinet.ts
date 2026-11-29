@@ -99,6 +99,8 @@ export interface CarcassParams {
   shelfType: Choice<'shelfType'>;
   shelfClearance: number;
   shelfSetback: number;
+  /** How far behind the front a drawer behind a door stands, clear of the door. */
+  innerSetback: number;
   doors: number;
   doorMount: Choice<'doorMount'>;
   reveal: number;
@@ -143,6 +145,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   shelfType: 'adjustable',
   shelfClearance: 1,
   shelfSetback: 20,
+  innerSetback: 10,
   doors: 1,
   doorMount: 'overlay',
   reveal: 2,

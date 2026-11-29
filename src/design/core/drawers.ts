@@ -157,13 +157,15 @@ export function addDrawers(
   const back = custom.find((b) => b.role === 'back' && !b.tilt);
   const rear = boards.find((b) => b.id === back?.id);
   const inside = params.D - (rear ? rear.position.z + rear.size.z : 0);
-  const lengths = types.map((type) => type.lengths.filter((l) => l <= inside - type.behind).at(-1));
   const opening = field.right.at - field.left.at;
-  if (lengths.includes(undefined)) return custom;
   if (types.some((type) => type.narrowest(opening, params) < MIN_WIDTH)) return custom;
   const over = new Set(doorsOn(boards, field));
   const doors = boards.filter((b) => b.role === 'door' && over.has(b.id)).map((b) => b.id);
   const hidden = innerChoice ?? doors.length > 0;
+  // One behind a door stands back, so there is that much less depth for its runner.
+  const deep = inside - (hidden ? (params.innerSetback ?? 0) : 0);
+  const lengths = types.map((type) => type.lengths.filter((l) => l <= deep - type.behind).at(-1));
+  if (lengths.includes(undefined)) return custom;
   if (hidden && types.some((type) => !type.internal)) return custom;
   // Nothing pulls out past a front that stays shut.
   const inField = { left: field.left.at, right: field.right.at, bottom: field.bottom.at, top: field.top.at };

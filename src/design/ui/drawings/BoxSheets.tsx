@@ -4,6 +4,7 @@ import { formatNumber } from '../../../ui/format';
 import type { Board } from '../../core/cabinet';
 import { drill, type Joint } from '../../core/drilling';
 import { elements } from '../../core/elements';
+import { tooDeep } from '../../core/tooDeep';
 import type { Names } from '../../core/toParts';
 import { boardLabels } from '../labels';
 import { CutPlanTable } from '../CutPlanTable';
@@ -135,6 +136,9 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
         )}
         <CutPlanTable locale={locale} plan={shopping.plan} />
         {note && cuts.length > 0 && <p>{t(locale, 'cuts.atStart')}</p>}
+        {tooDeep(boards).length > 0 && (
+          <p className="font-semibold">{t(locale, 'design.tooDeep', { n: tooDeep(boards).length })}</p>
+        )}
         {drilling.unplaced.length > 0 && <p>{t(locale, 'drawings.unplaced')}</p>}
         {drilling.heavy.length > 0 && (
           <p className="font-semibold">

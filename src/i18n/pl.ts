@@ -905,4 +905,7 @@ export const pl: Record<MessageId, string> = {
   'cuts.item.frontPiece': 'MERIVOBOX front wewnętrzny',
   'cuts.item.frontPieceGroove': 'MERIVOBOX front wewnętrzny z wpustem',
   'cuts.item.gallery': 'MERIVOBOX reling poprzeczny',
+  'gap.innerSetback': 'Cofnięcie szuflad wewnętrznych',
+  'design.innerSetback': 'Cofnięcie szuflad wewnętrznych',
+  'design.tooDeep': 'Szuflady wewnętrzne, które po cofnięciu nie mieszczą się w głębokości: {n}. Ustaw szuflady w tej wnęce ponownie.',
 };

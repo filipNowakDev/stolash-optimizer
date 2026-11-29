@@ -428,11 +428,13 @@ function drawers(boards: Board[], found: Drilling) {
       if (!bought)
         // Board box runners differ by maker: only their line is given.
         found.marks.push({ board: side.id, face: face('x', sign), y: round(mid), fromFront: [], kind: 'runner' });
+      // The runner of a drawer set back behind a door goes back with it.
+      const set = base.inner ? Math.max(0, high(side, 'z') - high(base, 'z')) : 0;
       for (const back of depths)
         found.holes.push({
           board: side.id,
           face: face('x', sign),
-          at: point({ x, y: floor + runner.up, z: high(side, 'z') - back }),
+          at: point({ x, y: floor + runner.up, z: high(side, 'z') - set - back }),
           d: runner.d,
           depth: runner.depth,
           kind: 'runner',

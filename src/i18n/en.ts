@@ -903,6 +903,9 @@ export const en = {
   'cuts.item.frontPiece': 'MERIVOBOX inner front piece',
   'cuts.item.frontPieceGroove': 'MERIVOBOX inner front piece with groove',
   'cuts.item.gallery': 'MERIVOBOX cross rail',
+  'gap.innerSetback': 'Setback of inner drawers',
+  'design.innerSetback': 'Setback of inner drawers',
+  'design.tooDeep': 'Inner drawers that no longer fit behind their setback: {n}. Set the drawers in that compartment again.',
 };
 
 export type MessageId = keyof typeof en;

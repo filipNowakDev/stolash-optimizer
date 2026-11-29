@@ -57,6 +57,7 @@ const outline = (p: CarcassParams | CustomParams): CustomParams => ({
   doorGap: p.doorGap,
   shelfClearance: p.shelfClearance,
   shelfSetback: p.shelfSetback,
+  innerSetback: p.innerSetback,
   legs: p.legs,
   base: p.base,
   plinthSetback: p.plinthSetback,
