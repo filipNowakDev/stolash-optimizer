@@ -593,3 +593,5 @@ Inner drawer front pieces are bought as lengths and cut: front piece ZV4.1042M a
 A drawer behind a door stands back from the front of the box, whole, with its inner front, rail and BOXCAP: 10 mm by default, set per box under its gaps and in the default settings. Its runner holes move back with it, and its runner is chosen to fit the depth that is left. The figure is not Blum's. Drawers already designed move back too, keeping their runner length; where that no longer fits before the back, the design screen and the list sheet say so, and setting the drawers again picks a runner that does.
 
 All printed sheets and tables are A4 portrait. An assembly sheet puts the side view beside the front view, or under it where both can then be drawn larger.
+
+On an element sheet, positions past the middle of the part are dimensioned from the right edge, with a second 0 at the lower right corner; a height at which all holes are on that side is written on the right. The hole table still counts from the lower left corner.

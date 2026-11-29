@@ -908,4 +908,5 @@ export const pl: Record<MessageId, string> = {
   'gap.innerSetback': 'Cofnięcie szuflad wewnętrznych',
   'design.innerSetback': 'Cofnięcie szuflad wewnętrznych',
   'design.tooDeep': 'Szuflady wewnętrzne, które po cofnięciu nie mieszczą się w głębokości: {n}. Ustaw szuflady w tej wnęce ponownie.',
+  'drawings.seenBoth': 'Pokazana strona: {face}. Wymiary w mm od dolnego rogu po tej samej stronie. Tabela: od lewego.',
 };

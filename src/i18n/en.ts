@@ -906,6 +906,7 @@ export const en = {
   'gap.innerSetback': 'Setback of inner drawers',
   'design.innerSetback': 'Setback of inner drawers',
   'design.tooDeep': 'Inner drawers that no longer fit behind their setback: {n}. Set the drawers in that compartment again.',
+  'drawings.seenBoth': 'Face shown: {face}. mm, from the lower corner on the same side. The hole table: from the left.',
 };
 
 export type MessageId = keyof typeof en;
