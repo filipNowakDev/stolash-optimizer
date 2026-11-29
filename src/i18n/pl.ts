@@ -815,4 +815,9 @@ export const pl: Record<MessageId, string> = {
   'view.zoomHint': 'Ctrl + kółko przybliża; środkowy przycisk lub Spacja + przeciąganie przesuwa',
   'materials.swap': 'Zamień na',
   'materials.swap.pick': 'Zamień wszystkie (wierszy: {n}) na…',
+  'legend.title': 'Legenda',
+  'legend.ordered': 'Tnie hurtownia',
+  'legend.own': 'Nie ciąć: tniemy sami',
+  'legend.banding': 'Krawędź do oklejenia',
+  'legend.waste': 'Odpad',
 };

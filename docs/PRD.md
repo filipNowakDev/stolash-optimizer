@@ -675,3 +675,5 @@ PRO100 and Tektonis marks say only whether an edge is banded; banding names and 
 Whole elements of a material with no grain to keep are turned where that packs the boards better. On a cut map every banded edge of a whole element is marked. In the element list each part's material is picked from a dropdown of the job's materials, or typed as another.
 
 On the Materials tab every element of one material can be swapped for another already in the job, as when a file and a design name the same board differently.
+
+Every printed cut map has its own legend, worded for the wholesaler: which outline they cut, which dashed lines they must not, the banded edges and the waste.

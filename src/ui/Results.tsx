@@ -83,7 +83,7 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
           {t(locale, 'who.wholesalerCuts')}: {formatNumber(locale, result.cutLength / 1000, 2)} m
         </h3>
         <p className="text-sm">{t(locale, 'boards.note')}</p>
-        {legend}
+        <div className="print:hidden">{legend}</div>
       </>,
       result.boards.map((board, i) => (
         <BoardView

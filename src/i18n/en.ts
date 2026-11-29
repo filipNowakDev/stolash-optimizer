@@ -813,6 +813,11 @@ export const en = {
   'view.zoomHint': 'Ctrl + wheel zooms; middle button or Space + drag moves',
   'materials.swap': 'Swap for',
   'materials.swap.pick': 'Swap all (rows: {n}) for…',
+  'legend.title': 'Legend',
+  'legend.ordered': 'Cut by the wholesaler',
+  'legend.own': 'Do not cut: we cut here ourselves',
+  'legend.banding': 'Edge to band',
+  'legend.waste': 'Waste',
 };
 
 export type MessageId = keyof typeof en;

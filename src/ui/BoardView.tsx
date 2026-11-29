@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { boardStats, type Board } from '../core/boards';
+import { CutLegend } from './CutLegend';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { crossCuts, Hatch, Ordered, OwnCut, Piece } from './drawing';
@@ -120,7 +121,10 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
           </g>
         ))}
       </svg>
-      <figcaption className="text-center text-sm">{footer.filter(Boolean).join(' · ')}</figcaption>
+      <figcaption className="text-center text-sm">
+        {footer.filter(Boolean).join(' · ')}
+        <CutLegend locale={locale} />
+      </figcaption>
     </figure>
   );
 }

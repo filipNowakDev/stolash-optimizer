@@ -840,6 +840,24 @@ describe('changing the material of listed elements', () => {
       expect((screen.getByRole('combobox', { name }) as HTMLSelectElement).value).toBe('Oak');
   });
 
+  it('prints a legend for the wholesaler under every board', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.settings,
+      JSON.stringify({ ...FACTORY_SETTINGS, algorithm: 'optimized' }),
+    );
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: { value: 'name;material;length;width;quantity\nSide;Oak;700;300;2\n' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate cut lists' }));
+    const sheet = screen.getByTestId('print-sheet');
+    const legends = sheet.querySelectorAll('ul[aria-label="Legend"]');
+    expect(legends.length).toBe(sheet.querySelectorAll('figure ul').length);
+    expect(legends.length).toBeGreaterThan(0);
+    expect(legends[0]!.textContent).toContain('Cut by the wholesaler');
+  });
+
   it('changes one element, or all of a material', () => {
     render(<App store={new LocalStore(localStorage)} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
