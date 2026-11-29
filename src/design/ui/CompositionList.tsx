@@ -1,27 +1,21 @@
 // The saved compositions: which one is edited, and which are ticked to go together.
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { t, type Locale } from '../../i18n';
-import type { LibraryStore, Shelf } from '../../store/LibraryStore';
-import { download } from '../../ui/export';
+import type { Shelf } from '../../store/LibraryStore';
 import { newComposition } from '../core/composition';
 import { compositionBatch, compositionName, type Batch } from './batch';
 import { BatchActions } from './BatchActions';
 
 interface Props {
   locale: Locale;
-  library: LibraryStore;
   shelf: Shelf;
   onChange: (shelf: Shelf) => void;
   onMakeCutLists: (batches: Batch[]) => void;
-  /** Storage was written behind the screen's back. */
-  onRestored: () => void;
 }
 
 export function CompositionList(props: Props) {
-  const { locale, library, shelf, onChange } = props;
+  const { locale, shelf, onChange } = props;
   const [ticked, setTicked] = useState<string[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement>(null);
   const { list, current } = shelf;
   const names = new Map(list.map((c, i) => [c.id, compositionName(locale, c, i)]));
   const chosen = list.filter((c) => ticked.includes(c.id));
@@ -46,23 +40,6 @@ export function CompositionList(props: Props) {
     const next = left.length > 0 ? left : [newComposition(crypto.randomUUID())];
     const index = Math.max(0, list.findIndex((c) => c.id === current) - 1);
     onChange({ current: next[index]!.id, list: next });
-  };
-
-  const backUp = () =>
-    void library.backup().then((text) => {
-      download(new Blob([text], { type: 'application/json' }), 'stolash-backup.json');
-    });
-
-  const restore = async (chosenFile: File) => {
-    if (!window.confirm(t(locale, 'backup.confirm'))) return;
-    try {
-      const counts = await library.restoreBackup(await chosenFile.text());
-      setMessage(t(locale, 'backup.restored', counts));
-      props.onRestored();
-    } catch (error) {
-      console.error(error);
-      setMessage(t(locale, 'backup.failed'));
-    }
   };
 
   return (
@@ -112,36 +89,6 @@ export function CompositionList(props: Props) {
       ) : (
         <p className="muted">{t(locale, 'compose.tickHint')}</p>
       )}
-      <details>
-        <summary className="muted cursor-pointer">{t(locale, 'backup.title')}</summary>
-        <div className="mt-2 flex flex-col gap-2">
-          <p className="muted">{t(locale, 'backup.hint')}</p>
-          <button type="button" className="btn" onClick={backUp}>
-            {t(locale, 'backup.save')}
-          </button>
-          <button type="button" className="btn" onClick={() => file.current!.click()}>
-            {t(locale, 'backup.restore')}
-          </button>
-          <input
-            ref={file}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            aria-label={t(locale, 'backup.file')}
-            onChange={(event) => {
-              const picked = event.target.files?.[0];
-              // The same file may be picked again.
-              event.target.value = '';
-              if (picked) void restore(picked);
-            }}
-          />
-          {message && (
-            <p role="status" className="muted">
-              {message}
-            </p>
-          )}
-        </div>
-      </details>
     </section>
   );
 }

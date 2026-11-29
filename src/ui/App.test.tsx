@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { newBox } from '../design/core/box';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FORMATEK_TXT } from '../core/fixtures';
 import { FACTORY_SETTINGS } from '../core/settings';
@@ -608,6 +609,28 @@ describe('Design view', () => {
     pick('Fronts: Milled pattern', 'frame');
     expect(screen.getByRole('combobox', { name: 'Fronts: Milled pattern' })).toBeTruthy();
     expect(screen.getAllByRole('cell', { name: 'Laminated chipboard White' }).length).toBeGreaterThan(0);
+  });
+
+  it('opens a workspace file from the menu', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    open();
+    type('Box name', 'Carried over');
+    const text = JSON.stringify({
+      kind: 'stolash-backup',
+      version: 1,
+      boxes: [],
+      compositions: [],
+      workspace: { box: { ...newBox('x'), name: 'From the file' }, session: null },
+    });
+    click('Menu');
+    fireEvent.change(screen.getByLabelText('Workspace file to open'), {
+      target: { files: [new File([text], 'w.json')] },
+    });
+    await screen.findByText('Opened. Boxes: 0, compositions: 0.');
+    expect(screen.getByRole('textbox', { name: 'Box name' })).toHaveProperty(
+      'value',
+      'From the file',
+    );
   });
 
   it('changes the gaps between fronts', () => {

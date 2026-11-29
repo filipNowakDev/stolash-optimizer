@@ -17,7 +17,9 @@ import type { ProjectStore } from '../store/ProjectStore';
 import { ColumnsTab, type Draft } from './ColumnsTab';
 import { SourceList } from './SourceList';
 import { GenerateBar, type GenerateState } from './GenerateBar';
+import { download } from './export';
 import { HeaderMenu } from './HeaderMenu';
+import { openWorkspace, workspaceText } from './workspace';
 import { ImportCard } from './ImportCard';
 import { Materials, suggestedGrain } from './Materials';
 import { PartSelection } from './PartSelection';
@@ -169,6 +171,39 @@ export function App({ store, library: given }: Props) {
     );
     setTab('elements');
     setPage('cutLists');
+  };
+
+  const saveWorkspace = async () => {
+    const text = await workspaceText(library, store, { box, session, locale });
+    download(new Blob([text], { type: 'application/json' }), 'stolash-workspace.json');
+  };
+
+  /** Takes up what a workspace file holds; says what happened. */
+  const loadWorkspace = async (file: File): Promise<string | null> => {
+    if (!window.confirm(t(locale, 'backup.confirm'))) return null;
+    try {
+      const opened = await openWorkspace(await file.text(), library, store);
+      const language = store.loadLocale() ?? locale;
+      setLocale(language);
+      setSettings(store.loadSettings());
+      setResets((n) => n + 1);
+      setEditing(null);
+      setBox(library.loadDraft() ?? box);
+      setShelf(loadShelf());
+      // A plain backup has no job in it, so the one at hand stays.
+      if (opened.session !== undefined) {
+        changeSession(opened.session);
+        setColumnsOf(null);
+        setTab('elements');
+      }
+      return t(language, 'backup.restored', {
+        boxes: opened.boxes,
+        compositions: opened.compositions,
+      });
+    } catch (error) {
+      console.error(error);
+      return t(locale, 'backup.failed');
+    }
   };
 
   const sources: Source[] = session?.sources ?? [];
@@ -391,6 +426,8 @@ export function App({ store, library: given }: Props) {
               setResets((n) => n + 1);
             }}
             onClearSession={() => changeSession(null)}
+            onSaveWorkspace={() => void saveWorkspace().catch(console.error)}
+            onOpenWorkspace={loadWorkspace}
           />
         </div>
       </header>
@@ -437,11 +474,9 @@ export function App({ store, library: given }: Props) {
             list={
               <CompositionList
                 locale={locale}
-                library={library}
                 shelf={shelf}
                 onChange={changeShelf}
                 onMakeCutLists={loadBatches}
-                onRestored={() => setShelf(loadShelf())}
               />
             }
           />

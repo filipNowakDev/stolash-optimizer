@@ -469,7 +469,7 @@ Answer these before the status changes to ready.
 
 - **Compositions:** any number, listed on the composition screen: new, copy, delete (confirmed; one always remains), rename through the name field, click to edit. Changes save as they are made. The single composition of earlier versions becomes the first.
 - **Ticking:** compositions, and boxes of the library (with "tick all"), can be ticked together: **cut lists** (one job, each design a source of its own) or **part-list export** in any format into one file; with several compositions the composition's name starts each part name. Library boxes can also be deleted together. A design that cannot be built blocks both until fixed. No quantity per design, no separate file per design.
-- **Backup:** a JSON file with the box library and the compositions. Restoring adds to what is there, replacing items with the same id; a file that is not a backup changes nothing.
+- **Workspace file** (header menu): one JSON file with the box library, compositions, the open design, the cut-list job with its sources and choices, settings, column mapping and language. Opening adds saved boxes and compositions (same ids replaced) and puts the design, job and settings in place of those at hand, after a confirmation; results are recalculated. A library-only backup of the earlier form still opens; a file that is neither changes nothing.
 
 ### Drawer sizes one by one
 
