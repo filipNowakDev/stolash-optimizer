@@ -2,7 +2,7 @@
 //
 // It follows the outline of all those boxes taken together, seen from above, so
 // nothing ends up inside, and corners come out clean whichever way boxes face.
-import { sidesToFloor, type Board } from './cabinet';
+import { sidesToFloor, type Board, type Vector } from './cabinet';
 import type { Composition, ResolvedBox } from './composition';
 import { corners, toWorld, turn } from './frame';
 
@@ -26,6 +26,10 @@ const SHORTEST = 30;
  * little deeper than its neighbour, should not put a jog in the plinth.
  */
 const SAME_LINE = 70;
+/** Room left between the back of the plinth and a leg, mm. */
+const LEG_GAP = 10;
+/** A leg further out than this belongs to another part of the outline. */
+const LEG_REACH = 200;
 
 /** Boxes that have legs and stand on the floor. */
 export const onLegs = (resolved: ResolvedBox[]) =>
@@ -213,17 +217,12 @@ function around(feet: Foot[], plinth: Plinth): Piece[] {
   return pieces;
 }
 
-/**
- * The plinth's boards, where they stand in the composition. Boxes turned by
- * quarter turns from one another make one outline; those at another angle make
- * their own. A box whose sides reach the floor has its own plinth board, and
- * gets none here.
- */
-export function plinthBoards(composition: Composition, resolved: ResolvedBox[]): Board[] {
-  const plinth = composition.plinth ?? NO_PLINTH;
-  const { maxLength } = plinth;
-  if (plinth.sides.length === 0 || !(maxLength > 0)) return [];
+/** A point of the composition as a group turned by `angle` sees it. */
+const seenAt = (point: Vector, angle: number) => turn(point, -angle);
 
+/** The outline's pieces, by the angle of the group they go round. */
+function piecesOf(plinth: Plinth, resolved: ResolvedBox[]): Map<number, Piece[]> {
+  if (plinth.sides.length === 0) return new Map();
   const groups = new Map<number, Foot[]>();
   for (const { box, position, frame, legs } of onLegs(resolved)) {
     const turned = frame?.angle ?? 0;
@@ -231,7 +230,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
     const { W, D, Tf, plinthSetback } = box.params;
     // The carcass, in the group's own directions: doors stand proud of it.
     const points = corners(W, D, 0).map((c) =>
-      turn(toWorld(c, frame ?? { angle: 0, offset: position }), -angle),
+      seenAt(toWorld(c, frame ?? { angle: 0, offset: position }), angle),
     );
     const x = points.map((p) => p.x);
     const z = points.map((p) => p.z);
@@ -248,10 +247,65 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
     };
     groups.set(angle, [...(groups.get(angle) ?? []), foot]);
   }
+  return new Map([...groups].map(([angle, feet]) => [angle, around(feet, plinth)]));
+}
+
+/**
+ * The boxes with any leg that would stand in the plinth or out in front of it
+ * moved back behind it: a box places its legs knowing nothing of its neighbours.
+ */
+export function tuckLegs(composition: Composition, resolved: ResolvedBox[]): ResolvedBox[] {
+  const groups = piecesOf(composition.plinth ?? NO_PLINTH, resolved);
+  return resolved.map((r) => {
+    const turned = r.frame?.angle ?? 0;
+    const angle = Math.round((turned % 90) * 1000) / 1000;
+    const pieces = groups.get(angle);
+    if (!pieces || r.legs === 0 || Math.abs(r.position.y) >= 0.5) return r;
+    const frame = r.frame ?? { angle: 0, offset: r.position };
+    const boards = r.boards.map((board) => {
+      if (board.role !== 'leg') return board;
+      const { position: p, size } = board;
+      const points = corners(size.x, size.z, 0).map((c) =>
+        seenAt(toWorld({ x: p.x + c.x, y: 0, z: p.z + c.z }, frame), angle),
+      );
+      const range = (axis: 'x' | 'z') => {
+        const values = points.map((point) => point[axis]);
+        return [Math.min(...values), Math.max(...values)] as [number, number];
+      };
+      const at = { x: range('x'), z: range('z') };
+      const move = { x: 0, y: 0, z: 0 };
+      for (const { facing, from, to, face, T } of pieces) {
+        const { axis: across, sign } = NORMAL[facing];
+        const [low, high] = at[across === 'x' ? 'z' : 'x'];
+        if (to - from < SHORTEST || high <= from || low >= to) continue;
+        /** How far the leg reaches past the room behind the board. */
+        const over = (sign > 0 ? at[across][1] : -at[across][0]) - (sign * face - T - LEG_GAP);
+        if (over <= 0 || over > LEG_REACH) continue;
+        move[across] -= sign * over;
+        at[across] = [at[across][0] - sign * over, at[across][1] - sign * over];
+      }
+      if (!move.x && !move.z) return board;
+      const own = turn(move, angle - turned);
+      return { ...board, position: { x: p.x + own.x, y: p.y, z: p.z + own.z } };
+    });
+    return { ...r, boards };
+  });
+}
+
+/**
+ * The plinth's boards, where they stand in the composition. Boxes turned by
+ * quarter turns from one another make one outline; those at another angle make
+ * their own. A box whose sides reach the floor has its own plinth board, and
+ * gets none here.
+ */
+export function plinthBoards(composition: Composition, resolved: ResolvedBox[]): Board[] {
+  const plinth = composition.plinth ?? NO_PLINTH;
+  const { maxLength } = plinth;
+  if (!(maxLength > 0)) return [];
 
   const boards: Board[] = [];
-  for (const [angle, feet] of groups) {
-    const pieces = around(feet, plinth).sort(
+  for (const [angle, found] of piecesOf(plinth, resolved)) {
+    const pieces = found.sort(
       (a, b) => FACINGS.indexOf(a.facing) - FACINGS.indexOf(b.facing) || a.from - b.from,
     );
     for (const { facing, from, to, face, height, T } of pieces) {

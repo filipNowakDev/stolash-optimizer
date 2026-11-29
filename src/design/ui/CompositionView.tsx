@@ -19,7 +19,7 @@ import {
   setAngle,
   type Composition,
 } from '../core/composition';
-import { plinthBoards } from '../core/plinth';
+import { plinthBoards, tuckLegs } from '../core/plinth';
 import { grainLocks, toParts } from '../core/toParts';
 import { AddBoxDialog } from './AddBoxDialog';
 import { Elevation } from './Elevation';
@@ -58,10 +58,12 @@ export function CompositionView(props: Props) {
   const current = resolved.find((r) => r.placed.id === selected);
 
   const plinth = useMemo(() => plinthBoards(composition, resolved), [composition, resolved]);
+  // Legs as they will really be screwed on, clear of the plinth.
+  const drawn = useMemo(() => tuckLegs(composition, resolved), [composition, resolved]);
   const shown = useMemo(
     () => [
       ...placedBoards(
-        resolved.map((r) => ({
+        drawn.map((r) => ({
           ...r,
           // Hinge sides are settled box by box, before the boards are moved apart.
           boards: r.boards
@@ -71,7 +73,7 @@ export function CompositionView(props: Props) {
       ),
       ...plinth,
     ],
-    [resolved, hideFronts, plinth],
+    [drawn, hideFronts, plinth],
   );
   const highlighted = useMemo(
     () => (selected ? shown.filter((b) => b.id.startsWith(`${selected}:`)).map((b) => b.id) : []),
@@ -254,7 +256,7 @@ export function CompositionView(props: Props) {
             <Elevation
               locale={locale}
               composition={composition}
-              resolved={resolved}
+              resolved={drawn}
               names={names}
               selected={selected}
               clashing={clashing}

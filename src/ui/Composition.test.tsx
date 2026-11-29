@@ -89,6 +89,26 @@ describe('Composition', () => {
     expect(saved().boxes[1].placement).toEqual({ kind: 'free', position: { x: 1100, y: 0, z: 900 } });
   });
 
+  it('lets a number be typed into the selected box one character at a time', () => {
+    open();
+    add('New box');
+    for (const [name, typed] of [
+      ['Width', '900'],
+      ['Turned, degrees', '45'],
+      ['X, mm', '120'],
+    ] as const) {
+      const input = screen.getByRole('textbox', { name });
+      input.focus();
+      for (let i = 1; i <= typed.length; i++)
+        fireEvent.change(input, { target: { value: typed.slice(0, i) } });
+      // Still the same field, with the focus where it was.
+      expect(screen.getByRole('textbox', { name })).toBe(input);
+      expect(document.activeElement).toBe(input);
+    }
+    const [box] = saved().boxes;
+    expect([box.box.params.W, box.angle, box.placement.position.x]).toEqual([900, 45, 120]);
+  });
+
   it('changes many boxes through one parameter', () => {
     open();
     add('New box');

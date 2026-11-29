@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { buildBox, newBox, newOpenCabinet, toCustom, type Box, type CarcassBox } from './box';
 import { compartmentAt, resize } from './compartments';
 import { buildCustom } from './custom';
-import { addBox, newComposition, resolve, type Composition, type PlacedBox } from './composition';
+import { addBox, newComposition, placedBoards, resolve, type Composition, type PlacedBox } from './composition';
 import { extent } from './frame';
 import { legsOf, setLegs } from './legs';
-import { NO_PLINTH, plinthBoards, type PlinthSide } from './plinth';
+import { NO_PLINTH, plinthBoards, tuckLegs, type PlinthSide } from './plinth';
 import { newWardrobe } from './wardrobe';
 
 const box = (params: Partial<{ W: number; H: number; D: number; legs: number }> = {}): Box => {
@@ -249,6 +249,41 @@ describe('a plinth round a corner', () => {
     ];
     for (const sides of [['front', 'left'], ['front']] as PlinthSide[][])
       expect(seen([run, unit], sides), sides.join()).toEqual(expected);
+  });
+
+  it('moves legs back behind the plinth', () => {
+    const run = place(0, 218, 0, 1200, 'a');
+    run.box = { ...run.box, params: { ...run.box.params, D: 500 } } as Box;
+    const unit = place(270, 0, 0, 518, 'b');
+    unit.box = { ...unit.box, params: { ...unit.box.params, D: 200 } } as Box;
+    const c = {
+      ...newComposition('c'),
+      boxes: [run, unit],
+      plinth: { ...NO_PLINTH, sides: ['front', 'left'] as PlinthSide[] },
+    };
+    const legs = (resolved: ReturnType<typeof resolve>) =>
+      placedBoards(resolved).filter((b) => b.role === 'leg');
+    const pieces = plinthBoards(c, resolve(c)).map(extent);
+    /** Legs standing in a piece, or between it and the outside. */
+    const showing = (resolved: ReturnType<typeof resolve>) =>
+      legs(resolved)
+        .map(extent)
+        .filter(({ x, z }) =>
+          pieces.some((p) =>
+            p.x[1] - p.x[0] > p.z[1] - p.z[0]
+              ? x[1] > p.x[0] && x[0] < p.x[1] && z[1] > p.z[0]
+              : z[1] > p.z[0] && z[0] < p.z[1] && x[0] < p.x[1] && x[1] < 300,
+          ),
+        );
+    expect(showing(resolve(c)).length).toBeGreaterThan(0);
+    const tucked = tuckLegs(c, resolve(c));
+    expect(showing(tucked)).toEqual([]);
+    expect(legs(tucked)).toHaveLength(legs(resolve(c)).length);
+  });
+
+  it('leaves legs alone where there is no plinth', () => {
+    const c = { ...newComposition('c'), boxes: [place(0, 0, 0, 600, 'a')] };
+    expect(tuckLegs(c, resolve(c))).toEqual(resolve(c));
   });
 
   it('keeps the rows of legs of a shallow box apart', () => {

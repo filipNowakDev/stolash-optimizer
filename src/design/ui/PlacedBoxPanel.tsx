@@ -70,7 +70,7 @@ export function PlacedBoxPanel({ locale, composition, resolved, names, onChange 
           return (
             <div key={field} className="grid grid-cols-2 items-end gap-3">
               <NumberInput
-                key={`${id}:${field}:${box.params[field]}`}
+                key={`${id}:${field}`}
                 locale={locale}
                 label={name}
                 value={box.params[field]}
@@ -170,7 +170,7 @@ export function PlacedBoxPanel({ locale, composition, resolved, names, onChange 
         </div>
         <div className="grid grid-cols-[1fr_auto_auto] items-end gap-2">
           <NumberInput
-            key={`${id}:angle:${angle}`}
+            key={`${id}:angle`}
             locale={locale}
             label={t(locale, 'compose.angle')}
             value={angle}
@@ -192,7 +192,7 @@ export function PlacedBoxPanel({ locale, composition, resolved, names, onChange 
         <div className="grid grid-cols-3 gap-3">
           {AXES.map((axis) => (
             <NumberInput
-              key={`${id}:${placement.kind}:${axis}:${shown[axis]}`}
+              key={`${id}:${placement.kind}:${axis}`}
               locale={locale}
               label={t(locale, `compose.${placement.kind === 'free' ? 'at' : 'shift'}.${axis}`)}
               value={Math.round(shown[axis] * 1000) / 1000}
