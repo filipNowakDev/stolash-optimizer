@@ -337,7 +337,7 @@ Drawers (**construction not yet confirmed by a workshop**):
 ### Design screen layout
 
 - **Left, the box as a whole:** library (starting points behind one button), box settings (size and board thicknesses, or the carcass choices), and the element list.
-- **Middle, the box seen:** drawing board, 3D view, parts, cutting drawings.
+- **Middle, the box seen:** drawing board, 3D view (which can fill the window; Esc leaves), parts, cutting drawings.
 - **Right, one element:** the settings of the picked element in sections (element, position and size, rotate, shape). Carcass boxes have no right panel. Below 1280 px it moves under the left column.
 - **Element list:** rename in place (pencil or double-click; empty restores the default name), reorder by dragging or with the arrows, delete. The order is the order of parts in the cut list. A drawer is one row that opens.
 - UI components are hand written on Tailwind until phase 4. **shadcn/ui comes in with composition** (decided 2026-11-29), which needs context menus, dialogs, dropdowns and tooltips.

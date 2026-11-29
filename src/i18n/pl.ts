@@ -502,4 +502,7 @@ export const pl: Record<MessageId, string> = {
   'gap.doorGap': 'Między frontami',
   'gap.shelfClearance': 'Luz półek ruchomych',
   'gap.shelfSetback': 'Cofnięcie półek od przodu',
+  'viewer.title': 'Widok 3D',
+  'viewer.full': 'Pełny ekran',
+  'viewer.exit': 'Zamknij pełny ekran (Esc)',
 };

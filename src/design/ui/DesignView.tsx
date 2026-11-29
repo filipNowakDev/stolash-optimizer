@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Part } from '../../core/types';
 import { t, type Locale, type MessageId } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
@@ -21,20 +21,7 @@ import { useHistory } from './useHistory';
 import { ShapeDrawings } from './ShapeDrawings';
 import { Sketch } from './Sketch';
 import { VIEW_HEIGHT } from './viewHeight';
-import type { View } from './Preview3D';
-
-const Preview3D = lazy(() => import('./Preview3D'));
-
-/** The 3D view may fail to load; the form and board list still work. */
-class PreviewBoundary extends Component<{ fallback: ReactNode; children: ReactNode }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
+import { Viewer3D } from './Viewer3D';
 
 const namesFor = (locale: Locale, boxName: string): Names => {
   const name = (id: MessageId) => t(locale, id);
@@ -77,9 +64,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
   const [drafts, setDrafts] = useState<Drafts>({});
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
   const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
-  const [view, setView] = useState<{ name: View; turn: number }>({ name: 'angle', turn: 0 });
   const [hideFronts, setHideFronts] = useState(false);
-  const [openDoors, setOpenDoors] = useState(false);
 
   const carcass = useMemo(
     () => (box.template === 'carcass' ? buildCabinet(box.params) : null),
@@ -185,7 +170,6 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
     setSelectedBoard(null);
     lastBoards.current = [];
     onChange(next);
-    setView({ name: 'angle', turn: view.turn + 1 });
   };
 
   return (
@@ -272,52 +256,26 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
           </section>
         )}
 
-        <section className="card print:hidden">
-          <div className="flex flex-wrap items-center gap-2">
-            {(['angle', 'front', 'side', 'top'] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                className="btn"
-                onClick={() => setView({ name, turn: view.turn + 1 })}
-              >
-                {t(locale, `design.view.${name}`)}
-              </button>
-            ))}
+        <Viewer3D
+          locale={locale}
+          boards={shown}
+          selected={selected}
+          frame={box.id}
+          height={previewHeight}
+        >
+          {/* A custom box has these on its drawing board, and they cover both views. */}
+          {!custom && <div className="flex gap-2">{tools}</div>}
+          {!custom && (
             <label className="check">
               <input
                 type="checkbox"
-                checked={openDoors}
-                onChange={(event) => setOpenDoors(event.target.checked)}
+                checked={hideFronts}
+                onChange={(event) => setHideFronts(event.target.checked)}
               />
-              {t(locale, 'design.openDoors')}
+              {t(locale, 'design.hideFronts')}
             </label>
-            {/* A custom box has these on its drawing board, and they cover both views. */}
-            {!custom && <div className="ml-auto flex gap-2">{tools}</div>}
-            {!custom && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={hideFronts}
-                  onChange={(event) => setHideFronts(event.target.checked)}
-                />
-                {t(locale, 'design.hideFronts')}
-              </label>
-            )}
-          </div>
-          <PreviewBoundary fallback={<p className="muted">{t(locale, 'design.noPreview')}</p>}>
-            <Suspense fallback={<div className={`${previewHeight} rounded-lg bg-slate-100`} />}>
-              <Preview3D
-                boards={shown}
-                open={openDoors}
-                selected={selected}
-                view={view}
-                fallback={t(locale, 'design.noPreview')}
-                height={previewHeight}
-              />
-            </Suspense>
-          </PreviewBoundary>
-        </section>
+          )}
+        </Viewer3D>
 
         <section className="card print:hidden">
           <div className="overflow-x-auto">

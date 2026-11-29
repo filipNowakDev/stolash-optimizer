@@ -576,6 +576,15 @@ describe('Design view', () => {
     expect(screen.getByRole('cell', { name: '712' })).toBeTruthy();
   });
 
+  it('fills the window with the 3D view and leaves it with Escape', () => {
+    open();
+    const viewer = () => screen.getByRole('region', { name: '3D view' });
+    click('Full screen');
+    expect(viewer().className).toContain('fixed inset-0');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(viewer().className).not.toContain('fixed');
+  });
+
   it('chooses how the back of a custom box is fitted', () => {
     open();
     click('New cabinet to divide');

@@ -500,6 +500,9 @@ export const en = {
   'gap.doorGap': 'Between fronts',
   'gap.shelfClearance': 'Beside removable shelves',
   'gap.shelfSetback': 'Shelf setback from front',
+  'viewer.title': '3D view',
+  'viewer.full': 'Full screen',
+  'viewer.exit': 'Leave full screen (Esc)',
 };
 
 export type MessageId = keyof typeof en;
