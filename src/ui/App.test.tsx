@@ -21,6 +21,8 @@ const paste = () => {
 const generate = () =>
   fireEvent.click(screen.getByRole('button', { name: /^(Generate|Update) cut lists$/ }));
 
+vi.mock('./afterPaint', () => ({ afterPaint: (run: () => void) => run() }));
+
 describe('App', () => {
   // These tests are about the screens, so they use the algorithm that needs no download.
   beforeEach(() => {

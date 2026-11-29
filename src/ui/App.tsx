@@ -20,6 +20,8 @@ import { LocalLibrary, type LibraryStore } from '../store/LibraryStore';
 import type { ProjectStore } from '../store/ProjectStore';
 import { ColumnsTab, type Draft } from './ColumnsTab';
 import { SourceList } from './SourceList';
+import { afterPaint } from './afterPaint';
+import { Spinner } from './Spinner';
 import { GenerateBar, type GenerateState } from './GenerateBar';
 import { download } from './export';
 import { HeaderMenu } from './HeaderMenu';
@@ -315,11 +317,26 @@ export function App({ store, library: given }: Props) {
           ? 'current'
           : 'stale';
 
+  /** Set while the lists are being worked out. */
+  const [calculating, setCalculating] = useState(false);
+  /** Shows the sign first: the work that follows holds the page until it is done. */
+  const calculate = (change: () => void) => {
+    setCalculating(true);
+    afterPaint(() => {
+      change();
+      setCalculating(false);
+    });
+  };
+
   const generate = () => {
     const latest = [...sources].reverse().find((s) => s.draft);
     if (latest) void store.saveColumnMap(latest.draft!.map);
-    scrollToResults.current = true;
-    changeSession({ ...session!, generated: snapshot(session!, settings), version: undefined });
+    calculate(() => {
+      scrollToResults.current = true;
+      changeSession(
+        (before) => before && { ...before, generated: snapshot(before, settings), version: undefined },
+      );
+    });
   };
 
   const [solver, setSolver] = useState<Solver | null>(null);
@@ -360,6 +377,7 @@ export function App({ store, library: given }: Props) {
       return optimized();
     }
   }, [session?.parts, generated, session?.doubledGroups, needsSolver && solver, solverFailed]);
+  const busy = calculating || (!!generated && needsSolver && !solver && !solverFailed);
   const versions = calculated?.versions;
   const result = versions?.find((v) => v.id === session?.version) ?? versions?.[0];
 
@@ -523,6 +541,15 @@ export function App({ store, library: given }: Props) {
           </div>
         </header>
         <Notice locale={locale} notice={notice} onClose={closeNotice} />
+        {busy && (
+          // Wherever the page is scrolled to, as when strips are paired below the results.
+          <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center print:hidden">
+            <p className="flex items-center gap-3 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-medium text-white shadow-xl">
+              <Spinner />
+              {t(locale, 'generate.busy')}
+            </p>
+          </div>
+        )}
         <DefaultsDialog
           locale={locale}
           open={choosingDefaults}
@@ -620,7 +647,8 @@ export function App({ store, library: given }: Props) {
               <Tabs tabs={setupTabs} active={tab} onChange={setTab} keepMounted />
             </section>
 
-            <GenerateBar locale={locale} state={state} onGenerate={generate} />
+            <GenerateBar
+              busy={busy} locale={locale} state={state} onGenerate={generate} />
           </div>
 
           {generated && needsSolver && !solver && !solverFailed && (
@@ -659,7 +687,9 @@ export function App({ store, library: given }: Props) {
                 result={result}
                 skipped={skipped}
                 doubled={session.doubledGroups}
-                onDoubledChange={(doubledGroups) => changeSession({ ...session, doubledGroups })}
+                onDoubledChange={(doubledGroups) =>
+                  calculate(() => changeSession((before) => before && { ...before, doubledGroups }))
+                }
               />
             </>
           )}

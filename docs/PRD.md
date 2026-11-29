@@ -690,3 +690,5 @@ Cut maps are grouped by board type (material and thickness), by material name an
 Each type is ordered cut by default. One unticked is bought as whole boards and cut in the shop: its strips and elements leave the order tables, their exports and the strip drawings, the report asks for whole boards, and its cut maps show every cut as the shop's. The choice is not stored.
 
 Adding to and removing from the job is confirmed by a message at the top of the window naming what changed; what was added is marked in the list of sources, and a removal can be undone from the message.
+
+While lists are being worked out the Generate button turns into a spinner with the words for it, repeated in a floating sign, and cannot be pressed again.

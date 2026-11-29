@@ -844,6 +844,7 @@ export const en = {
   'notice.cleared': 'The cut lists were emptied',
   'notice.undo': 'Undo',
   'notice.close': 'Dismiss',
+  'generate.busy': 'Working out the cut lists…',
 };
 
 export type MessageId = keyof typeof en;

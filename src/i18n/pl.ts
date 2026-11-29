@@ -846,4 +846,5 @@ export const pl: Record<MessageId, string> = {
   'notice.cleared': 'Wyczyszczono listy cięcia',
   'notice.undo': 'Cofnij',
   'notice.close': 'Ukryj komunikat',
+  'generate.busy': 'Generuję listy cięcia…',
 };

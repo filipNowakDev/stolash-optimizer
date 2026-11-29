@@ -6,6 +6,8 @@ import { LocalLibrary } from '../store/LibraryStore';
 import { LocalStore } from '../store/LocalStore';
 import { App } from './App';
 
+vi.mock('./afterPaint', () => ({ afterPaint: (run: () => void) => run() }));
+
 describe('Composition', () => {
   afterEach(() => {
     cleanup();
