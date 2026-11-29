@@ -460,7 +460,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                   <polyline
                     key={door.id}
                     data-testid="opening"
-                    points={`${free},${y(y1)} ${hinge},${y((y0 + y1) / 2)} ${free},${y(y0)}`}
+                    points={`${hinge},${y(y1)} ${free},${y((y0 + y1) / 2)} ${hinge},${y(y0)}`}
                     fill="none"
                     stroke="#64748b"
                     strokeDasharray="6 4"
@@ -477,6 +477,9 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                 key={`${c.left.at}:${c.bottom.at}`}
                 x={(c.left.at + c.right.at) / 2}
                 y={y(clearHeight(boards, c)) + handle}
+                stroke="#f8fafc"
+                strokeWidth={handle * 1.4}
+                paintOrder="stroke"
               >
                 {mm(c.right.at - c.left.at)} × {mm(c.top.at - c.bottom.at)}
               </text>

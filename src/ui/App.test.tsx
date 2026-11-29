@@ -470,12 +470,13 @@ describe('Design view', () => {
       hinge?: string;
     }[];
     expect(boards.filter((b) => b.role === 'door').map((b) => b.hinge)).toEqual(['left', 'right']);
-    // The opening lines of the two meet at opposite edges.
+    // The opening lines of the two point at each other, meeting in the middle.
     const [first, second] = screen
       .getAllByTestId('opening')
       .map((line) => line.getAttribute('points')!.split(' ').map((p) => Number(p.split(',')[0])));
-    expect(first![1]).toBeLessThan(first![0]!);
-    expect(second![1]).toBeGreaterThan(second![0]!);
+    expect(first![1]).toBeGreaterThan(first![0]!);
+    expect(second![1]).toBeLessThan(second![0]!);
+    expect(second![1]! - first![1]!).toBeCloseTo(3, 0);
   });
 
   it('takes a typed number of shelves, and nought to remove them', () => {
