@@ -7,6 +7,9 @@ import { newBox, type Box } from '../design/core/box';
 import { DesignView } from '../design/ui/DesignView';
 import { CompositionView } from '../design/ui/CompositionView';
 import { editBox, linkedBox, newComposition, type Composition } from '../design/core/composition';
+import type { Batch } from '../design/ui/batch';
+import { CompositionList } from '../design/ui/CompositionList';
+import type { Shelf } from '../store/LibraryStore';
 import type { Part, Settings } from '../core/types';
 import { detectLocale, t, type Locale } from '../i18n';
 import { LocalLibrary, type LibraryStore } from '../store/LibraryStore';
@@ -64,13 +67,20 @@ export function App({ store, library: given }: Props) {
     setBox(next);
     void library.saveDraft(next).catch(console.error);
   };
-  const [composition, setComposition] = useState<Composition>(
-    () => library.loadComposition() ?? newComposition(crypto.randomUUID()),
-  );
-  const changeComposition = (next: Composition) => {
-    setComposition(next);
-    void library.saveComposition(next).catch(console.error);
+  const loadShelf = (): Shelf => {
+    const stored = library.loadCompositions();
+    if (stored.list.length > 0) return stored;
+    const first = newComposition(crypto.randomUUID());
+    return { current: first.id, list: [first] };
   };
+  const [shelf, setShelf] = useState<Shelf>(loadShelf);
+  const composition = shelf.list.find((c) => c.id === shelf.current)!;
+  const changeShelf = (next: Shelf) => {
+    setShelf(next);
+    void library.saveCompositions(next).catch(console.error);
+  };
+  const changeComposition = (next: Composition) =>
+    changeShelf({ ...shelf, list: shelf.list.map((c) => (c.id === next.id ? next : c)) });
   /** The placed box open in the designer, if any. */
   const [editing, setEditing] = useState<string | null>(null);
   const edited = composition.boxes.find((p) => p.id === editing);
@@ -142,6 +152,19 @@ export function App({ store, library: given }: Props) {
         { id: `composition:${composition.id}`, name, draft: null, skipped: [] },
         parts,
         grainLock,
+      ),
+    );
+    setTab('elements');
+    setPage('cutLists');
+  };
+
+  /** Several designs join the job at once, each as a source of its own. */
+  const loadBatches = (batches: Batch[]) => {
+    changeSession((before) =>
+      batches.reduce<Session | null>(
+        (job, { id, name, parts, grainLock }) =>
+          withSource(job, { id, name, draft: null, skipped: [] }, parts, grainLock),
+        before,
       ),
     );
     setTab('elements');
@@ -386,6 +409,7 @@ export function App({ store, library: given }: Props) {
                 : changeBox
             }
             onMakeCutLists={loadDesign}
+            onMakeMany={loadBatches}
             placed={
               edited && {
                 onDone: () => {
@@ -410,6 +434,16 @@ export function App({ store, library: given }: Props) {
               setPage('design');
             }}
             onMakeCutLists={loadComposition}
+            list={
+              <CompositionList
+                locale={locale}
+                library={library}
+                shelf={shelf}
+                onChange={changeShelf}
+                onMakeCutLists={loadBatches}
+                onRestored={() => setShelf(loadShelf())}
+              />
+            }
           />
         </main>
       )}

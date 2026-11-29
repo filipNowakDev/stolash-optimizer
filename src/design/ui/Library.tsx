@@ -11,6 +11,8 @@ import {
   type Box,
 } from '../core/box';
 import { newWardrobe } from '../core/wardrobe';
+import { boxBatch, type Batch } from './batch';
+import { BatchActions } from './BatchActions';
 
 interface Props {
   locale: Locale;
@@ -20,11 +22,14 @@ interface Props {
   onChange: (box: Box) => void;
   /** Another box took the editor over. */
   onOpen: (box: Box) => void;
+  /** Sends several saved boxes to the cut lists. */
+  onMakeMany: (batches: Batch[]) => void;
 }
 
-export function Library({ locale, library, box, valid, onChange, onOpen }: Props) {
+export function Library({ locale, library, box, valid, onChange, onOpen, onMakeMany }: Props) {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [failed, setFailed] = useState(false);
+  const [ticked, setTicked] = useState<string[]>([]);
   const menu = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -32,6 +37,7 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
   }, [library]);
 
   const saved = boxes.find((b) => b.id === box.id);
+  const chosen = boxes.filter((b) => ticked.includes(b.id));
   const wardrobe = (id: string) =>
     newWardrobe(id, {
       divider: t(locale, 'wardrobe.divider'),
@@ -121,9 +127,30 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
       {boxes.length === 0 ? (
         <p className="muted">{t(locale, 'library.empty')}</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={chosen.length === boxes.length}
+            onChange={(event) => setTicked(event.target.checked ? boxes.map((b) => b.id) : [])}
+          />
+          {t(locale, 'batch.all')}
+        </label>
+        <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
           {boxes.map((item) => (
             <li key={item.id} className="flex items-center gap-2 py-2">
+              <input
+                type="checkbox"
+                aria-label={t(locale, 'batch.tick', { name: item.name })}
+                checked={ticked.includes(item.id)}
+                onChange={(event) =>
+                  setTicked(
+                    event.target.checked
+                      ? [...ticked, item.id]
+                      : ticked.filter((id) => id !== item.id),
+                  )
+                }
+              />
               <button
                 type="button"
                 aria-current={item.id === box.id || undefined}
@@ -152,6 +179,30 @@ export function Library({ locale, library, box, valid, onChange, onOpen }: Props
             </li>
           ))}
         </ul>
+        {chosen.length > 0 && (
+          <>
+            <BatchActions
+              locale={locale}
+              batches={chosen.map((b) => boxBatch(locale, b))}
+              onMakeCutLists={onMakeMany}
+            />
+            <button
+              type="button"
+              className="btn text-red-700"
+              onClick={() => {
+                if (!window.confirm(t(locale, 'library.confirmDeleteMany', { n: chosen.length })))
+                  return;
+                void change(async () => {
+                  for (const item of chosen) await library.remove(item.id);
+                });
+                setTicked([]);
+              }}
+            >
+              {t(locale, 'library.deleteTicked')}
+            </button>
+          </>
+        )}
+        </>
       )}
     </section>
   );

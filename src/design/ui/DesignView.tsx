@@ -15,6 +15,7 @@ import { toCustom, type Box } from '../core/box';
 import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
 import { grainLocks, toParts } from '../core/toParts';
+import type { Batch } from './batch';
 import { legsOf } from '../core/legs';
 import { backOf } from '../core/back';
 import { doorsOverInner } from '../core/openings';
@@ -30,12 +31,13 @@ interface Props {
   library: LibraryStore;
   box: Box;
   onChange: (box: Box) => void;
+  onMakeMany: (batches: Batch[]) => void;
   onMakeCutLists: (parts: Part[], grainLock: Record<string, boolean>) => void;
   /** Set when the box belongs to a composition rather than to the library. */
   placed?: { onDone: () => void };
 }
 
-export function DesignView({ locale, library, box, onChange, onMakeCutLists, placed }: Props) {
+export function DesignView({ locale, library, box, onChange, onMakeCutLists, onMakeMany, placed }: Props) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
   const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
@@ -150,6 +152,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, pla
           </section>
         ) : (
           <Library
+            onMakeMany={onMakeMany}
             locale={locale}
             library={library}
             box={box}

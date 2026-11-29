@@ -1,5 +1,5 @@
 // The second design step: boxes put side by side and on top of each other.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Part } from '../../core/types';
 import { t, type Locale, type MessageId } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
@@ -39,6 +39,8 @@ interface Props {
   /** Opens a placed box in the designer. */
   onEdit: (id: string) => void;
   onMakeCutLists: (parts: Part[], grainLock: Record<string, boolean>) => void;
+  /** The saved compositions, shown over the settings of this one. */
+  list: ReactNode;
 }
 
 export function CompositionView(props: Props) {
@@ -115,6 +117,7 @@ export function CompositionView(props: Props) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-rows-none xl:grid-cols-[19rem_minmax(0,1fr)_21rem] print:hidden">
       <div className="flex flex-col gap-6">
+        {props.list}
         <section className="card" aria-label={t(locale, 'compose.title')}>
           <h2 className="font-semibold">{t(locale, 'compose.title')}</h2>
           <label className="field">

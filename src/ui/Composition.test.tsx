@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { newBox } from '../design/core/box';
+import { newComposition } from '../design/core/composition';
+import { LocalLibrary } from '../store/LibraryStore';
 import { LocalStore } from '../store/LocalStore';
 import { App } from './App';
 
@@ -15,7 +18,8 @@ describe('Composition', () => {
     fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
   const select = (name: string, value: string) =>
     fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
-  const saved = () => JSON.parse(localStorage.getItem('stolash.composition.v1')!);
+  const shelf = () => JSON.parse(localStorage.getItem('stolash.compositions.v1')!);
+  const saved = () => shelf().list.find((c: { id: string }) => c.id === shelf().current);
   const open = () => {
     localStorage.setItem('stolash.locale.v1', 'en');
     const view = render(<App store={new LocalStore(localStorage)} />);
@@ -107,6 +111,77 @@ describe('Composition', () => {
     }
     const [box] = saved().boxes;
     expect([box.box.params.W, box.angle, box.placement.position.x]).toEqual([900, 45, 120]);
+  });
+
+  it('keeps several compositions and sends the ticked ones to the cut lists', () => {
+    open();
+    type('Composition name', 'Kitchen');
+    add('New box');
+    click('New composition');
+    type('Composition name', 'Bedroom');
+    add('New box');
+    expect(shelf().list.map((c: { name: string }) => c.name)).toEqual(['Kitchen', 'Bedroom']);
+    click('Kitchen');
+    expect(screen.getByRole('textbox', { name: 'Composition name' })).toHaveProperty(
+      'value',
+      'Kitchen',
+    );
+    for (const name of ['Kitchen', 'Bedroom'])
+      fireEvent.click(screen.getByRole('checkbox', { name: `Tick: ${name}` }));
+    click('Cut lists for the ticked');
+    expect(screen.getAllByText('Composition: Kitchen').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Composition: Bedroom').length).toBeGreaterThan(0);
+  });
+
+  it('copies and deletes a composition, always keeping one', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    open();
+    type('Composition name', 'Kitchen');
+    click('Copy composition');
+    expect(saved().name).toBe('Kitchen (copy)');
+    click('Delete composition');
+    click('Delete composition');
+    expect(shelf().list).toHaveLength(1);
+    expect(saved().name).toBe('');
+  });
+
+  it('takes over the single composition of an earlier version', () => {
+    localStorage.setItem(
+      'stolash.composition.v1',
+      JSON.stringify({ schemaVersion: 1, id: 'old', name: 'Before', parameters: [], boxes: [] }),
+    );
+    open();
+    expect(screen.getByRole('button', { name: 'Before' })).toBeTruthy();
+  });
+
+  it('restores a backup without losing what is there', async () => {
+    const library = new LocalLibrary(localStorage);
+    const composition = (id: string) => ({ ...newComposition(id), name: id });
+    await library.saveCompositions({ current: 'a', list: [composition('a')] });
+    await library.save({ ...newBox('x'), name: 'Saved' });
+    const file = await library.backup();
+    localStorage.clear();
+    await library.saveCompositions({ current: 'b', list: [composition('b')] });
+    expect(await library.restoreBackup(file)).toEqual({ boxes: 1, compositions: 1 });
+    expect(library.loadCompositions().list.map((c) => c.id)).toEqual(['b', 'a']);
+    expect(await library.list()).toHaveLength(1);
+    await expect(library.restoreBackup('{"kind":"other"}')).rejects.toThrow();
+    expect(library.loadCompositions().list).toHaveLength(2);
+  });
+
+  it('ticks several boxes of the library for the cut lists', async () => {
+    open();
+    click('Design');
+    type('Box name', 'Base');
+    click('Save');
+    await screen.findByText('Saved.');
+    type('Box name', 'Tall');
+    click('Save as new');
+    await screen.findByRole('checkbox', { name: 'Tick: Tall' });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick all' }));
+    click('Cut lists for the ticked');
+    expect(screen.getAllByText('Design: Base').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Design: Tall').length).toBeGreaterThan(0);
   });
 
   it('changes many boxes through one parameter', () => {
