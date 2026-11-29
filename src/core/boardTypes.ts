@@ -1,6 +1,7 @@
 // A job seen board type by board type: one material in one thickness. Pure.
 import { WHOLE, type Board } from './boards';
 import type { Result } from './job';
+import { compareRows } from './order';
 
 export const typeKey = (material: string, thickness: number | null) =>
   JSON.stringify([material, thickness]);
@@ -48,6 +49,7 @@ export function boardTypes(result: Result): BoardType[] {
     const type = of(item.part.material, item.part.thickness);
     (WHOLE.includes(item.reason) ? type.whole : type.uncovered).push(item);
   }
+  for (const type of found.values()) type.rows.sort(compareRows);
   return [...found.values()].sort(
     (a, b) => a.material.localeCompare(b.material) || (b.thickness ?? 0) - (a.thickness ?? 0),
   );

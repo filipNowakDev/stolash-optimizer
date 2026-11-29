@@ -1,6 +1,7 @@
 // The whole order in words, board type by board type.
 import { useState } from 'react';
 import type { BoardType } from '../core/boardTypes';
+import { bandedSides } from '../core/order';
 import type { Settings } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { edgeName, formatNumber, materialName } from './format';
@@ -39,7 +40,7 @@ export function reportSections(
         lines.push(t(locale, 'report.bandSelf'));
     } else {
       for (const row of type.rows) {
-        const banded = row.edgeL2 !== undefined ? 2 : row.edgeL1 !== undefined ? 1 : 0;
+        const banded = bandedSides(row);
         const products = [...new Set([row.edgeL1, row.edgeL2])]
           .filter((label) => label !== undefined)
           .map((label) => edgeName(locale, settings, label));

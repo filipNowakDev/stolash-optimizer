@@ -1,5 +1,6 @@
 // Result tables, shared by the screen and every export.
 import type { Result } from '../core/job';
+import { bandedSides, compareRows } from '../core/order';
 import type { Edge, Part, Settings } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
 import { edgeName, materialName } from './format';
@@ -10,9 +11,11 @@ export interface Table {
   sheet: string;
   headers: string[];
   rows: Cell[][];
+  /** Headings over runs of rows, by the first row of each; not part of exports. */
+  groups?: { at: number; title: string }[];
 }
 
-export type TableId = 'order' | 'finished' | 'unbanded';
+export type TableId = 'order' | 'finished';
 
 export function describeEdges(locale: Locale, part: Part): string {
   return (Object.keys(part.edges) as Edge[])
@@ -34,13 +37,19 @@ export function buildTable(
   const sheet = t(locale, `sheet.${id}`);
 
   if (id === 'order') {
+    const sorted = [...result.rows].sort(compareRows);
     return {
       sheet,
       headers: headers(
         'column.quantity', 'column.length', 'column.width', 'column.thickness',
         'column.material', 'column.edgeL1', 'column.edgeL2', 'column.remarks',
       ),
-      rows: result.rows.map((row) => [
+      groups: sorted.flatMap((row, at) =>
+        at > 0 && bandedSides(sorted[at - 1]!) === bandedSides(row)
+          ? []
+          : [{ at, title: t(locale, `group.banded${bandedSides(row)}`) }],
+      ),
+      rows: sorted.map((row) => [
         row.quantity,
         row.length,
         row.width,
@@ -66,9 +75,6 @@ export function buildTable(
     part.quantity,
   ];
 
-  if (id === 'unbanded') {
-    return { sheet, headers: headers(...columns), rows: result.unbanded.map(cells) };
-  }
   return {
     sheet,
     headers: headers(...columns, 'column.edges', 'column.reason'),

@@ -156,11 +156,12 @@ describe('App', () => {
     expect(panel().getAllByRole('cell', { name: '600' })).toHaveLength(2);
 
     const sheet = () => document.querySelector('[data-testid="print-sheet"]')!;
-    expect(sheet().querySelectorAll(':scope > section')).toHaveLength(7);
+    expect(sheet().querySelectorAll(':scope > section')).toHaveLength(6);
+    expect(sheet().textContent).toContain('Strips without banding');
     // 4 of part A, 10 across-grain, 3 unbanded and 2 mirror strips; the 4 doors come whole.
     expect(sheet().textContent).toContain('strips: 19, whole elements: 4');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Board drawings' }));
-    expect(sheet().querySelectorAll(':scope > section')).toHaveLength(6);
+    expect(sheet().querySelectorAll(':scope > section')).toHaveLength(5);
 
     expect(sheet().classList.contains('mono')).toBe(false);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Black and white' }));

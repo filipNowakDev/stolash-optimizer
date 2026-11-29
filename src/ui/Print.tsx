@@ -5,14 +5,13 @@ import { t, type Locale, type MessageId } from '../i18n';
 import { DataTable } from './DataTable';
 import { buildTable } from './tables';
 
-export const PRINT_SECTIONS = ['who', 'order', 'finished', 'unbanded', 'boards', 'strips', 'report'] as const;
+export const PRINT_SECTIONS = ['who', 'order', 'finished', 'boards', 'strips', 'report'] as const;
 export type PrintSection = (typeof PRINT_SECTIONS)[number];
 
 const LABELS: Record<PrintSection, MessageId> = {
   who: 'who.title',
   order: 'tab.order',
   finished: 'tab.finished',
-  unbanded: 'tab.unbanded',
   boards: 'print.boards',
   strips: 'print.strips',
   report: 'tab.report',

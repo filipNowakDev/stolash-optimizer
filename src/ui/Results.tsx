@@ -17,7 +17,7 @@ import { WhoDoesWhat } from './WhoDoesWhat';
 import { buildTable, type TableId } from './tables';
 
 type Tab = TableId | 'map' | 'strips' | 'report';
-const TABS: Tab[] = ['order', 'finished', 'unbanded', 'map', 'strips', 'report'];
+const TABS: Tab[] = ['order', 'finished', 'map', 'strips', 'report'];
 
 interface Props {
   locale: Locale;
@@ -309,7 +309,6 @@ function TableTab({
 
   return (
     <div className="flex flex-col items-start gap-2">
-      {id === 'unbanded' && <p className="muted">{t(locale, 'unbanded.note')}</p>}
       <div className="flex gap-2">
         <button
           type="button"

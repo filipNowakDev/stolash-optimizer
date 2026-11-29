@@ -164,7 +164,6 @@ export const en = {
   'tab.unbanded': 'No banding',
   'tab.map': 'Cut map',
   'tab.strips': 'Strips',
-  'unbanded.note': 'These parts have no banding. They are cut from unbanded strips.',
   'results.empty': 'Nothing here.',
   'results.skipped': 'Skipped rows: {n}',
   'results.row': 'Row {n}',
@@ -189,7 +188,6 @@ export const en = {
   'column.reason': 'Reason',
   'sheet.order': 'Strips',
   'sheet.finished': 'Parts',
-  'sheet.unbanded': 'Unbanded',
   'material.none': '(no material)',
 
   'reason.badDimension': 'bad dimension',
@@ -845,6 +843,9 @@ export const en = {
   'notice.undo': 'Undo',
   'notice.close': 'Dismiss',
   'generate.busy': 'Working out the cut lists…',
+  'group.banded1': 'Strips banded on one side',
+  'group.banded2': 'Strips banded on two sides',
+  'group.banded0': 'Strips without banding',
 };
 
 export type MessageId = keyof typeof en;

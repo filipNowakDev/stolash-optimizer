@@ -692,3 +692,5 @@ Each type is ordered cut by default. One unticked is bought as whole boards and 
 Adding to and removing from the job is confirmed by a message at the top of the window naming what changed; what was added is marked in the list of sources, and a removal can be undone from the message.
 
 While lists are being worked out the Generate button turns into a spinner with the words for it, repeated in a floating sign, and cannot be pressed again.
+
+The strip order is one table, under headings: banded on one side, banded on two sides, without banding; within each by material, thickness and width. The report lists each board type's strips in the same order. There is no separate tab, print section or export of unbanded parts.

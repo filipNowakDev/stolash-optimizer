@@ -166,7 +166,6 @@ export const pl: Record<MessageId, string> = {
   'tab.unbanded': 'Bez okleiny',
   'tab.map': 'Mapa cięcia',
   'tab.strips': 'Pasy',
-  'unbanded.note': 'Te elementy nie mają okleiny. Są cięte z pasów bez okleiny.',
   'results.empty': 'Brak pozycji.',
   'results.skipped': 'Pominięte wiersze: {n}',
   'results.row': 'Wiersz {n}',
@@ -191,7 +190,6 @@ export const pl: Record<MessageId, string> = {
   'column.reason': 'Powód',
   'sheet.order': 'Pasy',
   'sheet.finished': 'Formatki',
-  'sheet.unbanded': 'Bez okleiny',
   'material.none': '(brak materiału)',
 
   'reason.badDimension': 'błędny wymiar',
@@ -847,4 +845,7 @@ export const pl: Record<MessageId, string> = {
   'notice.undo': 'Cofnij',
   'notice.close': 'Ukryj komunikat',
   'generate.busy': 'Generuję listy cięcia…',
+  'group.banded1': 'Pasy oklejone z jednej strony',
+  'group.banded2': 'Pasy oklejone z dwóch stron',
+  'group.banded0': 'Pasy bez okleiny',
 };
