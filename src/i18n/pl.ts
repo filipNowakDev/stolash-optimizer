@@ -656,6 +656,7 @@ export const pl: Record<MessageId, string> = {
   'drawings.joint': 'Połączenia korpusu',
   'drawings.joint.confirmat': 'Konfirmaty',
   'drawings.joint.confirmatDowel': 'Konfirmaty + kołki',
+  'drawings.grid': 'Otwory w rastrze 32 mm (wiertarka wielowrzecionowa)',
   'drawings.print': 'Drukuj',
   'drawings.close': 'Zamknij (Esc)',
   'drawings.warning': 'Pozycje otworów wg przyjętej praktyki i katalogu Blum. Przed wierceniem sprawdź je z warsztatem i okuciami. Drukuj na A4 poziomo.',

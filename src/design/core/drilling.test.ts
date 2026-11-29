@@ -23,6 +23,32 @@ describe('drilling a cabinet', () => {
     });
   });
 
+  it('keeps joint holes whole spindles apart, 37 from the fence', () => {
+    expect(alongJoint(557, 'confirmat', true).confirmats).toEqual([37, 293, 517]);
+    expect(alongJoint(557, 'confirmatDowel', true)).toEqual({
+      confirmats: [37, 517],
+      dowels: [69, 293, 485],
+    });
+    // A drawer wall: two spindles, centred.
+    expect(alongJoint(81, 'confirmat', true).confirmats).toEqual([24.5, 56.5]);
+    const drilled = drill(cabinet, 600, 'confirmatDowel', true).holes;
+    const bottom = cabinet.find((b) => b.id === 'bottom')!;
+    const front = bottom.position.z + bottom.size.z;
+    // Counted from the front edge, which goes against the fence.
+    const depths = drilled
+      .filter((h) => h.board === 'bottom')
+      .map((h) => front - h.at.z);
+    expect(Math.min(...depths)).toBe(37);
+    expect(depths.every((d) => (d - 37) % 32 === 0)).toBe(true);
+  });
+
+  it('puts shelf pin rows on the grid with the hinge plates', () => {
+    const holes = drill(cabinet, 600, 'confirmat', true).holes.filter((h) => h.board === 'side-left');
+    const front = 560;
+    for (const hole of holes.filter((h) => h.kind === 'pin' || h.kind === 'plate'))
+      expect((front - hole.at.z - 37) % 32).toBe(0);
+  });
+
   it('screws through the sides into the ends of the top and bottom', () => {
     const through = on('side-left', 'confirmat');
     // Bottom and top, three screws each, entered from outside.

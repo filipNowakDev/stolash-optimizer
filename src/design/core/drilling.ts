@@ -10,6 +10,11 @@ export const JOINTS = ['confirmat', 'confirmatDowel'] as const;
 export type Joint = (typeof JOINTS)[number];
 
 export const DRILLING = {
+  /**
+   * For a multi-spindle drill: holes along a joint stand 32 apart from one
+   * another, the first 37 from the edge set against the fence.
+   */
+  system32: { pitch: 32, first: 37 },
   /** Konfirmat 7 x 50: through one board, a pilot into the end of the other. */
   confirmat: { through: 7, pilot: 5, pilotDepth: 40 },
   /** Dowel 8 x 35. */
@@ -91,7 +96,8 @@ const point = (values: Partial<Record<Axis, number>>) => ({
 });
 
 /** Along a joint line: where the confirmats go, and where the dowels. */
-export function alongJoint(length: number, joint: Joint) {
+export function alongJoint(length: number, joint: Joint, grid = false) {
+  if (grid) return alongGrid(length, joint);
   const { inset, third, beside } = DRILLING.joint;
   const end = length < 3 * inset ? length / 4 : inset;
   const ends = [end, length - end];
@@ -105,6 +111,24 @@ export function alongJoint(length: number, joint: Joint) {
   };
 }
 
+/** The same, with every hole a whole number of spindles from the first. */
+function alongGrid(length: number, joint: Joint) {
+  const { pitch, first } = DRILLING.system32;
+  let from: number = first;
+  let steps = Math.floor((length - 2 * first) / pitch);
+  // Too short for the fence distance at both ends: two spindles, centred.
+  if (steps < 2) [from, steps] = [(length - pitch) / 2, 1];
+  const at = (i: number) => from + i * pitch;
+  const ends = [at(0), at(steps)];
+  const middle = length > DRILLING.joint.third ? [at(Math.round(steps / 2))] : [];
+  if (joint === 'confirmat')
+    return { confirmats: [...ends, ...middle].sort((a, b) => a - b), dowels: [] };
+  return {
+    confirmats: ends,
+    dowels: steps > 3 ? [at(1), ...middle, at(steps - 1)] : [],
+  };
+}
+
 /** Boards fixed to each other end to face. */
 const joinable = (b: Board) =>
   plain(b) &&
@@ -112,7 +136,7 @@ const joinable = (b: Board) =>
   b.material === 'carcass' &&
   !['back', 'blind', 'plinth', 'drawerBottom', 'drawerBack'].includes(b.role);
 
-function joints(boards: Board[], joint: Joint): Hole[] {
+function joints(boards: Board[], joint: Joint, grid: boolean): Hole[] {
   const holes: Hole[] = [];
   const parts = boards.filter(joinable);
   for (const through of parts) {
@@ -138,8 +162,10 @@ function joints(boards: Board[], joint: Joint): Hole[] {
       const near = sign > 0 ? high(through, a) : low(through, a);
       const far = sign > 0 ? low(through, a) : high(through, a);
       const centre = low(end, b) + end.size[b] / 2;
+      // On the grid, depths are counted from the front, which goes to the fence.
+      const along32 = (along: number) => (grid && c === 'z' ? length - along : along);
       const at = (along: number, depthAt: number) =>
-        point({ [a]: depthAt, [b]: centre, [c]: from + along });
+        point({ [a]: depthAt, [b]: centre, [c]: from + along32(along) });
       // A board against the far side leaves no way in for a screw.
       const blocked = parts.some(
         (other) =>
@@ -149,7 +175,7 @@ function joints(boards: Board[], joint: Joint): Hole[] {
           centre > low(other, b) &&
           centre < high(other, b),
       );
-      const { confirmats, dowels } = alongJoint(length, joint);
+      const { confirmats, dowels } = alongJoint(length, joint, grid);
       const screws = blocked ? [] : confirmats;
       const pegs = blocked ? [...confirmats, ...dowels].sort((x, y) => x - y) : dowels;
       const { confirmat, dowel } = DRILLING;
@@ -163,7 +189,10 @@ function joints(boards: Board[], joint: Joint): Hole[] {
         // Not into a hole drilled from the other side.
         const taken = holes.some((h) => {
           if (h.board !== through.id || h.kind !== 'dowel') return false;
-          return Math.abs(h.at[c] - (from + along)) < dowel.d && Math.abs(h.at[b] - centre) < dowel.d;
+          return (
+            Math.abs(h.at[c] - (from + along32(along))) < dowel.d &&
+            Math.abs(h.at[b] - centre) < dowel.d
+          );
         });
         if (taken) along += DRILLING.joint.beside;
         holes.push(
@@ -176,7 +205,7 @@ function joints(boards: Board[], joint: Joint): Hole[] {
   return holes;
 }
 
-function shelfPins(boards: Board[]): Hole[] {
+function shelfPins(boards: Board[], grid: boolean): Hole[] {
   const holes: Hole[] = [];
   const { pin } = DRILLING;
   const uprights = boards.filter((b) => plain(b) && !b.drawer && b.thicknessAxis === 'x');
@@ -190,7 +219,12 @@ function shelfPins(boards: Board[]): Hole[] {
             : 0;
       const under = low(shelf, 'y') - pin.d / 2;
       if (!sign || under < low(side, 'y') || under > high(side, 'y')) continue;
-      for (const z of [high(shelf, 'z') - pin.inset, low(shelf, 'z') + pin.inset])
+      // On the grid both rows are measured from the front of the side, where the
+      // hinge plates are, and stand a whole number of spindles apart.
+      const front = grid ? high(side, 'z') - pin.inset : high(shelf, 'z') - pin.inset;
+      const rear = low(shelf, 'z') + pin.inset;
+      const { pitch } = DRILLING.system32;
+      for (const z of [front, grid ? front - pitch * Math.floor((front - rear) / pitch) : rear])
         for (const row of [-1, 0, 1]) {
           const y = under + row * pin.step;
           if (y <= low(side, 'y') || y >= high(side, 'y')) continue;
@@ -349,9 +383,13 @@ function drawers(boards: Board[], found: Drilling) {
 }
 
 /** Everything to drill in a box of this width, joined as chosen. */
-export function drill(boards: Board[], width: number, joint: Joint): Drilling {
+export function drill(boards: Board[], width: number, joint: Joint, grid = false): Drilling {
   const found: Drilling = { holes: [], marks: [], unplaced: [] };
-  found.holes.push(...joints(boards, joint), ...shelfPins(boards), ...hinges(boards, width, found.unplaced));
+  found.holes.push(
+    ...joints(boards, joint, grid),
+    ...shelfPins(boards, grid),
+    ...hinges(boards, width, found.unplaced),
+  );
   drawers(boards, found);
   return found;
 }

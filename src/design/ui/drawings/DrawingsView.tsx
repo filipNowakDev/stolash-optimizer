@@ -23,6 +23,7 @@ interface Props {
 
 export default function DrawingsView({ locale, name, size, boards, names, onClose }: Props) {
   const [joint, setJoint] = useState<Joint>('confirmat');
+  const [grid, setGrid] = useState(true);
   const mm = (value: number) => formatNumber(locale, value, 1);
   const box = name.trim() || t(locale, 'sources.box');
 
@@ -37,7 +38,7 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
     };
   }, [onClose]);
 
-  const drilling = drill(boards, size.W, joint);
+  const drilling = drill(boards, size.W, joint, grid);
   // The box is named in the title of every sheet, not in each part.
   const found = elements(boards, drilling, { ...names, prefix: '' });
   const counts = fixings(drilling);
@@ -60,6 +61,10 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
               </option>
             ))}
           </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
+          {t(locale, 'drawings.grid')}
         </label>
         <button type="button" className="btn btn-primary" onClick={() => window.print()}>
           {t(locale, 'drawings.print')}

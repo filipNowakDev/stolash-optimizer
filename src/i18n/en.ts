@@ -654,6 +654,7 @@ export const en = {
   'drawings.joint': 'Carcass joints',
   'drawings.joint.confirmat': 'Confirmats',
   'drawings.joint.confirmatDowel': 'Confirmats and dowels',
+  'drawings.grid': 'Holes on the 32 mm grid (multi-spindle drill)',
   'drawings.print': 'Print',
   'drawings.close': 'Close (Esc)',
   'drawings.warning': 'Hole positions follow common practice and the Blum catalogue. Check them against your workshop and fittings before drilling. Print on A4 landscape.',
