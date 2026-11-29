@@ -38,13 +38,25 @@ export interface DrawerSize {
  * Where the drawers' shares start and stop. Outer fronts lap over the boards
  * round the compartment as a door does; behind a door there are only the drawers,
  * which share the clear space inside.
+ *
+ * A drawer sits a little above the start of its share, and the one below gets
+ * that room. The top one has only the board over it, so behind a door the shares
+ * stop short of that board by as much (`topType`) and all end up with the same.
  */
-function shareEdges(params: CustomParams, boards: Board[], field: Compartment, inside: boolean) {
+function shareEdges(
+  params: CustomParams,
+  boards: Board[],
+  field: Compartment,
+  topType: string | null,
+) {
+  const inside = topType !== null;
+  const short = inside ? drawerType(topType).below + params.doorGap : 0;
   const refs = (['left', 'right', 'bottom', 'top'] as const).map((side) => {
     if (!inside) return doorEdge(params, boards, field, side);
     const { board } = field[side];
     const low = side === 'left' || side === 'bottom';
-    return board ? atFace(board.id, low ? 'max' : 'min') : atBox(low ? 0 : 1);
+    const offset = side === 'top' ? -short : 0;
+    return board ? atFace(board.id, low ? 'max' : 'min', offset) : atBox(low ? 0 : 1, offset);
   }) as [Ref, Ref, Ref, Ref];
   const value = (ref: Ref, axis: Axis) => {
     const size = axis === 'x' ? params.W : bodyOf(params).H;
@@ -85,7 +97,7 @@ export function drawerLayout(
     })
     .sort((a, b) => a.under - b.under);
   const behindDoor = found.length > 0 && found.every((f) => !f.front);
-  const { low, high } = shareEdges(params, boards, field, behindDoor);
+  const { low, high } = shareEdges(params, boards, field, behindDoor ? found.at(-1)!.type : null);
   /** Without a front of its own, where a drawer's share starts is told by the drawer. */
   const start = (i: number) =>
     i === 0 ? low : found[i]!.under - drawerType(found[i]!.type).below;
@@ -157,7 +169,12 @@ export function addDrawers(
   const inField = { left: field.left.at, right: field.right.at, bottom: field.bottom.at, top: field.top.at };
   if (blindsOver(boards, inField).length > 0) return custom;
 
-  const { refs, low: edge, high: end } = shareEdges(params, boards, field, hidden);
+  const { refs, low: edge, high: end } = shareEdges(
+    params,
+    boards,
+    field,
+    hidden ? types.at(-1)!.id : null,
+  );
   const [left, right, bottom, top] = refs;
   let spaces = sizes?.map((size) => size.height) ?? Array<number | null>(count).fill(null);
   if (!spaces.includes(null)) {
@@ -171,7 +188,8 @@ export function addDrawers(
   const fronts = shares.map(({ from: start, to }, i) => {
     // The drawer keeps to its front and to the compartment.
     const floor = Math.max(start, field.bottom.at);
-    const ceiling = Math.min(to, field.top.at);
+    // Behind a door the top drawer has all that is left up to the board over it.
+    const ceiling = hidden && i === count - 1 ? field.top.at : Math.min(to, field.top.at);
     // The drawer starts a little above whichever is higher.
     const under = Math.ceil(floor + types[i]!.below);
     return { from: start, to, under, room: types[i]!.room(floor, ceiling, under, params, hidden) };
