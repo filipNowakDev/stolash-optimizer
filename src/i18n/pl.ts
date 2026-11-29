@@ -770,4 +770,7 @@ export const pl: Record<MessageId, string> = {
   'handleColour.graphite': 'Grafit',
   'handleColour.green': 'Butelkowa zieleń',
   'handleColour.navy': 'Granat',
+  'finish.unit': 'Podany w',
+  'finish.extent.width': 'Szerokość frezowania, mm',
+  'finish.extent.height': 'Wysokość frezowania, mm',
 };

@@ -524,3 +524,5 @@ Drawers may have their own material and board thickness (custom boxes). It cover
 The element panel names the board an element is really made of; its group field says which of the box's materials it takes, with that material shown. A front's own handle and material are offered there too, the same settings as in "Handles and single fronts".
 
 A handle's colour can be picked from common finishes (brass, gold, bronze, copper, chrome, stainless steel; burgundy, cashmere, white, black, graphite, bottle green, navy), which also names it in the hardware list. The colour and name stay editable.
+
+The milled part along an edge is given as a share of the front (%) or in millimetres. Millimetres stay the same when the front is resized, up to the front's full width or height.

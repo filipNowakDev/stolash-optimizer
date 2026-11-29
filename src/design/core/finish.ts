@@ -36,6 +36,8 @@ export interface Milling {
   side: MillSide;
   /** Of the width (left, right) or height (top, bottom) it covers, 0 to 1. */
   share: number;
+  /** That width or height in mm instead, whatever the front's size. */
+  extent?: number;
   /** From one groove to the next, mm. */
   pitch: number;
   /** A milled panel glued onto the front, instead of cutting into it. */
@@ -62,6 +64,7 @@ export interface FrontSurface extends Surface {
   pattern: Pattern;
   side?: MillSide;
   share?: number;
+  extent?: number;
   pitch?: number;
   applied?: boolean;
   panel?: number;
@@ -107,6 +110,7 @@ export function millingOf(board: Board, finish: Finish | undefined): Milling | n
       side: front.side ?? PLAIN_MILLING.side,
       share: front.share ?? PLAIN_MILLING.share,
       pitch: front.pitch ?? PLAIN_MILLING.pitch,
+      extent: front.extent,
       applied: front.applied,
       panel: front.panel,
     });
@@ -116,9 +120,13 @@ export function millingOf(board: Board, finish: Finish | undefined): Milling | n
 }
 
 /** The part of a front that is milled, as seen from the front. */
-export function milledArea({ position: p, size: s }: Board, { side, share }: Milling) {
-  const part = side === 'all' ? 1 : Math.min(1, Math.max(0, share));
-  const [width, height] = [s.x * part, s.y * part];
+export function milledArea({ position: p, size: s }: Board, { side, share, extent }: Milling) {
+  /** How much of a length is milled; never more than there is. */
+  const of = (length: number) => {
+    if (side === 'all') return length;
+    return Math.min(length, Math.max(0, extent ?? share * length));
+  };
+  const [width, height] = [of(s.x), of(s.y)];
   return {
     x0: side === 'right' ? p.x + s.x - width : p.x,
     x1: side === 'left' ? p.x + width : p.x + s.x,

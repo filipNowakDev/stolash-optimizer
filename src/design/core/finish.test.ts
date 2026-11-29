@@ -181,3 +181,21 @@ describe('drawer material and thickness', () => {
     });
   });
 });
+
+describe('a milled part given in millimetres', () => {
+  const front = {
+    position: { x: 0, y: 0, z: 0 },
+    size: { x: 300, y: 700, z: 19 },
+  } as Parameters<typeof milledArea>[0];
+  const milling = { ...PLAIN_MILLING, extent: 120 };
+
+  it('keeps that size from the chosen edge, whatever the share says', () => {
+    expect(milledArea(front, { ...milling, side: 'right' })).toMatchObject({ x0: 180, x1: 300 });
+    expect(milledArea(front, { ...milling, side: 'bottom' })).toMatchObject({ y0: 0, y1: 120 });
+  });
+
+  it('stops at the edge of a smaller front, and leaves a whole front whole', () => {
+    expect(milledArea(front, { ...milling, side: 'left', extent: 900 })).toMatchObject({ x1: 300 });
+    expect(milledArea(front, { ...milling, side: 'all' })).toMatchObject({ x0: 0, x1: 300 });
+  });
+});

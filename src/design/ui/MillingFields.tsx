@@ -3,6 +3,9 @@ import { t, type Locale } from '../../i18n';
 import { MILL_SIDES, PANEL_THICKNESS, type Milling, type MillSide } from '../core/finish';
 import { NumberInput } from './NumberInput';
 
+/** What the part measures when millimetres are first asked for. */
+const PLAIN_EXTENT = 200;
+
 interface Props {
   locale: Locale;
   /** The board cannot be cut into: only a glued-on panel will do. */
@@ -51,14 +54,46 @@ export function MillingFields({ locale, prefix, value, onChange, appliedOnly }: 
       </label>
       <div className="grid grid-cols-2 items-end gap-2">
         {value.side !== 'all' && (
-          <NumberInput
-            locale={locale}
-            label={t(locale, 'finish.share')}
-            value={Math.round(value.share * 100)}
-            onChange={(percent) =>
-              percent > 0 && percent <= 100 && onChange({ share: percent / 100 })
-            }
-          />
+          <>
+            <label className="field">
+              {t(locale, 'finish.unit')}
+              <select
+                className="input w-full"
+                aria-label={`${prefix}: ${t(locale, 'finish.unit')}`}
+                value={value.extent === undefined ? '%' : 'mm'}
+                onChange={(event) =>
+                  onChange({ extent: event.target.value === 'mm' ? PLAIN_EXTENT : undefined })
+                }
+              >
+                <option value="%">%</option>
+                <option value="mm">mm</option>
+              </select>
+            </label>
+            {value.extent === undefined ? (
+              <NumberInput
+                key="share"
+                locale={locale}
+                label={t(locale, 'finish.share')}
+                value={Math.round(value.share * 100)}
+                onChange={(percent) =>
+                  percent > 0 && percent <= 100 && onChange({ share: percent / 100 })
+                }
+              />
+            ) : (
+              <NumberInput
+                key="extent"
+                locale={locale}
+                label={t(
+                  locale,
+                  value.side === 'top' || value.side === 'bottom'
+                    ? 'finish.extent.height'
+                    : 'finish.extent.width',
+                )}
+                value={value.extent}
+                onChange={(extent) => extent > 0 && onChange({ extent })}
+              />
+            )}
+          </>
         )}
         {value.pattern !== 'frame' && (
           <NumberInput

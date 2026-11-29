@@ -768,6 +768,9 @@ export const en = {
   'handleColour.graphite': 'Graphite',
   'handleColour.green': 'Bottle green',
   'handleColour.navy': 'Navy blue',
+  'finish.unit': 'Measured in',
+  'finish.extent.width': 'Milled width, mm',
+  'finish.extent.height': 'Milled height, mm',
 };
 
 export type MessageId = keyof typeof en;
