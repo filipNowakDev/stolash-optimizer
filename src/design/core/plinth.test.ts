@@ -197,9 +197,9 @@ describe('a plinth round a corner', () => {
   });
 
   it('makes an L where the turned run fills the corner', () => {
-    expect(seen([place(0, 578, 0, 1200, 'a'), place(90, 0, 0, 600, 'b')])).toEqual([
+    expect(seen([place(0, 578, 0, 1200, 'a'), place(90, 0, 0, 700, 'b')])).toEqual([
       [492, 1778, 492, 510],
-      [492, 510, 510, 600],
+      [492, 510, 510, 700],
     ]);
   });
 
@@ -232,6 +232,23 @@ describe('a plinth round a corner', () => {
     expect(seen([place(0, 0, 0, 600, 'a'), place(90, 3000, 2000, 600, 'b')])[0]).toEqual([
       0, 600, 492, 510,
     ]);
+  });
+
+  // A shallow unit on the left end of a run, facing out to the left: its width
+  // is about the run's depth.
+  it.each([500, 518, 540, 560])('makes an L round an outer corner, run %i deep', (D) => {
+    const run = place(0, 218, 0, 1200, 'a');
+    run.box = { ...run.box, params: { ...run.box.params, D } } as Box;
+    const unit = place(270, 0, 0, 518, 'b');
+    unit.box = { ...unit.box, params: { ...unit.box.params, D: 200 } } as Box;
+    const face = Math.min(D, 518) - 50;
+    // The unit's door is at 0, its carcass from 18, its plinth 50 further in.
+    const expected = [
+      [68, 1418, face - 18, face],
+      [68, 86, 0, face - 18],
+    ];
+    for (const sides of [['front', 'left'], ['front']] as PlinthSide[][])
+      expect(seen([run, unit], sides), sides.join()).toEqual(expected);
   });
 
   it('keeps the rows of legs of a shallow box apart', () => {

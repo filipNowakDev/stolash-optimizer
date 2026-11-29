@@ -1,7 +1,10 @@
 // The plinth (cokół) hiding the legs of boxes that stand together. Pure.
-import { sidesToFloor, type Board, type Vector } from './cabinet';
+//
+// It follows the outline of all those boxes taken together, seen from above, so
+// nothing ends up inside, and corners come out clean whichever way boxes face.
+import { sidesToFloor, type Board } from './cabinet';
 import type { Composition, ResolvedBox } from './composition';
-import { normalAngle, turn } from './frame';
+import { corners, toWorld, turn } from './frame';
 
 export const PLINTH_SIDES = ['front', 'left', 'right', 'back'] as const;
 export type PlinthSide = (typeof PLINTH_SIDES)[number];
@@ -16,258 +19,268 @@ export interface Plinth {
 
 export const NO_PLINTH: Readonly<Plinth> = { sides: [], setback: 50, maxLength: 2750 };
 
+/** Anything shorter is left out, mm. */
+const SHORTEST = 30;
+/**
+ * Faces closer than this are taken as one line: a door's thickness, or a box a
+ * little deeper than its neighbour, should not put a jog in the plinth.
+ */
+const SAME_LINE = 70;
+
 /** Boxes that have legs and stand on the floor. */
 export const onLegs = (resolved: ResolvedBox[]) =>
   resolved.filter((r) => r.valid && r.legs > 0 && Math.abs(r.position.y) < 0.5);
 
-/** A box seen in the direction it faces: its own left to right and rear to front. */
-interface Standing {
-  position: { x: number; z: number };
-  size: { x: number; z: number };
-  legs: number;
-  box: ResolvedBox['box'];
+/** A face of the outline, and the order the boards are listed in. */
+const FACINGS = ['front', 'back', 'left', 'right'] as const;
+type Facing = (typeof FACINGS)[number];
+/** By quarter turns of a box: where its front faces. */
+const TURNED: Facing[] = ['front', 'right', 'back', 'left'];
+
+const NORMAL: Record<Facing, { axis: 'x' | 'z'; sign: 1 | -1 }> = {
+  front: { axis: 'z', sign: 1 },
+  back: { axis: 'z', sign: -1 },
+  left: { axis: 'x', sign: -1 },
+  right: { axis: 'x', sign: 1 },
+};
+const facingOf = (axis: 'x' | 'z', sign: number): Facing =>
+  axis === 'x' ? (sign > 0 ? 'right' : 'left') : sign > 0 ? 'front' : 'back';
+
+/** A box on the floor plan, square to the lines of its group. */
+interface Foot {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  front: Facing;
+  /** It stands on legs; otherwise its sides reach the floor and it has its own plinth. */
+  legged: boolean;
+  height: number;
+  T: number;
+  setback: number;
 }
 
-function facing({ box, position, frame, legs }: ResolvedBox): Standing {
-  const at = frame ? turn(frame.offset, -frame.angle) : position;
-  return {
-    position: { x: at.x, z: at.z },
-    size: { x: box.params.W, z: box.params.D },
-    legs,
-    box,
+/** One side of one cell of the plan that has nothing beyond it. */
+interface Edge {
+  facing: Facing;
+  /** The cell it belongs to: across x, down z. */
+  i: number;
+  j: number;
+  foot: Foot;
+  chosen: boolean;
+  setback: number;
+}
+
+interface Piece {
+  facing: Facing;
+  from: number;
+  to: number;
+  /** The face of the board. */
+  face: number;
+  height: number;
+  T: number;
+}
+
+/** The values, with those close together made one. */
+function lines(values: number[]) {
+  const list: number[] = [];
+  for (const value of [...values].sort((a, b) => a - b))
+    if (list.length === 0 || value - list.at(-1)! >= SAME_LINE) list.push(value);
+  const snap = (value: number) => list.findLast((line) => line <= value + 1e-6)!;
+  return { list, snap };
+}
+
+/** The pieces round one group of boxes that are square to each other. */
+function around(feet: Foot[], plinth: Plinth): Piece[] {
+  const has = (side: PlinthSide) => plinth.sides.includes(side);
+  const xs = lines(feet.flatMap((f) => [f.x0, f.x1]));
+  const zs = lines(feet.flatMap((f) => [f.z0, f.z1]));
+  const snapped = feet.map((f) => ({
+    ...f,
+    x0: xs.snap(f.x0),
+    x1: xs.snap(f.x1),
+    z0: zs.snap(f.z0),
+    z1: zs.snap(f.z1),
+  }));
+  /** The box over a cell of the grid those lines make. */
+  const cell = (i: number, j: number): Foot | undefined => {
+    const x = (xs.list[i]! + xs.list[i + 1]!) / 2;
+    const z = (zs.list[j]! + zs.list[j + 1]!) / 2;
+    return snapped.find((f) => x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1);
   };
-}
+  const step = (facing: Facing) => {
+    const { axis, sign } = NORMAL[facing];
+    return axis === 'x' ? { i: sign, j: 0 } : { i: 0, j: sign };
+  };
 
-const same = (a: number, b: number) => Math.abs(a - b) < 0.5;
-const front = (r: Standing) => r.position.z + r.size.z;
-const back = (r: Standing) => r.position.z;
-/** The face of the front plinth. */
-const toe = (r: Standing) => front(r) - r.box.params.plinthSetback;
-const end = (r: Standing) => r.position.x + r.size.x;
-
-/** Neighbours that belong to one stretch, from left to right. */
-function group(boxes: Standing[], joins: (last: Standing, next: Standing) => boolean) {
-  const groups: Standing[][] = [];
-  for (const box of boxes) {
-    const current = groups.at(-1);
-    if (current && joins(current.at(-1)!, box)) current.push(box);
-    else groups.push([box]);
-  }
-  return groups;
-}
-
-/** Anything shorter is left out, mm. */
-const SHORTEST = 30;
-
-/** How far past the depth of its boxes a front piece may be taken to a corner. */
-const REACH = 200;
-
-/** The front pieces of one run, in the run's own direction. */
-interface Front {
-  angle: number;
-  /** The middle of the run, in the composition. */
-  centre: Vector;
-  reach: number;
-  /** `face` is the front of the board. */
-  stretches: { from: number; to: number; face: number; height: number; T: number }[];
-  /** Which ends of the run have been taken into a corner. */
-  joined: { from: boolean; to: boolean };
-}
-
-/**
- * Where two runs stand at right angles, their front pieces are drawn out or cut
- * back to make one clean corner: the first runs through, the other butts into it.
- */
-function joinCorners(fronts: Front[]) {
-  fronts.forEach((a, i) => {
-    for (const b of fronts.slice(i + 1)) {
-      const apart = normalAngle(b.angle - a.angle);
-      if (apart !== 90 && apart !== 270) continue;
-      /** Which way along `a` the front of `b` faces, and the other way round. */
-      const nb = apart === 90 ? 1 : -1;
-      const na = -nb;
-      const ahead = (from: Front, to: Front) => {
-        const normal = turn({ x: 0, y: 0, z: 1 }, from.angle);
-        return (
-          (to.centre.x - from.centre.x) * normal.x + (to.centre.z - from.centre.z) * normal.z
-        );
-      };
-      // An outer corner is one where each run lies behind the other.
-      const inner = !(ahead(a, b) < 0 && ahead(b, a) < 0);
-      for (const own of a.stretches) {
-        for (const other of b.stretches) {
-          if (!same(own.height, other.height)) continue;
-          // Each front line, measured along the other run.
-          const inA = other.face * nb;
-          const inB = own.face * na;
-          const endA = (nb > 0) === inner ? 'from' : 'to';
-          const endB = (na > 0) === inner ? 'from' : 'to';
-          const outwards = (end: 'from' | 'to') => (end === 'from' ? -1 : 1);
-          // Through: out to the far face of the other. Butting: up to its near face.
-          const toA = inner ? inA - nb * other.T : inA;
-          const toB = inner ? inB : inB + outwards(endB) * -own.T;
-          const fits = (
-            run: Front,
-            stretch: Front['stretches'][number],
-            end: 'from' | 'to',
-            value: number,
-          ) =>
-            !run.joined[end] &&
-            stretch === run.stretches.at(end === 'from' ? 0 : -1) &&
-            Math.abs(stretch[end] - value) <= Math.max(a.reach, b.reach) &&
-            (end === 'from' ? stretch.to - value : value - stretch.from) > 0;
-          if (!fits(a, own, endA, toA) || !fits(b, other, endB, toB)) continue;
-          own[endA] = toA;
-          other[endB] = toB;
-          a.joined[endA] = true;
-          b.joined[endB] = true;
-        }
+  const edges = new Map<string, Edge>();
+  const key = (facing: Facing, i: number, j: number) => `${facing}:${i}:${j}`;
+  for (let i = 0; i < xs.list.length - 1; i++)
+    for (let j = 0; j < zs.list.length - 1; j++) {
+      const foot = cell(i, j);
+      if (!foot) continue;
+      for (const facing of FACINGS) {
+        const out = step(facing);
+        if (cell(i + out.i, j + out.j)) continue;
+        // "Front" means every box's front, whichever way it is turned; the other
+        // choices mean that side of the whole.
+        const isFront = foot.front === facing;
+        const chosen =
+          foot.legged && ((isFront && has('front')) || (facing !== 'front' && has(facing)));
+        edges.set(key(facing, i, j), {
+          facing,
+          i,
+          j,
+          foot,
+          chosen,
+          setback: !chosen ? 0 : isFront ? foot.setback : plinth.setback,
+        });
       }
     }
-  });
+  // The end of a box in line with fronts carries their plinth on.
+  if (has('front'))
+    for (const edge of edges.values()) {
+      if (edge.facing !== 'front' || edge.chosen || !edge.foot.legged) continue;
+      for (const by of [-1, 1]) {
+        let next = edges.get(key('front', edge.i + by, edge.j));
+        while (next && !(next.chosen && next.foot.front === 'front'))
+          next = edges.get(key('front', next.i + by, next.j));
+        if (!next) continue;
+        edge.chosen = true;
+        edge.setback = next.setback;
+        break;
+      }
+    }
+
+  /** Where the face of an edge's board lies, set back into the boxes. */
+  const faceOf = (edge: Edge) => {
+    const { axis, sign } = NORMAL[edge.facing];
+    const list = axis === 'x' ? xs.list : zs.list;
+    const index = axis === 'x' ? edge.i : edge.j;
+    return list[index + (sign > 0 ? 1 : 0)]! - sign * edge.setback;
+  };
+  const alike = (a: Edge, b: Edge) =>
+    a.chosen === b.chosen &&
+    a.setback === b.setback &&
+    a.foot.height === b.foot.height &&
+    a.foot.T === b.foot.T;
+
+  const pieces: Piece[] = [];
+  for (const edge of edges.values()) {
+    if (!edge.chosen) continue;
+    const across = NORMAL[edge.facing].axis;
+    const along = across === 'z' ? { i: 1, j: 0 } : { i: 0, j: 1 };
+    const beside = (e: Edge, by: number) =>
+      edges.get(key(e.facing, e.i + by * along.i, e.j + by * along.j));
+    const before = beside(edge, -1);
+    // Each stretch once, from its first cell.
+    if (before && alike(before, edge)) continue;
+    let last = edge;
+    for (let next = beside(last, 1); next && alike(next, last); next = beside(next, 1)) last = next;
+
+    /** Where the board stops at one end of its stretch. */
+    const end = ({ i, j, facing }: Edge, e: 1 | -1) => {
+      const list = across === 'z' ? xs.list : zs.list;
+      const vertex = list[(across === 'z' ? i : j) + (e > 0 ? 1 : 0)]!;
+      const out = step(facing);
+      const onwards = { i: i + e * along.i, j: j + e * along.j };
+      const diagonal = { i: onwards.i + out.i, j: onwards.j + out.j };
+      // The outline turns outwards round an inner corner, inwards round an outer one.
+      const inner = !!cell(diagonal.i, diagonal.j);
+      if (!inner && cell(onwards.i, onwards.j)) return vertex;
+      const turned = edges.get(
+        key(
+          facingOf(across === 'z' ? 'x' : 'z', inner ? -e : e),
+          ...((inner ? [diagonal.i, diagonal.j] : [i, j]) as [number, number]),
+        ),
+      );
+      if (!turned) return vertex;
+      const corner = faceOf(turned);
+      if (!turned.chosen) return corner;
+      // Front and back run through the corner; the others butt into them.
+      if (across === 'z') return inner ? corner + e * turned.foot.T : corner;
+      return inner ? corner : corner - e * turned.foot.T;
+    };
+    pieces.push({
+      facing: edge.facing,
+      from: end(edge, -1),
+      to: end(last, 1),
+      face: faceOf(edge),
+      height: edge.foot.height,
+      T: edge.foot.T,
+    });
+  }
+  return pieces;
 }
 
 /**
- * The plinth's boards, where they stand in the composition. Each run of boxes
- * facing one way, touching side by side with legs of one height, gets its own;
- * along the front and back a run is broken again where the depth steps. A box
- * whose sides reach the floor has its own plinth board, and gets none here.
+ * The plinth's boards, where they stand in the composition. Boxes turned by
+ * quarter turns from one another make one outline; those at another angle make
+ * their own. A box whose sides reach the floor has its own plinth board, and
+ * gets none here.
  */
 export function plinthBoards(composition: Composition, resolved: ResolvedBox[]): Board[] {
-  const { sides, setback, maxLength } = composition.plinth ?? NO_PLINTH;
-  const has = (side: PlinthSide) => sides.includes(side);
-  const boards: Board[] = [];
+  const plinth = composition.plinth ?? NO_PLINTH;
+  const { maxLength } = plinth;
+  if (plinth.sides.length === 0 || !(maxLength > 0)) return [];
 
-  let angle = 0;
-  const add = (
-    along: 'x' | 'z',
-    from: number,
-    to: number,
-    at: number,
-    height: number,
-    thickness: number,
-  ) => {
-    const across = along === 'x' ? 'z' : 'x';
-    const length = to - from;
-    // A sliver left over at a corner is not worth cutting.
-    if (!(length >= SHORTEST) || !(maxLength > 0)) return;
-    const pieces = Math.ceil(length / maxLength - 1e-9);
-    for (let i = 0; i < pieces; i++) {
-      const position = { x: 0, y: 0, z: 0 };
-      const size = { x: 0, y: height, z: 0 };
-      position[along] = from + (i * length) / pieces;
-      size[along] = length / pieces;
-      position[across] = at;
-      size[across] = thickness;
-      boards.push({
-        id: `plinth:${boards.length + 1}`,
-        ...(angle && { frame: { angle, offset: { x: 0, y: 0, z: 0 } } }),
-        role: 'plinth',
-        material: 'front',
-        position,
-        size,
-        thicknessAxis: across,
-        grainAxis: along,
-        banded: [`-${along}`, `+${along}`, '-y', '+y'],
-      });
-    }
-  };
-
-  const angles = new Map<number, ResolvedBox[]>();
-  for (const r of onLegs(resolved).filter((r) => !sidesToFloor(r.box.params))) {
-    const turned = r.frame?.angle ?? 0;
-    angles.set(turned, [...(angles.get(turned) ?? []), r]);
-  }
-  const runs = [...angles].flatMap(([turned, boxes]) => {
-    const seen = boxes.map(facing).sort((a, b) => a.position.x - b.position.x);
-    return group(
-      seen,
-      (last, next) =>
-        next.position.x <= end(last) + 1 &&
-        same(last.legs, next.legs) &&
-        // Turned boxes may line up across and still stand far apart.
-        next.position.z < front(last) &&
-        front(next) > last.position.z,
-    ).map((run) => ({ turned, run }));
-  });
-  const fronts: Front[] = [];
-  const ends: { run: Front; end: 'from' | 'to'; place: Parameters<typeof add> }[] = [];
-  for (const { turned, run } of runs) {
-    angle = turned;
-    const first = run[0]!;
-    const last = run.reduce((a, b) => (end(b) > end(a) ? b : a));
-    const height = first.legs;
-    const T = first.box.params.Tf;
-    const left = first.position.x;
-    const right = end(last);
-    const floored = onLegs(resolved)
-      .filter((r) => (r.frame?.angle ?? 0) === turned && sidesToFloor(r.box.params))
-      .map(facing);
-    // An end against sides that reach the floor does not show.
-    const atLeft = has('left') && !floored.some((r) => same(end(r), left));
-    const atRight = has('right') && !floored.some((r) => same(r.position.x, right));
-
-    const own: Front = {
-      angle: turned,
-      centre: turn(
-        {
-          x: (left + right) / 2,
-          y: 0,
-          z: (Math.min(...run.map(back)) + Math.max(...run.map(front))) / 2,
-        },
-        turned,
-      ),
-      reach: Math.max(...run.map((r) => r.size.z)) + REACH,
-      stretches: [],
-      joined: { from: false, to: false },
+  const groups = new Map<number, Foot[]>();
+  for (const { box, position, frame, legs } of onLegs(resolved)) {
+    const turned = frame?.angle ?? 0;
+    const angle = Math.round((turned % 90) * 1000) / 1000;
+    const { W, D, Tf, plinthSetback } = box.params;
+    // The carcass, in the group's own directions: doors stand proud of it.
+    const points = corners(W, D, 0).map((c) =>
+      turn(toWorld(c, frame ?? { angle: 0, offset: position }), -angle),
+    );
+    const x = points.map((p) => p.x);
+    const z = points.map((p) => p.z);
+    const foot: Foot = {
+      x0: Math.min(...x),
+      x1: Math.max(...x),
+      z0: Math.min(...z),
+      z1: Math.max(...z),
+      front: TURNED[Math.round((turned - angle) / 90) % 4]!,
+      legged: !sidesToFloor(box.params),
+      height: legs,
+      T: Tf,
+      setback: plinthSetback,
     };
-    for (const side of ['front', 'back'] as const) {
-      if (!has(side)) continue;
-      const face = side === 'front' ? toe : back;
-      const stretches = group(run, (a, b) => same(face(a), face(b)));
-      stretches.forEach((stretch, i) => {
-        const from = i === 0 ? left + (atLeft ? setback : 0) : stretch[0]!.position.x;
-        const to =
-          i === stretches.length - 1
-            ? right - (atRight ? setback : 0)
-            : stretches[i + 1]![0]!.position.x;
-        if (side === 'back') add('x', from, to, face(stretch[0]!) + setback, height, T);
-        else own.stretches.push({ from, to, face: face(stretch[0]!), height, T });
-      });
-    }
-    fronts.push(own);
-    // The ends fit between the front and the back.
-    for (const [side, box, x] of [
-      ['left', first, left + setback],
-      ['right', last, right - setback - T],
-    ] as const) {
-      if (side === 'left' ? !atLeft : !atRight) continue;
-      ends.push({
-        run: own,
-        end: side === 'left' ? 'from' : 'to',
-        place: [
-          'z',
-          back(box) + (has('back') ? setback + T : 0),
-          has('front') ? toe(box) - T : front(box),
-          x,
-          height,
-          T,
-        ],
-      });
-    }
+    groups.set(angle, [...(groups.get(angle) ?? []), foot]);
   }
 
-  joinCorners(fronts);
-  for (const run of fronts) {
-    angle = run.angle;
-    for (const { from, to, face, height, T } of run.stretches)
-      add('x', from, to, face - T, height, T);
-  }
-  // An end that turned into a corner needs no end piece.
-  for (const { run, end: which, place } of ends) {
-    if (run.joined[which]) continue;
-    angle = run.angle;
-    add(...place);
+  const boards: Board[] = [];
+  for (const [angle, feet] of groups) {
+    const pieces = around(feet, plinth).sort(
+      (a, b) => FACINGS.indexOf(a.facing) - FACINGS.indexOf(b.facing) || a.from - b.from,
+    );
+    for (const { facing, from, to, face, height, T } of pieces) {
+      const { axis: across, sign } = NORMAL[facing];
+      const along = across === 'x' ? 'z' : 'x';
+      const length = to - from;
+      // A sliver left over at a corner is not worth cutting.
+      if (!(length >= SHORTEST)) continue;
+      const count = Math.ceil(length / maxLength - 1e-9);
+      for (let i = 0; i < count; i++) {
+        const position = { x: 0, y: 0, z: 0 };
+        const size = { x: 0, y: height, z: 0 };
+        position[along] = from + (i * length) / count;
+        size[along] = length / count;
+        position[across] = sign > 0 ? face - T : face;
+        size[across] = T;
+        boards.push({
+          id: `plinth:${boards.length + 1}`,
+          ...(angle && { frame: { angle, offset: { x: 0, y: 0, z: 0 } } }),
+          role: 'plinth',
+          material: 'front',
+          position,
+          size,
+          thicknessAxis: across,
+          grainAxis: along,
+          banded: [`-${along}`, `+${along}`, '-y', '+y'],
+        });
+      }
+    }
   }
   return boards;
 }
