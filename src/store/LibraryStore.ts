@@ -1,6 +1,7 @@
 // Box library seam, apart from ProjectStore. Asynchronous so that IndexedDB or a
 // server can replace localStorage without touching the views.
 import { newBox, newCustomBox, type Box } from '../design/core/box';
+import { completeInnerFronts } from '../design/core/innerFront';
 
 export const LIBRARY_KEYS = {
   library: 'stolash.library.v1',
@@ -17,13 +18,16 @@ export interface LibraryStore {
   saveDraft(box: Box): Promise<void>;
 }
 
-/** Fills in parameters added after the box was stored; null for anything else. */
+/** Fills in what was added after the box was stored; null for anything else. */
 function restore(value: unknown): Box | null {
   const box = value as Partial<Box> | null;
   if (!box || box.schemaVersion !== 1 || typeof box.id !== 'string' || !box.params) return null;
   if (box.template === 'custom' && !Array.isArray(box.boards)) return null;
   const empty = box.template === 'custom' ? newCustomBox(box.id) : newBox(box.id);
-  return { ...empty, ...box, params: { ...empty.params, ...box.params } } as Box;
+  const restored = { ...empty, ...box, params: { ...empty.params, ...box.params } } as Box;
+  return restored.template === 'custom'
+    ? { ...restored, boards: completeInnerFronts(restored.boards) }
+    : restored;
 }
 
 export class LocalLibrary implements LibraryStore {

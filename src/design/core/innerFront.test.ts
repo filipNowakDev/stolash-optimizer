@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newOpenCabinet } from './box';
+import { LocalLibrary } from '../../store/LibraryStore';
 import { compartmentAt } from './compartments';
 import { buildCustom, overlaps, type CustomBoard } from './custom';
 import { addDrawers } from './drawers';
@@ -55,6 +56,21 @@ describe('the front of an internal MERIVOBOX drawer', () => {
     expect(items(outer)).toEqual([]);
     const boards = addDoorsOver(params, outer, [slotAt(params, built(outer), 300, 100)!], 1, id);
     expect(items(boards)).toEqual([['frontPiece', 438]]);
+  });
+
+  it('is filled in when a box saved without it is loaded', async () => {
+    const older = inner('M').filter((b) => !b.item);
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    } as Storage;
+    const library = new LocalLibrary(storage);
+    await library.saveDraft({ ...open, boards: older });
+    const loaded = library.loadDraft()!;
+    expect(loaded.template === 'custom' && items(loaded.boards)).toEqual([['frontPiece', 438]]);
+    // Loading twice gives the very same boards.
+    expect(library.loadDraft()).toEqual(loaded);
   });
 
   it('is bought, not cut', () => {
