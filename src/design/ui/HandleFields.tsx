@@ -1,6 +1,7 @@
 // A handle or TIP-ON, and where it goes.
 import { t, type Locale } from '../../i18n';
 import {
+  HANDLE_COLOURS,
   HANDLE_PLACES,
   HANDLE_TYPES,
   PLAIN_HANDLE,
@@ -24,6 +25,9 @@ export function HandleFields(props: {
   const label = (key: 'type' | 'spacing' | 'name' | 'colour' | 'place') =>
     `${name}: ${t(locale, `handle.${key}`)}`;
   const change = (part: Partial<Handle>) => onChange({ ...value!, ...part });
+  const colours = [...HANDLE_COLOURS.metal, ...HANDLE_COLOURS.solid];
+  // A handle nobody has named yet has no preset chosen, so picking one names it.
+  const preset = value?.name ? colours.find((c) => c.colour === value.colour)?.id : undefined;
   return (
     <div className="flex flex-col gap-2">
       <select
@@ -76,6 +80,28 @@ export function HandleFields(props: {
               ))}
             </select>
           </div>
+          <select
+            className="input w-full"
+            aria-label={`${name}: ${t(locale, 'handle.preset')}`}
+            value={preset ?? ''}
+            onChange={(event) => {
+              const picked = colours.find((c) => c.id === event.target.value);
+              if (picked) {
+                change({ colour: picked.colour, name: t(locale, `handleColour.${picked.id}`) });
+              }
+            }}
+          >
+            <option value="">{t(locale, 'handle.preset.pick')}</option>
+            {(['metal', 'solid'] as const).map((group) => (
+              <optgroup key={group} label={t(locale, `handle.preset.${group}`)}>
+                {HANDLE_COLOURS[group].map(({ id }) => (
+                  <option key={id} value={id}>
+                    {t(locale, `handleColour.${id}`)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
           <div className="flex items-center gap-2">
             <input
               className="input min-w-0 flex-1"

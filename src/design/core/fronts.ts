@@ -28,6 +28,27 @@ export interface Handle {
   fromEnd: number;
 }
 
+/** Finishes handles are commonly sold in; the names come from the interface language. */
+export const HANDLE_COLOURS = {
+  metal: [
+    { id: 'brass', colour: '#b59a57' },
+    { id: 'gold', colour: '#d4af37' },
+    { id: 'bronze', colour: '#80603c' },
+    { id: 'copper', colour: '#b87333' },
+    { id: 'chrome', colour: '#d5d9de' },
+    { id: 'inox', colour: '#a8a9a4' },
+  ],
+  solid: [
+    { id: 'burgundy', colour: '#8a1f3d' },
+    { id: 'cashmere', colour: '#cdbfae' },
+    { id: 'white', colour: '#f2f1ec' },
+    { id: 'black', colour: '#1f1f21' },
+    { id: 'graphite', colour: '#4a4d52' },
+    { id: 'green', colour: '#2f4a3c' },
+    { id: 'navy', colour: '#223152' },
+  ],
+} as const;
+
 export const PLAIN_HANDLE: Readonly<Handle> = {
   type: 'bar',
   spacing: 160,

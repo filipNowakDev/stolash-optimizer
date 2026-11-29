@@ -667,6 +667,18 @@ describe('Design view', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('picks a ready-made handle colour and orders it by name', () => {
+    open();
+    click('New wardrobe');
+    const pick = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    pick('Door handles: handle', 'bar');
+    pick('Door handles: colour preset', 'brass');
+    const colour = screen.getByLabelText('Door handles: handle colour') as HTMLInputElement;
+    expect(colour.value).toBe('#b59a57');
+    expect(screen.getByText(/160 mm hole spacing, Brass|160 mm.*Brass/)).toBeTruthy();
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

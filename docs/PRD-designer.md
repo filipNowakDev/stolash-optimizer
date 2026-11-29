@@ -522,3 +522,5 @@ Drawers may have their own material and board thickness (custom boxes). It cover
 - Door bars are upright by the opening edge, drawer bars level and centred. Handle holes are 5 mm through the front on its drawing; handles and TIP-ONs are listed as hardware (TIP-ON BLUMOTION for MERIVOBOX; TIP-ON doors need hinges without a spring). Fixed fronts take none from the box. Order numbers, TIP-ON drilling and milled-grip profiles are not worked out. Example in mind: a tubular steel bar, 160 spacing, 8 mm rod.
 
 The element panel names the board an element is really made of; its group field says which of the box's materials it takes, with that material shown. A front's own handle and material are offered there too, the same settings as in "Handles and single fronts".
+
+A handle's colour can be picked from common finishes (brass, gold, bronze, copper, chrome, stainless steel; burgundy, cashmere, white, black, graphite, bottle green, navy), which also names it in the hardware list. The colour and name stay editable.

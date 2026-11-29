@@ -751,6 +751,23 @@ export const en = {
   'panel.group.back': 'Back',
   'panel.madeOf': 'Made of:',
   'panel.ownFront': 'This front only',
+  'handle.preset': 'colour preset',
+  'handle.preset.pick': 'Ready-made colour…',
+  'handle.preset.metal': 'Metals',
+  'handle.preset.solid': 'Solid colours',
+  'handleColour.brass': 'Brass',
+  'handleColour.gold': 'Gold',
+  'handleColour.bronze': 'Bronze',
+  'handleColour.copper': 'Copper',
+  'handleColour.chrome': 'Chrome',
+  'handleColour.inox': 'Stainless steel',
+  'handleColour.burgundy': 'Burgundy',
+  'handleColour.cashmere': 'Cashmere',
+  'handleColour.white': 'White',
+  'handleColour.black': 'Black',
+  'handleColour.graphite': 'Graphite',
+  'handleColour.green': 'Bottle green',
+  'handleColour.navy': 'Navy blue',
 };
 
 export type MessageId = keyof typeof en;
