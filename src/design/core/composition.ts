@@ -1,0 +1,396 @@
+// Boxes put together (docs/PRD-designer.md section 8, phase 4). Pure.
+//
+// A composition holds its own copies of boxes. A box stands free or is attached
+// to a face of another, and then follows it when sizes change.
+import type { Box } from './box';
+import { buildBox } from './box';
+import type { Axis, Board, Vector } from './cabinet';
+
+export const SIDES = ['+x', '-x', '+y', '-y'] as const;
+export type AttachSide = (typeof SIDES)[number];
+
+export type Placement =
+  | { kind: 'free'; position: Vector }
+  /** `offset` shifts from the aligned place; along the side's own direction it is a gap. */
+  | { kind: 'attached'; to: string; side: AttachSide; offset: Vector };
+
+/** A box dimension taken from a parameter of the composition. */
+export interface Link {
+  parameter: string;
+  offset: number;
+}
+
+export const LINKABLE = ['W', 'H', 'D', 'T', 'Tf', 'Tb'] as const;
+export type Linkable = (typeof LINKABLE)[number];
+
+export interface PlacedBox {
+  /** Its own id; the box inside carries the same one. */
+  id: string;
+  box: Box;
+  /** The library box it was copied from, for reference only. */
+  sourceId?: string;
+  placement: Placement;
+  links: Partial<Record<Linkable, Link>>;
+}
+
+export interface Parameter {
+  id: string;
+  name: string;
+  value: number;
+}
+
+export interface Composition {
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  parameters: Parameter[];
+  boxes: PlacedBox[];
+}
+
+export const newComposition = (id: string): Composition => ({
+  schemaVersion: 1,
+  id,
+  name: '',
+  parameters: [],
+  boxes: [],
+});
+
+const ZERO: Vector = { x: 0, y: 0, z: 0 };
+const AXES: Axis[] = ['x', 'y', 'z'];
+
+/** The box with its linked dimensions filled in. */
+export function linkedBox(composition: Composition, placed: PlacedBox): Box {
+  const values = new Map(composition.parameters.map((p) => [p.id, p.value]));
+  const params = { ...placed.box.params };
+  for (const field of LINKABLE) {
+    const link = placed.links[field];
+    const value = link && values.get(link.parameter);
+    if (value !== undefined) params[field] = value + link!.offset;
+  }
+  return { ...placed.box, params } as Box;
+}
+
+export interface ResolvedBox {
+  placed: PlacedBox;
+  box: Box;
+  /** The rear left bottom corner. */
+  position: Vector;
+  size: Vector;
+  /** In the box's own coordinates; empty when it cannot be built. */
+  boards: Board[];
+  valid: boolean;
+}
+
+/** Where every box is and what it is made of, with parameters applied. */
+export function resolve(composition: Composition): ResolvedBox[] {
+  const byId = new Map(composition.boxes.map((p) => [p.id, p]));
+  const boxes = new Map(composition.boxes.map((p) => [p.id, linkedBox(composition, p)]));
+  const positions = new Map<string, Vector>();
+
+  const position = (placed: PlacedBox, seen: Set<string>): Vector => {
+    const known = positions.get(placed.id);
+    if (known) return known;
+    const { placement } = placed;
+    let result: Vector;
+    if (placement.kind === 'free') result = placement.position;
+    else {
+      const other = byId.get(placement.to);
+      // A broken chain leaves the box at the origin rather than failing.
+      if (!other || seen.has(placement.to)) result = placement.offset;
+      else {
+        const base = position(other, new Set([...seen, placed.id]));
+        const a = boxes.get(other.id)!.params;
+        const b = boxes.get(placed.id)!.params;
+        const { offset, side } = placement;
+        result = {
+          x:
+            side === '+x'
+              ? base.x + a.W + offset.x
+              : side === '-x'
+                ? base.x - b.W - offset.x
+                : base.x + offset.x,
+          y:
+            side === '+y'
+              ? base.y + a.H + offset.y
+              : side === '-y'
+                ? base.y - b.H - offset.y
+                : base.y + offset.y,
+          z: base.z + offset.z,
+        };
+      }
+    }
+    positions.set(placed.id, result);
+    return result;
+  };
+
+  return composition.boxes.map((placed) => {
+    const box = boxes.get(placed.id)!;
+    const built = buildBox(box);
+    const { W, H, D } = box.params;
+    return {
+      placed,
+      box,
+      position: position(placed, new Set([placed.id])),
+      size: { x: W, y: H, z: D },
+      boards: built.boards ?? [],
+      valid: built.errors.length === 0 && !!built.boards,
+    };
+  });
+}
+
+/** Every board of the composition where it stands, ids kept apart by box. */
+export function placedBoards(resolved: ResolvedBox[]): Board[] {
+  return resolved.flatMap(({ placed, position, boards }) =>
+    boards.map((board) => ({
+      ...board,
+      id: `${placed.id}:${board.id}`,
+      drawer: board.drawer && `${placed.id}:${board.drawer}`,
+      position: {
+        x: board.position.x + position.x,
+        y: board.position.y + position.y,
+        z: board.position.z + position.z,
+      },
+      points: board.points?.map((point) => {
+        const [u, w] = AXES.filter((a) => a !== board.thicknessAxis) as [Axis, Axis];
+        return { ...point, u: point.u + position[u], w: point.w + position[w] };
+      }),
+    })),
+  );
+}
+
+/** Pairs of boxes whose outlines take the same space. */
+export function boxOverlaps(resolved: ResolvedBox[]): [string, string][] {
+  return resolved.flatMap((a, i) =>
+    resolved
+      .slice(i + 1)
+      .filter((b) =>
+        AXES.every(
+          (k) =>
+            Math.min(a.position[k] + a.size[k], b.position[k] + b.size[k]) -
+              Math.max(a.position[k], b.position[k]) >
+            1e-6,
+        ),
+      )
+      .map((b): [string, string] => [a.placed.id, b.placed.id]),
+  );
+}
+
+/** The box and every box that follows it, directly or through others. */
+export function followers(composition: Composition, id: string): Set<string> {
+  const result = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const placed of composition.boxes) {
+      if (
+        placed.placement.kind === 'attached' &&
+        result.has(placed.placement.to) &&
+        !result.has(placed.id)
+      ) {
+        result.add(placed.id);
+        grew = true;
+      }
+    }
+  }
+  return result;
+}
+
+const replace = (composition: Composition, id: string, change: (p: PlacedBox) => PlacedBox) => ({
+  ...composition,
+  boxes: composition.boxes.map((p) => (p.id === id ? change(p) : p)),
+});
+
+/** Attaches a box to a side of another. Refused where that would go in a circle. */
+export function attach(
+  composition: Composition,
+  id: string,
+  to: string,
+  side: AttachSide,
+  offset: Vector = ZERO,
+): Composition {
+  if (followers(composition, id).has(to)) return composition;
+  return replace(composition, id, (p) => ({
+    ...p,
+    placement: { kind: 'attached', to, side, offset },
+  }));
+}
+
+/** Stands a box free where it is, or where told. */
+export function detach(composition: Composition, id: string, position?: Vector): Composition {
+  const at = position ?? resolve(composition).find((r) => r.placed.id === id)?.position;
+  return at
+    ? replace(composition, id, (p) => ({ ...p, placement: { kind: 'free', position: at } }))
+    : composition;
+}
+
+/** Removes a box. Those attached to it stay where they are. */
+export function removeBox(composition: Composition, id: string): Composition {
+  const resolved = resolve(composition);
+  const freed = composition.boxes
+    .filter((p) => p.placement.kind === 'attached' && p.placement.to === id)
+    .reduce(
+      (result, p) =>
+        detach(result, p.id, resolved.find((r) => r.placed.id === p.id)!.position),
+      composition,
+    );
+  return { ...freed, boxes: freed.boxes.filter((p) => p.id !== id) };
+}
+
+/** Puts a copy of a box to the right of everything, on the floor. */
+export function addBox(
+  composition: Composition,
+  box: Box,
+  id: string,
+  sourceId?: string,
+): Composition {
+  const right = resolve(composition).reduce(
+    (most, r) => Math.max(most, r.position.x + r.size.x),
+    0,
+  );
+  // A copy: nothing is shared with the library or with other placings.
+  const copy = { ...(JSON.parse(JSON.stringify(box)) as Box), id };
+  const placed: PlacedBox = {
+    id,
+    box: copy,
+    ...(sourceId && { sourceId }),
+    placement: { kind: 'free', position: { x: right, y: 0, z: 0 } },
+    links: {},
+  };
+  const next = { ...composition, boxes: [...composition.boxes, placed] };
+  // Beside the box it was put next to, and following it.
+  const neighbour = resolve(composition).find(
+    (r) => r.position.x + r.size.x === right && r.position.y === 0,
+  );
+  return neighbour ? attach(next, id, neighbour.placed.id, '+x') : next;
+}
+
+/** Changes a box's own design, keeping its place and identity. */
+export function editBox(composition: Composition, id: string, box: Box): Composition {
+  return replace(composition, id, (p) => ({ ...p, box: { ...box, id } }));
+}
+
+/**
+ * Where a box dragged to `x`, `y` comes to rest: against a face of another box
+ * within `snap`, and attached to it, or free (and on the floor if that is near).
+ */
+export function drop(
+  composition: Composition,
+  id: string,
+  x: number,
+  y: number,
+  snap: number,
+): Composition {
+  const resolved = resolve(composition);
+  const own = resolved.find((r) => r.placed.id === id);
+  if (!own) return composition;
+  const excluded = followers(composition, id);
+  const { x: w, y: h } = own.size;
+  let best: { distance: number; to: string; side: AttachSide; offset: Vector } | null = null;
+
+  for (const other of resolved) {
+    if (excluded.has(other.placed.id)) continue;
+    const { position: p, size: s } = other;
+    for (const side of SIDES) {
+      const along = side.endsWith('x') ? 'x' : 'y';
+      // Where the box would be, touching that side and level with it.
+      const target =
+        along === 'x'
+          ? { x: side === '+x' ? p.x + s.x : p.x - w, y: p.y }
+          : { x: p.x, y: side === '+y' ? p.y + s.y : p.y - h };
+      const gap = along === 'x' ? Math.abs(x - target.x) : Math.abs(y - target.y);
+      if (gap > snap) continue;
+      // The faces have to be somewhere beside each other.
+      const touching =
+        along === 'x'
+          ? y < p.y + s.y + snap && y + h > p.y - snap
+          : x < p.x + s.x + snap && x + w > p.x - snap;
+      if (!touching) continue;
+      const slide = along === 'x' ? y - target.y : x - target.x;
+      const level = Math.abs(slide) <= snap;
+      const shift = level ? 0 : Math.round(slide);
+      const distance = gap + (level ? 0 : snap);
+      if (!best || distance < best.distance)
+        best = {
+          distance,
+          to: other.placed.id,
+          side,
+          offset: { x: along === 'y' ? shift : 0, y: along === 'x' ? shift : 0, z: 0 },
+        };
+    }
+  }
+  if (best) return attach(composition, id, best.to, best.side, best.offset);
+  return detach(composition, id, {
+    x: Math.round(x),
+    y: Math.abs(y) <= snap ? 0 : Math.round(y),
+    z: own.position.z,
+  });
+}
+
+export function addParameter(
+  composition: Composition,
+  id: string,
+  name: string,
+  value: number,
+): Composition {
+  return { ...composition, parameters: [...composition.parameters, { id, name, value }] };
+}
+
+export function changeParameter(
+  composition: Composition,
+  id: string,
+  change: Partial<Omit<Parameter, 'id'>>,
+): Composition {
+  return {
+    ...composition,
+    parameters: composition.parameters.map((p) => (p.id === id ? { ...p, ...change } : p)),
+  };
+}
+
+/** Deletes a parameter; linked fields keep the value they had. */
+export function removeParameter(composition: Composition, id: string): Composition {
+  return {
+    ...composition,
+    parameters: composition.parameters.filter((p) => p.id !== id),
+    boxes: composition.boxes.map((placed) => {
+      if (!LINKABLE.some((f) => placed.links[f]?.parameter === id)) return placed;
+      const box = linkedBox(composition, placed);
+      const links = Object.fromEntries(
+        Object.entries(placed.links).filter(([, link]) => link.parameter !== id),
+      );
+      const params = { ...placed.box.params };
+      for (const field of LINKABLE)
+        if (placed.links[field]?.parameter === id) params[field] = box.params[field];
+      return { ...placed, links, box: { ...placed.box, params } as Box };
+    }),
+  };
+}
+
+/** Links a dimension to a parameter, or frees it, keeping its present value. */
+export function link(
+  composition: Composition,
+  id: string,
+  field: Linkable,
+  to: Link | null,
+): Composition {
+  return replace(composition, id, (placed) => {
+    const current = linkedBox(composition, placed).params[field];
+    const links = { ...placed.links };
+    if (to) links[field] = to;
+    else delete links[field];
+    const params = { ...placed.box.params, [field]: current };
+    return { ...placed, links, box: { ...placed.box, params } as Box };
+  });
+}
+
+/** Sets a dimension of its own, which a link would otherwise override. */
+export function setDimension(
+  composition: Composition,
+  id: string,
+  field: Linkable,
+  value: number,
+): Composition {
+  return replace(link(composition, id, field, null), id, (placed) => ({
+    ...placed,
+    box: { ...placed.box, params: { ...placed.box.params, [field]: value } } as Box,
+  }));
+}
