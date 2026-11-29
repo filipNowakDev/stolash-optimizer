@@ -29,7 +29,8 @@ import { SCROLLS_WIDE } from './columnClasses';
 import { Elevation } from './Elevation';
 import type { History } from './useHistory';
 import { useDefaults } from './defaultsContext';
-import { hardwareRows, mergeRows } from './hardware';
+import { CutPlanTable } from './CutPlanTable';
+import { frontCuts, hardwareRows, withStock } from './hardware';
 import { HardwareTable } from './HardwareTable';
 import { namesFor } from './names';
 import { NumberInput } from './NumberInput';
@@ -114,9 +115,12 @@ export function CompositionView(props: Props) {
   }
   const parts = perBox.flatMap((b) => b.parts);
   // Box by box, so that one's doors never meet another's drawers.
-  const hardware = mergeRows(
+  const shopping = withStock(
+    locale,
     resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, defaults.joint)),
+    resolved.flatMap((r) => frontCuts(locale, r.boards, names.get(r.placed.id)!)),
   );
+  const hardware = shopping.rows;
 
   const duplicate = () => {
     const id = crypto.randomUUID();
@@ -377,6 +381,7 @@ export function CompositionView(props: Props) {
             <>
               <h3 className="font-semibold">{t(locale, 'design.hardware')}</h3>
               <HardwareTable locale={locale} rows={hardware} />
+              <CutPlanTable locale={locale} plan={shopping.plan} />
             </>
           )}
           <button

@@ -5,6 +5,8 @@ import { drill, type Joint } from '../core/drilling';
 import { fixings } from '../core/elements';
 import { doorsOverInner } from '../core/openings';
 import { HARDWARE_GROUPS, hardwareItems, type HardwareGroup } from './names';
+import { FRONT_STOCK, planCuts, type Cut, type CutItem } from '../core/frontCuts';
+import { formatNumber } from '../../ui/format';
 
 export interface HardwareRow {
   name: string;
@@ -39,7 +41,8 @@ function hinges(locale: Locale, boards: Board[], cups: Map<string, number>): Har
           : door.handle?.type === 'tipon'
             ? 'free'
             : 'clip';
-      return { name: t(locale, `hw.hinge.${kind}`), quantity: cups.get(door.id)!, group: 'hinges' as const };
+      const name = `${t(locale, `hw.hinge.${kind}`)} + ${t(locale, 'hw.plate')}`;
+      return { name, quantity: cups.get(door.id)!, group: 'hinges' as const };
     });
 }
 
@@ -56,7 +59,61 @@ function runners(locale: Locale, boards: Board[]): HardwareRow[] {
   });
 }
 
-/** What one box takes: its own width tells the sides its doors hang on. */
+const isCut = (board: Board): board is Board & { item: CutItem } =>
+  !!board.item && board.item in FRONT_STOCK;
+
+/**
+ * The pieces of one box that are cut from bought lengths, each said by its box
+ * and drawer, counted from the top.
+ */
+export function frontCuts(locale: Locale, boards: Board[], box: string): Cut[] {
+  const top = (id: string) =>
+    Math.max(...boards.filter((b) => b.drawer === id).map((b) => b.position.y));
+  const drawers = [...new Set(boards.flatMap((b) => (b.drawer ? [b.drawer] : [])))].sort(
+    (a, b) => top(b) - top(a),
+  );
+  return boards.filter(isCut).map((board) => ({
+    item: board.item,
+    length: Math.round(board.size.x * 10) / 10,
+    label: `${box}, ${t(locale, 'cuts.drawer', { n: drawers.indexOf(board.drawer!) + 1 })}`,
+  }));
+}
+
+/** The brackets that hold a cut front, a set to each, by the height of its drawer. */
+function brackets(locale: Locale, boards: Board[]): HardwareRow[] {
+  const sets = { M: 'ZI4.0MS1', K: 'ZI4.1KS1', E: 'ZI4.2ES1', glass: 'ZI4.4ES1' } as const;
+  return boards
+    .filter((b) => b.item === 'frontPiece' || b.item === 'frontPieceGroove')
+    .map((front) => {
+      const metal = boards.find((b) => b.drawer === front.drawer && b.hardware && /MERIVOBOX/.test(b.name ?? ''));
+      const height = /MERIVOBOX ([NMKE])\b/.exec(metal?.name ?? '')?.[1];
+      const set = front.item === 'frontPieceGroove' ? sets.glass : sets[height as 'M' | 'K' | 'E'];
+      return {
+        name: `${t(locale, 'hw.brackets')}${set ? ` ${set}` : ''}`,
+        quantity: 1,
+        group: 'drawers' as const,
+      };
+    });
+}
+
+/**
+ * The rows with the lengths to buy added: planned over all the cuts at once, so
+ * that boxes share them. Say how each is cut besides.
+ */
+export function withStock(locale: Locale, rows: HardwareRow[], cuts: Cut[]) {
+  const plan = planCuts(cuts);
+  const bars = plan.map(({ item, bars }) => ({
+    name: `${t(locale, `cuts.item.${item}`)} ${FRONT_STOCK[item].article}, ${formatNumber(locale, FRONT_STOCK[item].length)} mm`,
+    quantity: bars.length,
+    group: 'drawers' as const,
+  }));
+  return { rows: mergeRows([...rows, ...bars]).filter((row) => row.quantity > 0), plan };
+}
+
+/**
+ * What one box takes: its own width tells the sides its doors hang on. Pieces
+ * cut from bought lengths are left to `frontCuts` and `withStock`.
+ */
 export function hardwareRows(
   locale: Locale,
   boards: Board[],
@@ -68,18 +125,17 @@ export function hardwareRows(
   for (const hole of drilling.holes)
     if (hole.kind === 'cup') cups.set(hole.board, (cups.get(hole.board) ?? 0) + 1);
   const hung = hinges(locale, boards, cups);
-  const count = hung.reduce((sum, row) => sum + row.quantity, 0);
   const { confirmats, dowels, pins } = fixings(drilling);
-  const fixing = (id: 'confirmats' | 'dowels' | 'pins' | 'plates', quantity: number) => ({
+  const fixing = (id: 'confirmats' | 'dowels' | 'pins', quantity: number) => ({
     name: t(locale, `hw.${id}`),
     quantity,
-    group: (id === 'plates' ? 'hinges' : 'fixings') as HardwareGroup,
+    group: 'fixings' as const,
   });
   return mergeRows([
-    ...hardwareItems(locale, boards),
+    ...hardwareItems(locale, boards.filter((board) => !isCut(board))),
+    ...brackets(locale, boards),
     ...runners(locale, boards),
     ...hung,
-    fixing('plates', count),
     fixing('confirmats', confirmats),
     fixing('dowels', dowels),
     fixing('pins', pins),

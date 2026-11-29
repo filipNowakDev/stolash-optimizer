@@ -581,3 +581,9 @@ What is to be bought besides boards is a table: drawer pieces and sets, a pair o
 ### Number of hinges
 
 From Blum's chart of front height and weight, which is drawn for a door 600 wide. A door narrower than 590 goes by its weight, but takes no more than one hinge fewer than its height asks and never fewer than two (this allowance is ours, not Blum's). Otherwise the greater of the two: up to 750 mm or 6 kg 2 hinges, up to 1500 mm or 12 kg 3, up to 2100 mm or 17 kg 4, above that 5. The weight is estimated from the door's size and board kind (chipboard 680, MDF 760, blockboard 500, plywood 650, solid 700 kg/m³; these are working figures, not Blum's), with any glued-on panel and without the handle. A door over 2500 mm or 22 kg is named on the list sheet.
+
+### Hinge plates and inner front lengths
+
+A hinge and its mounting plate are one line. Zero-protrusion (155°) hinges take the standard cruciform 37/32 plates with 0 spacing (Blum catalogue 2024, en/85-87, 152-153), with an additional screw per that catalogue; no special plate.
+
+Inner drawer front pieces are bought as lengths and cut: front piece ZV4.1042M and grooved ZV4.1042NN, 1042 mm; cross rail ZR4.1059U, 1059 mm (pl/258, 262, 270, 272). The hardware table counts lengths, not cuts, with a bracket set to each front (ZI4.0MS1 M, ZI4.1KS1 K, ZI4.2ES1 E with rail, ZI4.4ES1 E with glass). A cutting table lists which front, by box and drawer from the top, comes from which length, with 3 mm per cut; longest first, each into the length it leaves least of. It is planned over a box, over a composition, and over everything printed together. Glass is bought to size.

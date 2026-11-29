@@ -14,7 +14,7 @@ import { toParts } from '../../core/toParts';
 import { surfacesOf } from '../batch';
 import { seenFromFront } from '../Elevation';
 import { namesFor } from '../names';
-import { hardwareRows, mergeRows } from '../hardware';
+import { frontCuts, hardwareRows, withStock } from '../hardware';
 import { HardwareTable } from '../HardwareTable';
 import type { BoxDrawing, Drill } from './BoxSheets';
 import { Across, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
@@ -90,11 +90,14 @@ function projectOf(locale: Locale, composition: Composition, title: string): Pro
   const across = east - west;
 
   /** Box by box, so that one's doors never meet another's drawers. */
-  const bought = (how: Drill) =>
-    mergeRows(resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, how.joint)));
+  const bought = (how: Drill) => ({
+    rows: resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, how.joint)),
+    cuts: resolved.flatMap((r) => frontCuts(locale, r.boards, `${title}: ${names.get(r.placed.id)!}`)),
+  });
 
   const lead = (project: string, sheet: (n: number) => string, how: Drill) => {
-    const hardware = bought(how);
+    const own = bought(how);
+    const hardware = withStock(locale, own.rows, own.cuts).rows;
     const whose = `${t(locale, 'drawings.project')}: ${project.trim() || title}`;
     const block = (name: string, scale: number, n: number) => (
       <TitleBlock

@@ -6,7 +6,8 @@ import { drill, type Joint } from '../../core/drilling';
 import { elements } from '../../core/elements';
 import type { Names } from '../../core/toParts';
 import { boardLabels } from '../labels';
-import { hardwareRows } from '../hardware';
+import { CutPlanTable } from '../CutPlanTable';
+import { frontCuts, hardwareRows, withStock } from '../hardware';
 import { HardwareTable } from '../HardwareTable';
 import { AssemblySheet } from './AssemblySheet';
 import { PartSheet, ROWS } from './PartSheet';
@@ -58,7 +59,10 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
   const { name, note, size, boards } = drawing;
   const mm = (value: number) => formatNumber(locale, value, 1);
   const { drilling, found, fronts } = worked(drawing, how);
-  const hardware = hardwareRows(locale, boards, size.W, how.joint);
+  // In a composition the lengths are planned over everything, on the first sheets.
+  const cuts = frontCuts(locale, boards, name);
+  const shopping = withStock(locale, hardwareRows(locale, boards, size.W, how.joint), note ? [] : cuts);
+  const hardware = shopping.rows;
   // Which pieces of the box a numbered element stands for.
   const labels = boardLabels(locale, boards.filter((b) => !b.hardware));
   const whose = [
@@ -129,6 +133,8 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
             <HardwareTable locale={locale} rows={hardware} />
           </>
         )}
+        <CutPlanTable locale={locale} plan={shopping.plan} />
+        {note && cuts.length > 0 && <p>{t(locale, 'cuts.atStart')}</p>}
         {drilling.unplaced.length > 0 && <p>{t(locale, 'drawings.unplaced')}</p>}
         {drilling.heavy.length > 0 && (
           <p className="font-semibold">

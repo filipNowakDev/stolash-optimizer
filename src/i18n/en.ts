@@ -879,7 +879,6 @@ export const en = {
   'hw.hinge.corner': 'Blum CLIP top BLUMOTION 95° blind corner hinge (79B9550)',
   'hw.hinge.zero': 'Blum CLIP top 155° zero protrusion hinge',
   'hw.hinge.free': 'Blum CLIP top hinge without spring, for TIP-ON',
-  'hw.plates': 'hinge mounting plate',
   'hw.runners': 'runners for a board drawer, pair, drawer side {mm} mm',
   'hw.confirmats': 'confirmat screw',
   'hw.dowels': 'dowel',
@@ -892,6 +891,18 @@ export const en = {
   'hw.group.legs': 'Legs',
   'hw.group.fixings': 'Fixings',
   'drawings.heavy': 'Taller or heavier than the hinge chart covers (2500 mm, 22 kg): {doors}. Check with Blum.',
+  'hw.plate': 'mounting plate',
+  'hw.brackets': 'MERIVOBOX front bracket set',
+  'cuts.title': 'Cutting the inner fronts',
+  'cuts.bar': 'Length no.',
+  'cuts.pieces': 'Cut from it',
+  'cuts.left': 'Left over',
+  'cuts.drawer': 'drawer {n} from the top',
+  'cuts.tooLong': 'Longer than the stock:',
+  'cuts.atStart': 'The inner fronts are cut from shared lengths: see the first sheets.',
+  'cuts.item.frontPiece': 'MERIVOBOX inner front piece',
+  'cuts.item.frontPieceGroove': 'MERIVOBOX inner front piece with groove',
+  'cuts.item.gallery': 'MERIVOBOX cross rail',
 };
 
 export type MessageId = keyof typeof en;

@@ -23,7 +23,8 @@ import { ElementInspector } from './ElementInspector';
 import { ElementList } from './ElementList';
 import { boardLabels } from './labels';
 import { useDefaults } from './defaultsContext';
-import { hardwareRows } from './hardware';
+import { CutPlanTable } from './CutPlanTable';
+import { frontCuts, hardwareRows, withStock } from './hardware';
 import { HardwareTable } from './HardwareTable';
 import { namesFor } from './names';
 import { toCustom, type Box } from '../core/box';
@@ -116,7 +117,13 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
   const rooms = drawerRooms(boards);
-  const hardware = hardwareRows(locale, paint([...boards, ...legs], box.finish), boxWidth, defaults.joint);
+  const made = paint([...boards, ...legs], box.finish);
+  const shopping = withStock(
+    locale,
+    hardwareRows(locale, made, boxWidth, defaults.joint),
+    frontCuts(locale, made, box.name.trim() || t(locale, 'sources.box')),
+  );
+  const hardware = shopping.rows;
   const milling =
     box.template === 'custom'
       ? backOf(box.params, box.boards)
@@ -373,6 +380,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             <>
               <h3 className="font-semibold">{t(locale, 'design.hardware')}</h3>
               <HardwareTable locale={locale} rows={hardware} />
+              <CutPlanTable locale={locale} plan={shopping.plan} />
             </>
           )}
           {rooms.length > 0 && (
