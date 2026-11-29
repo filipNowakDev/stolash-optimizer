@@ -154,6 +154,20 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   Td: 0,
 };
 
+/** How much of the front of the carcass is taken by what stands inside it. */
+const insideFront = (p: CarcassParams) => {
+  const inset = p.doorMount === 'inset' && (p.doors > 0 || p.blind !== 'none');
+  return inset ? p.Tf : blindBehind(p) ? p.T : 0;
+};
+
+/**
+ * How far behind the front the template's shelves end. A removable one stands back
+ * by the setback; a fixed one reaches the front, unless something is hung inside
+ * it, behind which it keeps the setback too.
+ */
+export const shelfStandsBack = (p: CarcassParams) =>
+  p.shelfType === 'adjustable' || insideFront(p) > 0 ? p.shelfSetback : 0;
+
 export const BASES = ['legs', 'sides'] as const;
 export type Base = (typeof BASES)[number];
 
@@ -227,9 +241,7 @@ export function validateCabinet(p: CarcassParams): CabinetError[] {
   if (p.back === 'groove' && p.grooveDepth >= p.T) fail('grooveDepth', 'groove');
   if (p.back === 'rebate' && p.rebateWidth >= p.T) fail('rebateWidth', 'groove');
   // Shelves must stop short of whatever stands inside the front of the carcass.
-  const insetFront = p.doorMount === 'inset' && (p.doors > 0 || p.blind !== 'none');
-  const inside = insetFront ? p.Tf : blindBehind(p) ? p.T : 0;
-  if (p.shelfSetback < inside) fail('shelfSetback', 'setback');
+  if (p.shelfSetback < insideFront(p)) fail('shelfSetback', 'setback');
   if (p.shelves * p.T >= bodyOf(p).H - 2 * p.T && p.shelves > 0) fail('shelves', 'shelves');
   if (p.topStyle === 'rails' && 2 * p.railDepth > carcassDepth(p)) fail('railDepth', 'rails');
   if (errors.length > 0) return errors;
@@ -308,12 +320,13 @@ function boards(p: CarcassParams): Board[] {
   // Clear depth in front of the back.
   const Ds = grooved ? Dc - p.grooveOffset - Tb : p.back === 'rebate' ? Dc - Tb : Dc;
   const spacing = (H - 2 * T - p.shelves * T) / (p.shelves + 1);
+  const setback = shelfStandsBack(p);
   for (let i = 0; i < p.shelves; i++) {
-    const depth = Ds - p.shelfSetback;
+    const depth = Ds - setback;
     add(
       `shelf-${i + 1}`,
       'shelf',
-      [T + shelfX, T + spacing * (i + 1) + T * i, D - p.shelfSetback - depth],
+      [T + shelfX, T + spacing * (i + 1) + T * i, D - setback - depth],
       [W - 2 * T - 2 * shelfX, T, depth],
       'y',
       'x',

@@ -95,7 +95,8 @@ export function newWardrobe(
   add('shelf-hat', 'shelf', 'y', 'x', ['+z'], {
     x: span(atFace('side-left', 'max'), atFace('divider', 'min')),
     y: at(atBox(1, -HAT_SHELF)),
-    z: shelfDepth,
+    // Fixed, so to the front edges.
+    z: depth,
   });
   [0.25, 0.45, 0.65, 0.82].forEach((height, i) =>
     add(`shelf-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {

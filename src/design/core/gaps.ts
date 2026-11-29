@@ -85,8 +85,8 @@ export function setGaps(
       if (!board.removable || 'at' in x) return board;
       return { ...board, axes: { ...board.axes, x: { from: shift(x.from, by), to: shift(x.to, -by) } } };
     }
-    // The setback: shelves ending that far behind the front of the box.
-    if ('at' in z || isLength(z.to) || z.to.to !== null || z.to.at !== 1) return board;
+    // The setback: removable shelves ending that far behind the front of the box.
+    if (!board.removable || 'at' in z || isLength(z.to) || z.to.to !== null || z.to.at !== 1) return board;
     if (Math.abs(z.to.offset + params.shelfSetback) > 1e-6) return board;
     return { ...board, axes: { ...board.axes, z: { ...z, to: shift(z.to, -by) } } };
   });

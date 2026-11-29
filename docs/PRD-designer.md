@@ -561,3 +561,7 @@ Hinges start evenly spaced and each moves to the nearest height that is clear: 4
 A shelf gets one hole front and rear in each side. Spare holes 32 mm above and below are an option of the drawings and of the default settings, off to begin with.
 
 A veneered, plywood, solid or blockboard surface, and a decor named after a wood, keeps the grain to begin with; the box's "has a grain" tick can still be taken off.
+
+### Shelf depth
+
+A shelf that divides (fixed) runs from the back, or from the back of the box where there is none, to the front edges of the sides. Only removable shelves stand back from the front by the setback, and only they follow when it is changed. Making a shelf removable or fixed moves its front accordingly. In a template with an inset door or blind front, fixed shelves keep the setback, to stay behind it. Boards of designs already saved are left as they are.

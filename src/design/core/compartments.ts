@@ -129,7 +129,6 @@ const behind = (custom: CustomBoard[]): Ref => {
 
 /** A shelf or divider filling a compartment from side to side, its face at `face`. */
 function wall(
-  params: CustomParams,
   custom: CustomBoard[],
   field: Compartment,
   axis: Along,
@@ -153,7 +152,8 @@ function wall(
     axes: {
       x: axis === 'x' ? own : span,
       y: axis === 'x' ? span : own,
-      z: { from: behind(custom), to: atBox(1, axis === 'x' ? 0 : -params.shelfSetback) },
+      // The full depth: a board that divides reaches the front edges of the sides.
+      z: { from: behind(custom), to: atBox(1) },
     },
   };
 }
@@ -202,7 +202,7 @@ export function split(
   });
   if (axis === 'x') {
     const face = placed(params, axis, centre - half, centre);
-    return [...kept, wall(params, custom, field, axis, face, id, name)];
+    return [...kept, wall(custom, field, axis, face, id, name)];
   }
   return addToStack(params, custom, kept, field, centre, centre === middle, id, name);
 }
@@ -244,7 +244,7 @@ function addToStack(
   );
   const moved = restack(kept, stack.id, next, (i) => (i >= space ? i + 1 : i));
   const face = stackRef({ ...stack, spaces: next, index: space });
-  return [...moved, wall(params, custom, field, 'y', face, id, name)];
+  return [...moved, wall(custom, field, 'y', face, id, name)];
 }
 
 /** The stack of fixed shelves bounding a compartment, and which of its spaces that is. */
@@ -301,27 +301,38 @@ export function addShelves(
   };
   const shelves = ids.map((id, index): CustomBoard => {
     const face = stackRef({ ...stack, index });
-    const shelf = wall(params, custom, field, 'y', face, id, undefined);
-    return setRemovable(shelf, true, params.shelfClearance);
+    const shelf = wall(custom, field, 'y', face, id, undefined);
+    return setRemovable(shelf, true, params);
   });
   return [...custom, ...shelves];
 }
 
-/** Makes a shelf removable or fixed, giving or taking its clearance at the sides. */
+/**
+ * Makes a shelf removable or fixed. A removable one has clearance at the sides
+ * and stands back from the front; a fixed one fills the width and the depth.
+ */
 export function setRemovable(
   board: CustomBoard,
   removable: boolean,
-  clearance: number,
+  { shelfClearance, shelfSetback }: Pick<CustomParams, 'shelfClearance' | 'shelfSetback'>,
 ): CustomBoard {
   if (!!board.removable === removable) return board;
-  const by = removable ? clearance : -clearance;
+  const by = removable ? shelfClearance : -shelfClearance;
+  /** The front end, moved only where it stands where the other kind would. */
+  const front = (placing: Placing): Placing => {
+    if ('at' in placing || isLength(placing.to)) return placing;
+    const { to } = placing;
+    if (to.to !== null || to.at !== 1) return placing;
+    const [from, offset] = removable ? [0, -shelfSetback] : [-shelfSetback, 0];
+    return Math.abs(to.offset - from) < 1e-6 ? { ...placing, to: { ...to, offset } } : placing;
+  };
   const move = (value: End, offset: number): End =>
     isLength(value) ? value : { ...value, offset: value.offset + offset };
   const placing = board.axes.x;
   const x: Placing =
     'at' in placing ? placing : { from: move(placing.from, by), to: move(placing.to, -by) };
   const { removable: _, ...plain } = board;
-  return { ...plain, ...(removable && { removable }), axes: { ...board.axes, x } };
+  return { ...plain, ...(removable && { removable }), axes: { ...board.axes, x, z: front(board.axes.z) } };
 }
 
 /**

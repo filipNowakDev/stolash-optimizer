@@ -300,7 +300,7 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
           <input
             type="checkbox"
             checked={!!board.removable}
-            onChange={(event) => change(setRemovable(board, event.target.checked, params.shelfClearance))}
+            onChange={(event) => change(setRemovable(board, event.target.checked, params))}
           />
           {t(locale, 'panel.removable')}
         </label>

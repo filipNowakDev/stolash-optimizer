@@ -16,6 +16,7 @@ import {
   bodyOf,
   ownPlinth,
   sidesToFloor,
+  shelfStandsBack,
 } from './cabinet';
 import type { Milling } from './finish';
 import type { Tilt } from './rotate';
@@ -446,7 +447,7 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
     add(`shelf-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {
       x: between(p.shelfType === 'adjustable' ? p.shelfClearance : 0),
       y: at(stackRef({ ...stack, index: i })),
-      z: span(shelfRear, atBox(1, -p.shelfSetback)),
+      z: span(shelfRear, atBox(1, -shelfStandsBack(p))),
     });
     if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
   }
