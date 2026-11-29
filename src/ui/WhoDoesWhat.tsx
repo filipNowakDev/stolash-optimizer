@@ -24,6 +24,16 @@ export function WhoDoesWhat({
   const pieces = result.strips.reduce((sum, strip) => sum + strip.pieces.length, 0);
   const rips = result.strips.filter((s) => s.flags.includes('doubled')).length / 2;
   const mm = (value: number) => formatNumber(locale, value, 1);
+  // Alike pieces whose edges are banded after cutting, counted together.
+  const later = new Map<string, number>();
+  for (const piece of result.strips.flatMap((strip) => strip.pieces)) {
+    if (!piece.after) continue;
+    const edges = (Object.keys(piece.after) as (keyof typeof piece.after)[])
+      .map((edge) => t(locale, `edge.${edge}`))
+      .join(', ');
+    const line = [piece.name, `${mm(piece.length)} × ${mm(piece.width)}`, edges].filter(Boolean).join(' · ');
+    later.set(line, (later.get(line) ?? 0) + 1);
+  }
   const describe = ({ part }: PartException) =>
     [
       part.name,
@@ -54,6 +64,18 @@ export function WhoDoesWhat({
               </figure>
             ))}
           </div>
+        </>
+      )}
+      {later.size > 0 && (
+        <>
+          <h3 className="font-semibold">{t(locale, 'who.after')}</h3>
+          <ul aria-label={t(locale, 'who.after')} className="list-disc pl-5 text-sm">
+            {[...later].map(([line, count]) => (
+              <li key={line}>
+                {line} · × {count}
+              </li>
+            ))}
+          </ul>
         </>
       )}
       {rest.length > 0 && (

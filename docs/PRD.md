@@ -677,3 +677,5 @@ Whole elements of a material with no grain to keep are turned where that packs t
 On the Materials tab every element of one material can be swapped for another already in the job, as when a file and a design name the same board differently.
 
 Every printed cut map has its own legend, worded for the wholesaler: which outline they cut, which dashed lines they must not, the banded edges and the waste.
+
+Banding follows cutting, so a part banded only on its ends, narrower than 200 mm and at least three times as long as wide (a plinth), is not turned: it lies along an ordinary unbanded strip of its own width. Its ends are marked on the drawings and listed under "Band after cutting".

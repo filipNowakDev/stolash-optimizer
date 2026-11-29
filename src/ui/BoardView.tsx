@@ -99,6 +99,7 @@ export function BoardView({ locale, settings, board, number, total, strips }: Pr
                           lengthText={mm(piece.length)}
                           widthText={mm(piece.width)}
                           banded={banded}
+                          edges={piece.after}
                         />
                         {y > 0 && <OwnCut x1={x} y1={y} x2={x + piece.length} y2={y} />}
                       </g>

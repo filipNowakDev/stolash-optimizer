@@ -820,4 +820,5 @@ export const pl: Record<MessageId, string> = {
   'legend.own': 'Nie ciąć: tniemy sami',
   'legend.banding': 'Krawędź do oklejenia',
   'legend.waste': 'Odpad',
+  'who.after': 'Okleić po pocięciu',
 };

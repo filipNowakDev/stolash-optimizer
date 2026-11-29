@@ -818,6 +818,7 @@ export const en = {
   'legend.own': 'Do not cut: we cut here ourselves',
   'legend.banding': 'Edge to band',
   'legend.waste': 'Waste',
+  'who.after': 'Band after cutting',
 };
 
 export type MessageId = keyof typeof en;

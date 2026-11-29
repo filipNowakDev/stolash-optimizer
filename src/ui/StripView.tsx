@@ -63,6 +63,7 @@ export function StripView({ locale, settings, strip, number, withPieceList }: Pr
                 lengthText={mm(piece.length)}
                 widthText={mm(piece.width)}
                 banded={strip.edgeL2 !== undefined ? 2 : strip.edgeL1 !== undefined ? 1 : 0}
+                edges={piece.after}
               />
               {drawn < height && (
                 <OwnCut x1={x} y1={height - drawn} x2={x + piece.length} y2={height - drawn} />

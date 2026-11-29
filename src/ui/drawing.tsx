@@ -56,9 +56,11 @@ interface PieceProps {
   edges?: Edges;
 }
 
+/** Narrower than this, mm of the board, a piece is lettered to suit. */
+const THIN = 180;
+
 /** A part: length on top with its edge mark, width on the left, name bottom right. */
 export function Piece({ x, y = 0, length, height, name, lengthText, widthText, banded, edges }: PieceProps) {
-  const font = Math.min(52, height / 3.4, length / 4.5);
   // Seen with the grain running to the right, the left edge is the top one; the
   // bottom and top ends are those on the left and right.
   const [top, bottom] = edges ? [!!edges.left, !!edges.right] : [banded === 2, banded > 0];
@@ -66,6 +68,22 @@ export function Piece({ x, y = 0, length, height, name, lengthText, widthText, b
   const marks = ['', '-', '='];
   const mark = marks[Number(top) + Number(bottom)];
   const endMark = marks[Number(start) + Number(end)];
+  // A tall narrow piece is lettered bottom to top. `along` and `across` are the
+  // room the letters have, and the top one names the size they run along.
+  const upright = height > length && length < THIN;
+  const [along, across] = upright ? [height, length] : [length, height];
+  const [over, aside] = upright
+    ? [`${widthText}${endMark}`, `${lengthText}${mark}`]
+    : [`${lengthText}${mark}`, `${widthText}${endMark}`];
+  // Where there is no height for rows, everything goes on one line.
+  const line = across < THIN && along > 5 * across;
+  const font = line
+    ? Math.min(52, across * 0.5, along / 14)
+    : Math.min(52, across / 3.4, along / 4.5);
+  const inset = start || (upright && bottom) ? 32 : 14;
+  const baseline = across / 2 + font * 0.35;
+  // Long names shrink instead of running into the sizes.
+  const room = line ? along / 2 - 3 * font - inset : along - 28;
   return (
     <svg x={x} y={y} width={length} height={height}>
       <title>{`${name} ${lengthText} × ${widthText}`.trim()}</title>
@@ -89,21 +107,22 @@ export function Piece({ x, y = 0, length, height, name, lengthText, widthText, b
       )}
       {/* Below this the text is unreadable; the title and piece list still have it. */}
       {font >= 22 && (
-        <g fontSize={font} fill="#111827">
-          <text x={length / 2} y={font + 20} textAnchor="middle">
-            {lengthText}
-            {mark}
+        <g
+          fontSize={font}
+          fill="#111827"
+          transform={upright ? `translate(0 ${height}) rotate(-90)` : undefined}
+        >
+          <text x={along / 2} y={line ? baseline : font + 20} textAnchor="middle">
+            {over}
           </text>
-          <text x={start ? 32 : 14} y={height / 2 + font / 3}>
-            {widthText}
-            {endMark}
+          <text x={inset} y={line ? baseline : across / 2 + font / 3}>
+            {aside}
           </text>
-          {/* Long names shrink instead of running off a small part. */}
           <text
-            x={length - (end ? 32 : 14)}
-            y={height - 26}
+            x={along - (end || (upright && top) ? 32 : 14)}
+            y={line ? baseline : across - 26}
             textAnchor="end"
-            fontSize={Math.min(font, (length - 28) / (name.length * 0.55))}
+            fontSize={Math.max(0, Math.min(font, room / (name.length * 0.55)))}
           >
             {name}
           </text>
