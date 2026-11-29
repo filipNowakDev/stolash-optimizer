@@ -70,14 +70,14 @@ export const drawersIn = (boards: Board[], field: Compartment) => [
   ),
 ];
 
-/** Plain doors reaching over the rectangle by more than a neighbour's lap. */
+/** Whether a board reaches over the rectangle by more than a neighbour's lap. */
+const over = (b: Board, area: ReturnType<typeof around>) =>
+  Math.min(b.position.x + b.size.x, area.right) - Math.max(b.position.x, area.left) > 10 &&
+  Math.min(b.position.y + b.size.y, area.top) - Math.max(b.position.y, area.bottom) > 10;
+
+/** Plain doors over the rectangle. */
 export const doorsOver = (boards: Board[], area: ReturnType<typeof around>) =>
-  boards.filter(
-    (b) =>
-      b.role === 'door' &&
-      Math.min(b.position.x + b.size.x, area.right) - Math.max(b.position.x, area.left) > 10 &&
-      Math.min(b.position.y + b.size.y, area.top) - Math.max(b.position.y, area.bottom) > 10,
-  );
+  boards.filter((b) => b.role === 'door' && over(b, area));
 
 /**
  * Doors with an inner drawer behind them. They need hinges with zero protrusion
@@ -152,7 +152,11 @@ export function addDoorsOver(
     Ref,
   ];
 
-  const old = new Set(doorsOver(boards, area).map((b) => b.id));
+  const old = new Set(
+    [...doorsOver(boards, area), ...boards.filter((b) => b.role === 'blind' && over(b, area))].map(
+      (b) => b.id,
+    ),
+  );
   const gone = new Set(hidden.map((b) => b.id));
   const hiddenAway = [...old]
     .reduce((list, id) => deleteBoard(params, list, id), custom)

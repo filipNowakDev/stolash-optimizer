@@ -3,6 +3,7 @@
 // Either a neighbour takes its space, or the box gets narrower or lower by it.
 import { deleteBoard, isShared, shelvesIn, type Compartment } from './compartments';
 import { buildCustom, type CustomBoard, type CustomParams, type End, type Ref } from './custom';
+import { blindsOver } from './fixedFront';
 import { doorsOver, drawersIn } from './openings';
 
 export type Side = keyof Compartment;
@@ -28,7 +29,7 @@ export function emptied(
   };
   // A door reaching well beyond this compartment belongs to others too.
   const lap = 2 * params.T;
-  const doors = doorsOver(boards, area).filter(
+  const doors = [...doorsOver(boards, area), ...blindsOver(boards, area)].filter(
     (d) =>
       d.position.x >= area.left - lap &&
       d.position.x + d.size.x <= area.right + lap &&

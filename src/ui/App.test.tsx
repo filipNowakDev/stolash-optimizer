@@ -561,6 +561,19 @@ describe('Design view', () => {
     expect([dividers(), value('Width')]).toEqual([0, '309']);
   });
 
+  it('puts a door beside a fixed front, on corner hinges', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    type('Fixed front width, mm', '250');
+    click('Add');
+    expect(screen.getByRole('cell', { name: '250' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '343' })).toBeTruthy();
+    expect(screen.getByText(/95° blind corner hinges \(79B9550\), for doors: 1/)).toBeTruthy();
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

@@ -58,7 +58,9 @@ export function hardwareLines(locale: Locale, boards: Board[]): string[] {
     bought.set(item, (bought.get(item) ?? 0) + 1);
   }
   const hinged = doorsOverInner(boards).length;
+  const cornered = boards.filter((b) => b.onFixed).length;
   return [
+    ...(cornered > 0 ? [t(locale, 'design.cornerHinges', { n: cornered })] : []),
     ...[...bought].map(([item, n]) => `${n} × ${item}`),
     ...(hinged > 0 ? [t(locale, 'design.zeroHinges', { n: hinged })] : []),
   ];

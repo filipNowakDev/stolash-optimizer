@@ -14,6 +14,7 @@ import {
   type Ref,
 } from './custom';
 import { drawerType, type InnerFront } from './drawerTypes';
+import { blindsOver } from './fixedFront';
 import { drawersIn } from './openings';
 
 /** The narrowest board worth making in a drawer. */
@@ -51,6 +52,9 @@ export function addDrawers(
   const doors = boards.filter((b) => b.role === 'door' && over.has(b.id)).map((b) => b.id);
   const hidden = innerChoice ?? doors.length > 0;
   if (hidden && !type.internal) return custom;
+  // Nothing pulls out past a front that stays shut.
+  const inField = { left: field.left.at, right: field.right.at, bottom: field.bottom.at, top: field.top.at };
+  if (blindsOver(boards, inField).length > 0) return custom;
 
   // Where the outermost fronts start and stop, as for a door.
   const edges = (['left', 'right', 'bottom', 'top'] as const).map((side) =>

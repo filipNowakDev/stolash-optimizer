@@ -272,7 +272,8 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
             className="input w-full"
             value={board.hinge ?? ''}
             onChange={(event) => {
-              const { hinge: _, ...plain } = board;
+              // A side chosen by hand means ordinary hinges on the cabinet.
+              const { hinge: _, onFixed: __, ...plain } = board;
               const hinge = event.target.value as 'left' | 'right' | '';
               change(hinge ? { ...plain, hinge } : plain);
             }}

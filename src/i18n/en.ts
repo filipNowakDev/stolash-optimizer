@@ -550,6 +550,16 @@ export const en = {
   'compose.remove': 'Remove box',
   'compose.editing': 'You are editing a box of the composition. Only this copy changes.',
   'compose.done': 'Back to the composition',
+  'fixed.title': 'Door and fixed front',
+  'fixed.side': 'Fixed part',
+  'fixed.side.right': 'Fixed on the right',
+  'fixed.side.left': 'Fixed on the left',
+  'fixed.width': 'Fixed front width, mm',
+  'fixed.hung': 'Door hinges',
+  'fixed.hung.fixed': 'On the fixed front (corner hinges)',
+  'fixed.hung.side': 'On the cabinet side',
+  'fixed.add': 'Add',
+  'design.cornerHinges': 'Blum CLIP top BLUMOTION 95° blind corner hinges (79B9550), for doors: {n}',
 };
 
 export type MessageId = keyof typeof en;

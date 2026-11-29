@@ -31,7 +31,9 @@ import { addDrawers } from '../core/drawers';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
 import { cutOut, join, joinable } from '../core/remove';
+import { addDoorBesideFixed, blindsOver } from '../core/fixedFront';
 import { CountForm } from './CountForm';
+import { FixedFrontForm } from './FixedFrontForm';
 import { SizeForm } from './SizeForm';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
 import { VIEW_HEIGHT } from './viewHeight';
@@ -316,6 +318,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
       ? 'inner'
       : 'outer');
   const chosenFront = innerFront ?? (drawerBoards.some((b) => b.item === 'glass') ? 'full' : 'rail');
+  const fixed = area ? blindsOver(boards, area).map((b) => b.id) : [];
   const newId = () => crypto.randomUUID();
   const fill = (next: CustomBoard[]) => {
     setChosen([]);
@@ -725,20 +728,28 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     const hinge = hingeOf(doors[0]!, box.params.W) === 'left' ? 'right' : 'left';
                     onChange({
                       ...box,
-                      boards: box.boards.map((b) => (b.id === id ? { ...b, hinge } : b)),
+                      boards: box.boards.map((b) => {
+                        if (b.id !== id) return b;
+                        // On the other side it hangs on the cabinet.
+                        const { onFixed: _, ...plain } = b;
+                        return { ...plain, hinge };
+                      }),
                     });
                   }}
                 >
                   {t(locale, 'fill.flip')}
                 </button>
               )}
-              {covering.length > 0 && (
+              {covering.length + fixed.length > 0 && (
                 <button
                   type="button"
                   className="btn text-red-700"
                   onClick={() =>
                     fill(
-                      covering.reduce((list, id) => deleteBoard(box.params, list, id), box.boards),
+                      [...covering, ...fixed].reduce(
+                        (list, id) => deleteBoard(box.params, list, id),
+                        box.boards,
+                      ),
                     )
                   }
                 >
@@ -746,6 +757,15 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                 </button>
               )}
             </div>
+            <span>{t(locale, 'fixed.title')}</span>
+            <FixedFrontForm
+              key={`fixed:${slots.map(slotKey).join('/')}`}
+              locale={locale}
+              opening={area!.right - area!.left}
+              boards={box.boards}
+              build={(spec) => addDoorBesideFixed(box.params, box.boards, slots, spec, newId)}
+              onApply={fill}
+            />
             {field && (
               <>
                 <span>{t(locale, 'fill.group.drawers')}</span>

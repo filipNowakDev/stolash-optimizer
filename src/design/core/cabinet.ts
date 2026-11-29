@@ -39,6 +39,8 @@ export interface Board {
   inner?: boolean;
   /** A shelf resting on pins: it is inside a compartment and divides nothing. */
   removable?: boolean;
+  /** A door hung on a fixed front rather than on the cabinet: blind corner hinges. */
+  onFixed?: boolean;
   /** The id of the drawer type that made it. */
   drawerType?: string;
   /** Which bought piece this is, when it is cut to length: see innerFront.ts. */
