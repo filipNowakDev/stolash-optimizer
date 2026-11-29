@@ -100,13 +100,35 @@ describe('drilling a cabinet', () => {
     let n = 0;
     const filled = addDrawers(open.params, open.boards, field, 2, () => `n${++n}`, 'merivobox-M');
     const drilled = drill(buildCustom(open.params, filled).boards, 600, 'confirmat');
-    expect(drilled.marks).toHaveLength(4);
-    expect(drilled.marks[0]!.fromFront).toEqual([37, 69, 261, 293]);
+    expect(drilled.marks).toEqual([]);
+    // Two drawers, two sides, four screws: 54 above the floor of each space.
+    const runners = drilled.holes.filter((h) => h.kind === 'runner');
+    expect(runners).toHaveLength(16);
+    expect(runners[0]).toMatchObject({ d: 5, depth: 12, face: '+x' });
+    const front = 560;
+    expect([...new Set(runners.map((h) => front - h.at.z))].sort((a, b) => a - b)).toEqual([
+      37, 69, 261, 293,
+    ]);
+    const built = buildCustom(open.params, filled).boards;
+    const bases = built.filter((b) => b.role === 'drawerBottom').map((b) => b.position.y);
+    expect([...new Set(runners.map((h) => h.at.y))].sort((a, b) => a - b)).toEqual(
+      bases.map((y) => y - 20 + 54).sort((a, b) => a - b),
+    );
     const fronts = drilled.holes.filter((h) => h.kind === 'frontFix');
     expect(fronts).toHaveLength(8);
     // 20.5 in from the inner faces of the cabinet.
     expect([...new Set(fronts.map((h) => h.at.x))].sort((a, b) => a - b)).toEqual([38.5, 561.5]);
     expect(drilled.holes.filter((h) => h.kind === 'backFix')).toHaveLength(8);
+  });
+
+  it('only marks the line of a board drawer runner', () => {
+    const open = newOpenCabinet('o');
+    const field = compartmentAt(open.params, buildCustom(open.params, open.boards).boards, 300, 300)!;
+    let n = 0;
+    const filled = addDrawers(open.params, open.boards, field, 2, () => `m${++n}`);
+    const drilled = drill(buildCustom(open.params, filled).boards, 600, 'confirmat');
+    expect(drilled.marks).toHaveLength(4);
+    expect(drilled.holes.filter((h) => h.kind === 'runner')).toEqual([]);
   });
 
   it('numbers elements, telling apart boards drilled differently', () => {

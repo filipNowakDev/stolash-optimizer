@@ -92,8 +92,39 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
   };
 
   const rows = holes.slice(0, ROWS);
+  const columns = [
+    t(locale, 'drawings.col.where'),
+    'X',
+    'Y',
+    'Ø',
+    t(locale, 'drawings.col.depth'),
+  ];
+  const table = (list: PartHole[], left: number) => (
+    <g key={left} transform={`translate(${left} 8)`}>
+      {columns.map((head, i) => (
+        <text key={head} x={[0, 38, 52, 64, 74][i]} y={0} fontWeight="bold">
+          {head}
+        </text>
+      ))}
+      {list.map((hole, row) => (
+        <g key={row} transform={`translate(0 ${4 + row * 4})`}>
+          <text x={0}>{t(locale, `drawings.where.${hole.where}`)}</text>
+          <text x={38}>{mm(hole.x)}</text>
+          <text x={52}>{mm(hole.y)}</text>
+          <text x={64}>{mm(hole.d)}</text>
+          <text x={74}>{hole.depth === null ? t(locale, 'drawings.through') : mm(hole.depth)}</text>
+        </g>
+      ))}
+    </g>
+  );
+  // Three columns of the rest to a sheet.
+  const rest = holes.slice(ROWS);
+  const pages = Array.from({ length: Math.ceil(rest.length / (3 * ROWS)) }, (_, page) =>
+    rest.slice(page * 3 * ROWS, (page + 1) * 3 * ROWS),
+  );
 
   return (
+    <>
     <Sheet label={title}>
       <rect x={x(0)} y={y(width)} width={length * scale} height={width * scale} {...THICK} />
       {banded.map(edge)}
@@ -136,32 +167,11 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
         </g>
       ))}
 
-      {rows.length > 0 && (
-        <g transform="translate(188 8)">
-          {[
-            t(locale, 'drawings.col.where'),
-            'X',
-            'Y',
-            'Ø',
-            t(locale, 'drawings.col.depth'),
-          ].map((head, i) => (
-            <text key={head} x={[0, 38, 52, 64, 74][i]} y={0} fontWeight="bold">
-              {head}
-            </text>
-          ))}
-          {rows.map((hole, row) => (
-            <g key={row} transform={`translate(0 ${4 + row * 4})`}>
-              <text x={0}>{t(locale, `drawings.where.${hole.where}`)}</text>
-              <text x={38}>{mm(hole.x)}</text>
-              <text x={52}>{mm(hole.y)}</text>
-              <text x={64}>{mm(hole.d)}</text>
-              <text x={74}>{hole.depth === null ? t(locale, 'drawings.through') : mm(hole.depth)}</text>
-            </g>
-          ))}
-          {holes.length > ROWS && (
-            <text y={4 + ROWS * 4}>{t(locale, 'drawings.more', { n: holes.length - ROWS })}</text>
-          )}
-        </g>
+      {rows.length > 0 && table(rows, 188)}
+      {rest.length > 0 && (
+        <text x={188} y={12 + ROWS * 4}>
+          {t(locale, 'drawings.more', { n: rest.length })}
+        </text>
       )}
 
       <text x={8} y={SHEET.height - 12}>
@@ -179,5 +189,18 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
         ]}
       />
     </Sheet>
+    {pages.map((list, page) => {
+      const label = `${title} (${page + 2})`;
+      return (
+        <Sheet key={label} label={label}>
+          {[0, 1, 2].map((i) => {
+            const part = list.slice(i * ROWS, (i + 1) * ROWS);
+            return part.length > 0 ? table(part, 8 + i * 90) : null;
+          })}
+          <TitleBlock lines={[label, box]} />
+        </Sheet>
+      );
+    })}
+    </>
   );
 }

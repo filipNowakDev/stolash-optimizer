@@ -32,8 +32,20 @@ export const DRILLING = {
     front: { d: 10, depth: 12, up: 33.5, step: 32, high: 128, fromSide: 20.5 },
     back: { d: 2.5, depth: 10, fromSide: 11, fromTop: 10 },
     base: { d: 2.5, depth: 8, fromSide: 9, fromFront: 16 },
-    /** Runner 450 (40 kg): its screws, from the front of the cabinet side. */
-    runner: { short: [37, 69, 197, 229], long: [37, 69, 261, 293], longFrom: 400 },
+    /**
+     * Runner 450 (40 kg): its screws from the front of the cabinet side
+     * (assembly sheet MD-053/5 page 3, catalogue page 289), and above the floor
+     * of the drawer's space (catalogue planning drawings, page 281). 5 mm holes
+     * for system screws.
+     */
+    runner: {
+      d: 5,
+      depth: 12,
+      up: 54,
+      short: [37, 69, 197, 229],
+      long: [37, 69, 261, 293],
+      longFrom: 400,
+    },
   },
 } as const;
 
@@ -45,6 +57,7 @@ export type HoleKind =
   | 'cup'
   | 'cupScrew'
   | 'plate'
+  | 'runner'
   | 'frontFix'
   | 'backFix'
   | 'baseFix';
@@ -333,8 +346,19 @@ function drawers(boards: Board[], found: Drilling) {
           low(s, 'y') <= mid + 1 &&
           high(s, 'y') > mid,
       );
-      if (side)
-        found.marks.push({ board: side.id, face: face('x', sign), y: round(mid), fromFront: depths, kind: 'runner' });
+      if (!side) continue;
+      if (!bought)
+        // Board box runners differ by maker: only their line is given.
+        found.marks.push({ board: side.id, face: face('x', sign), y: round(mid), fromFront: [], kind: 'runner' });
+      for (const back of depths)
+        found.holes.push({
+          board: side.id,
+          face: face('x', sign),
+          at: point({ x, y: floor + runner.up, z: high(side, 'z') - back }),
+          d: runner.d,
+          depth: runner.depth,
+          kind: 'runner',
+        });
     }
     if (!bought) continue;
 
