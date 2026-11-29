@@ -292,7 +292,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
               </thead>
               <tbody>
                 {parts.map((part, i) => (
-                  <tr key={part.boardIds[0]} className={i === selectedRow ? 'font-semibold' : ''}>
+                  <tr key={`${part.boardIds[0]}:${part.name}`} className={i === selectedRow ? 'font-semibold' : ''}>
                     <td>
                       <button
                         type="button"

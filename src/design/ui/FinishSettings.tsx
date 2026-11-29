@@ -113,7 +113,7 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
               />
               {t(locale, 'finish.grain')}
             </label>
-            {slot === 'front' && millable(surface.kind) && (
+            {slot === 'front' && (
               <>
               <label className="field">
                 {t(locale, 'finish.pattern')}
@@ -134,11 +134,12 @@ export function FinishSettings({ locale, finish, onChange, thickness, onThicknes
                 <>
                   <MillingFields
                     locale={locale}
+                    appliedOnly={!millable(surface.kind)}
                     prefix={name}
                     value={{ ...PLAIN_MILLING, ...(surface as FrontSurface) }}
                     onChange={change}
                   />
-                  {facedThin(surface.kind) && (
+                  {facedThin(surface.kind) && !(surface as FrontSurface).applied && (
                     <p className="text-sm text-amber-700">{t(locale, 'finish.thin')}</p>
                   )}
                 </>

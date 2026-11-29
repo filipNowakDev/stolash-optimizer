@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Board, MaterialSlot } from '../core/cabinet';
-import { millingLines } from '../core/finish';
+import { milledArea, millingLines } from '../core/finish';
 import { VIEW_AXES } from '../core/rotate';
 import { middle } from '../core/solid';
 
@@ -88,7 +88,8 @@ function drawerPull(boards: Board[]) {
 
 /** The milled lines on the face of a front, as pairs of points. */
 function grooves(board: Board) {
-  const z = board.position.z + board.size.z + 0.6;
+  // On the glued-on panel where there is one.
+  const z = board.position.z + board.size.z + (board.milled?.applied ? board.milled.panel! : 0) + 0.6;
   return millingLines(board).flatMap(([x0, y0, x1, y1]) => [
     new THREE.Vector3(x0, y0, z),
     new THREE.Vector3(x1, y1, z),
@@ -210,6 +211,17 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
         new THREE.LineBasicMaterial({ color: 0x4a3b28 }),
       );
       mesh.add(outline);
+      if (board.milled?.applied) {
+        const area = milledArea(board, board.milled);
+        const thick = board.milled.panel!;
+        const panel = new THREE.BoxGeometry(area.x1 - area.x0, area.y1 - area.y0, thick).translate(
+          (area.x0 + area.x1) / 2,
+          (area.y0 + area.y1) / 2,
+          board.position.z + board.size.z + thick / 2,
+        );
+        move(panel);
+        mesh.add(new THREE.Mesh(panel, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })));
+      }
       if (board.milled) {
         const lines = new THREE.BufferGeometry().setFromPoints(grooves(board));
         move(lines);

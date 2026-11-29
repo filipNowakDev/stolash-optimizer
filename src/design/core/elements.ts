@@ -170,6 +170,24 @@ export function elements(boards: Board[], drilling: Drilling, names: Names): Ele
       same.boardIds.push(board.id);
     } else
       found.set(key, { ...shape, number: found.size + 1, quantity: 1, seen, boardIds: [board.id] });
+
+    // A glued-on panel is cut and numbered too, with nothing drilled in it.
+    const panel = names.panel?.(board);
+    if (!panel) continue;
+    const extra = {
+      name: panel.name,
+      material: panel.material,
+      length: panel.length,
+      width: panel.width,
+      thickness: panel.thickness!,
+      banded: [],
+      holes: [],
+      marks: [],
+    };
+    const panelKey = JSON.stringify(extra);
+    const alike = found.get(panelKey);
+    if (alike) alike.quantity++;
+    else found.set(panelKey, { ...extra, number: found.size + 1, quantity: 1, seen: `+${t}` as Face, boardIds: [] });
   }
   return [...found.values()];
 }

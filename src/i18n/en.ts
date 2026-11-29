@@ -708,6 +708,11 @@ export const en = {
   'decor.oak': 'Natural oak',
   'panel.milling': 'Milling of this front',
   'panel.milling.box': 'As the box',
+  'finish.applied': 'Glued-on milled panel, not cut into the front',
+  'finish.panelThickness': 'Panel thickness, mm',
+  'finish.mark.applied': 'glued-on panel',
+  'finish.panelMaterial': 'Milled panel',
+  'finish.panelPart': '{front}: panel, {mill}, every {pitch} mm',
 };
 
 export type MessageId = keyof typeof en;

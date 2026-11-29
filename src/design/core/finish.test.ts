@@ -29,10 +29,9 @@ describe('finish', () => {
     expect(Object.keys(part('Side').edges).length).toBeGreaterThan(0);
   });
 
-  it('mills nothing into chipboard', () => {
+  it('glues a panel onto chipboard, which cannot be cut into', () => {
     const chip = { front: { ...finish.front!, kind: 'chipboard' as const } };
-    expect(namesFor('en', '', chip).milling!(boards.find((b) => b.role === 'door')!)).toBeUndefined();
-    expect(paint(boards, chip).some((b) => b.milled)).toBe(false);
+    expect(paint(boards, chip).find((b) => b.role === 'door')!.milled!.applied).toBe(true);
   });
 
   it('colours the boards for the drawings, patterns on faces only', () => {
@@ -100,5 +99,41 @@ describe('milling part of a front', () => {
       .find((e) => e.name.startsWith('Door'))!;
     // The grain runs up the door: its width across the sheet is the door's width.
     expect(element.milled).toMatchObject({ length: 716, width: 298, pitch: 30, along: true });
+  });
+});
+
+describe('glued-on milled panels', () => {
+  const finish: Finish = {
+    front: {
+      kind: 'blockboardVeneer',
+      decor: 'Natural oak',
+      colour: '#c28f55',
+      grain: true,
+      pattern: 'ribbed',
+      side: 'left',
+      share: 0.5,
+      pitch: 30,
+      applied: true,
+      panel: 10,
+    },
+  };
+  const names = namesFor('en', '', finish);
+
+  it('are parts of their own, the size of the area they cover', () => {
+    const parts = toParts(boards, names);
+    const door = parts.find((p) => p.name.startsWith('Door ('))!;
+    expect(door.name).toBe('Door (glued-on panel, ribbed, left part 298 mm, every 30 mm)');
+    expect([door.length, door.width]).toEqual([716, 596]);
+    const panel = parts.find((p) => p.name.startsWith('Door: panel'))!;
+    expect([panel.length, panel.width, panel.thickness, panel.quantity]).toEqual([716, 298, 10, 1]);
+    expect(panel.material).toBe('Milled panel Natural oak');
+    expect(grainLocks(names)['Milled panel Natural oak']).toBe(true);
+  });
+
+  it('are numbered on the drawings, without holes', () => {
+    const list = elements(paint(boards, finish), drill(boards, 600, 'confirmat'), names);
+    const panel = list.find((e) => e.name.startsWith('Door: panel'))!;
+    expect(panel).toMatchObject({ length: 716, width: 298, thickness: 10, holes: [] });
+    expect(list.map((e) => e.number)).toEqual(list.map((_, i) => i + 1));
   });
 });

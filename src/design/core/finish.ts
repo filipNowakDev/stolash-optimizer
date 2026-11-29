@@ -38,7 +38,13 @@ export interface Milling {
   share: number;
   /** From one groove to the next, mm. */
   pitch: number;
+  /** A milled panel glued onto the front, instead of cutting into it. */
+  applied?: boolean;
+  /** The thickness of that panel, mm. */
+  panel?: number;
 }
+
+export const PANEL_THICKNESS = 8;
 
 export const PLAIN_MILLING: Readonly<Milling> = { pattern: 'ribbed', side: 'all', share: 0.5, pitch: 30 };
 
@@ -57,6 +63,8 @@ export interface FrontSurface extends Surface {
   side?: MillSide;
   share?: number;
   pitch?: number;
+  applied?: boolean;
+  panel?: number;
 }
 
 /** A surface left out is not decided: the part list names it only by its use. */
@@ -82,20 +90,26 @@ export const DECORS = [
 export const isFace = (board: Board) =>
   board.role === 'door' || board.role === 'drawerFront' || board.role === 'blind';
 
-/** What is milled into this board: its own choice, or the box's for its fronts. */
+/**
+ * What this board has milled: its own choice, or the box's for its fronts. A
+ * board that cannot be cut into takes a glued-on panel.
+ */
 export function millingOf(board: Board, finish: Finish | undefined): Milling | null {
   if (!isFace(board) || board.hardware) return null;
   const front = finish?.front;
-  if (front && !millable(front.kind)) return null;
-  const own = board.milling;
-  if (own) return own.pattern === 'smooth' ? null : own;
-  if (!front || front.pattern === 'smooth') return null;
-  return {
-    pattern: front.pattern,
-    side: front.side ?? PLAIN_MILLING.side,
-    share: front.share ?? PLAIN_MILLING.share,
-    pitch: front.pitch ?? PLAIN_MILLING.pitch,
-  };
+  const chosen =
+    board.milling ??
+    (front && {
+      pattern: front.pattern,
+      side: front.side ?? PLAIN_MILLING.side,
+      share: front.share ?? PLAIN_MILLING.share,
+      pitch: front.pitch ?? PLAIN_MILLING.pitch,
+      applied: front.applied,
+      panel: front.panel,
+    });
+  if (!chosen || chosen.pattern === 'smooth') return null;
+  const applied = chosen.applied || (!!front && !millable(front.kind));
+  return { ...chosen, applied, panel: chosen.panel ?? PANEL_THICKNESS };
 }
 
 /** The part of a front that is milled, as seen from the front. */

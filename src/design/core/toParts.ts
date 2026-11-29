@@ -12,10 +12,14 @@ export interface Names {
   materials: Record<MaterialSlot, string>;
   /** Added to the name of a milled front. */
   milling?: (board: Board) => string | undefined;
+  /** The panel glued onto a front, as a part of its own. */
+  panel?: (board: Board) => Part | undefined;
   /** Materials that take no edge banding, as lacquered MDF. */
   unbanded?: MaterialSlot[];
   /** Where a chosen decor says otherwise than the slot. */
   grain?: Partial<Record<MaterialSlot, boolean>>;
+  /** Grain of the glued-on panels, by material name. */
+  panelGrain?: Record<string, boolean>;
 }
 
 export interface DesignedPart extends Part {
@@ -78,6 +82,15 @@ function shapeOf(board: Board): ShapePoint[] | undefined {
 export function toParts(boards: Board[], names: Names): DesignedPart[] {
   const parts = new Map<string, DesignedPart>();
   const shapes: string[] = [];
+  /** Alike parts are counted together. */
+  const add = (part: Part, id: string, shape?: ShapePoint[]) => {
+    const key = JSON.stringify([part, shape]);
+    const same = parts.get(key);
+    if (same) {
+      same.quantity++;
+      same.boardIds.push(id);
+    } else parts.set(key, { ...part, boardIds: [id], ...(shape && { shape }) });
+  };
   for (const board of boards) {
     if (board.hardware) continue;
     const part = toPart(board, names);
@@ -89,20 +102,19 @@ export function toParts(boards: Board[], names: Names): DesignedPart[] {
       const letter = String.fromCharCode(65 + (shapes.indexOf(outline) % 26));
       part.name = `${part.name} (${names.shaped ?? 'shaped'} ${letter})`;
     }
-    const key = JSON.stringify([part, shape]);
-    const same = parts.get(key);
-    if (same) {
-      same.quantity++;
-      same.boardIds.push(board.id);
-    } else parts.set(key, { ...part, boardIds: [board.id], ...(shape && { shape }) });
+    add(part, board.id, shape);
+    const panel = names.panel?.(board);
+    if (panel) add(panel, board.id);
   }
   return [...parts.values()];
 }
 
-export const grainLocks = (names: Names): Record<string, boolean> =>
-  Object.fromEntries(
+export const grainLocks = (names: Names): Record<string, boolean> => ({
+  ...names.panelGrain,
+  ...Object.fromEntries(
     (Object.keys(HAS_GRAIN) as MaterialSlot[]).map((slot) => [
       names.materials[slot],
       names.grain?.[slot] ?? HAS_GRAIN[slot],
     ]),
-  );
+  ),
+});

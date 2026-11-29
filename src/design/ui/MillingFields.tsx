@@ -1,19 +1,39 @@
 // Which part of a front is milled, and how closely.
 import { t, type Locale } from '../../i18n';
-import { MILL_SIDES, type Milling, type MillSide } from '../core/finish';
+import { MILL_SIDES, PANEL_THICKNESS, type Milling, type MillSide } from '../core/finish';
 import { NumberInput } from './NumberInput';
 
 interface Props {
   locale: Locale;
+  /** The board cannot be cut into: only a glued-on panel will do. */
+  appliedOnly?: boolean;
   /** Put before each field's name. */
   prefix: string;
   value: Omit<Milling, 'pattern'> & { pattern: Milling['pattern'] };
   onChange: (change: Partial<Milling>) => void;
 }
 
-export function MillingFields({ locale, prefix, value, onChange }: Props) {
+export function MillingFields({ locale, prefix, value, onChange, appliedOnly }: Props) {
+  const applied = appliedOnly || !!value.applied;
   return (
     <div className="flex flex-col gap-2">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={applied}
+          disabled={appliedOnly}
+          onChange={(event) => onChange({ applied: event.target.checked })}
+        />
+        {t(locale, 'finish.applied')}
+      </label>
+      {applied && (
+        <NumberInput
+          locale={locale}
+          label={t(locale, 'finish.panelThickness')}
+          value={value.panel ?? PANEL_THICKNESS}
+          onChange={(panel) => panel > 0 && onChange({ panel })}
+        />
+      )}
       <label className="field">
         {t(locale, 'finish.area')}
         <select

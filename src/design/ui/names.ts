@@ -18,6 +18,7 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
     const area = milledArea(board, milled);
     const size = milled.side === 'top' || milled.side === 'bottom' ? area.y1 - area.y0 : area.x1 - area.x0;
     return [
+      ...(milled.applied ? [name('finish.mark.applied')] : []),
       name(`finish.mark.${milled.pattern as Exclude<Pattern, 'smooth'>}`),
       ...(milled.side === 'all'
         ? []
@@ -25,18 +26,42 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
       ...(milled.pattern === 'frame' ? [] : [t(locale, 'finish.every', { pitch: milled.pitch })]),
     ].join(', ');
   };
+  /** The glued-on panel covers the milled part of the front exactly. */
+  const panel = (board: Board) => {
+    const milled = millingOf(board, finish);
+    if (!milled?.applied) return undefined;
+    const area = milledArea(board, milled);
+    const [x, y] = [area.x1 - area.x0, area.y1 - area.y0];
+    // Its grain runs as the front's does.
+    const [length, width] = board.grainAxis === 'y' ? [y, x] : [x, y];
+    return {
+      name: `${(boxName.trim() && `${boxName.trim()} – `) || ''}${t(locale, 'finish.panelPart', { front: board.name?.trim() || name(`design.role.${board.role}`), mill: name(`finish.mark.${milled.pattern as Exclude<Pattern, 'smooth'>}`), pitch: milled.pitch })}`,
+      material: `${name('finish.panelMaterial')} ${finish?.front?.decor.trim() ?? ''}`.trim(),
+      thickness: milled.panel!,
+      length: Math.round(length * 10) / 10,
+      width: Math.round(width * 10) / 10,
+      quantity: 1,
+      edges: {},
+    };
+  };
   const bare = (['carcass', 'front'] as const).filter((slot) => {
     const surface = slot === 'carcass' ? finish?.body : finish?.front;
     return surface && unbanded(surface.kind);
   });
   return {
     milling,
+    panel,
     // Lacquered or solid boards take no banding.
     ...(bare.length > 0 && { unbanded: bare }),
     grain: {
       ...(finish?.body && { carcass: finish.body.grain }),
       ...(finish?.front && { front: finish.front.grain }),
     },
+    ...(finish?.front && {
+      panelGrain: {
+        [`${name('finish.panelMaterial')} ${finish.front.decor.trim()}`.trim()]: finish.front.grain,
+      },
+    }),
     prefix: boxName.trim() && `${boxName.trim()} – `,
     shaped: name('shape.mark'),
     roles: {

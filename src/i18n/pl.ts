@@ -710,4 +710,9 @@ export const pl: Record<MessageId, string> = {
   'decor.oak': 'Dąb naturalny',
   'panel.milling': 'Frezowanie tego frontu',
   'panel.milling.box': 'Jak w całej bryle',
+  'finish.applied': 'Naklejany panel frezowany, bez frezowania frontu',
+  'finish.panelThickness': 'Grubość panelu, mm',
+  'finish.mark.applied': 'panel naklejany',
+  'finish.panelMaterial': 'Panel frezowany',
+  'finish.panelPart': '{front}: panel, {mill}, co {pitch} mm',
 };
