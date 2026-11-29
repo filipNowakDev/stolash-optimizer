@@ -480,4 +480,10 @@ export const pl: Record<MessageId, string> = {
   'design.back.rebate': 'Wpuszczane we frez (felc)',
   'design.rebateWidth': 'Szerokość frezu',
   'design.rebateNote': 'Obróbka, poza listą cięcia: frez szerokości {width} mm i głębokości {depth} mm na tylnych krawędziach; plecy licują z krawędzią.',
+  'export.format': 'Format eksportu',
+  'export.format.pro100': 'PRO100 lista formatek (CSV)',
+  'export.format.pro100txt': 'PRO100 lista formatek (TXT)',
+  'export.format.tektonis': 'Tektonis (CSV)',
+  'export.format.csv': 'Arkusz (CSV z nagłówkami)',
+  'export.parts': 'Eksportuj listę formatek',
 };

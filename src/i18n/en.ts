@@ -478,6 +478,12 @@ export const en = {
   'design.back.rebate': 'In a rebate (flush)',
   'design.rebateWidth': 'Rebate width',
   'design.rebateNote': 'Machining, not in the cut list: rebate {width} mm wide and {depth} mm deep along the rear edges; the back sits flush.',
+  'export.format': 'Export format',
+  'export.format.pro100': 'PRO100 part list (CSV)',
+  'export.format.pro100txt': 'PRO100 part list (TXT)',
+  'export.format.tektonis': 'Tektonis (CSV)',
+  'export.format.csv': 'Spreadsheet (CSV with headers)',
+  'export.parts': 'Export parts list',
 };
 
 export type MessageId = keyof typeof en;

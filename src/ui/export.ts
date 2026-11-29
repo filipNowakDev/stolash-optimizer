@@ -24,7 +24,7 @@ export function toTsv(table: Table, locale: Locale): string {
     .join('\n');
 }
 
-function download(blob: Blob, fileName: string) {
+export function download(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

@@ -645,6 +645,34 @@ describe('several sources in one job', () => {
   };
   const rows = () => screen.getByRole('tabpanel').querySelectorAll('tbody tr').length;
 
+  it('exports the included elements, for PRO100 unless asked otherwise', async () => {
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:x';
+    }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    const names: string[] = [];
+    const clicked = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    render(<App store={new LocalStore(localStorage)} />);
+    paste('name;material;length;width;quantity\nSide;Oak;700;300;2\nShelf;Oak;500;280;1\n');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include 2 Shelf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export parts list' }));
+    expect(names).toEqual(['lista-formatek.csv']);
+    // One row, in the PRO100 layout.
+    expect(blobs[0]!.size).toBe('"Side";"700";"   ";"300";"   ";"";"2";"Oak"\r\n'.length);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Export format' }), {
+      target: { value: 'tektonis' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Export parts list' }));
+    expect(names[1]).toBe('formatki.csv');
+    clicked.mockRestore();
+  });
+
   it('adds files and designs, names each element\'s source and removes one', async () => {
     render(<App store={new LocalStore(localStorage)} />);
     const file = (name: string, text: string) =>

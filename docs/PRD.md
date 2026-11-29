@@ -663,3 +663,12 @@ v1 ends at local calculation and export, in both languages. The cloud phase will
 
 **Several sources in one job.** Loading adds to the job instead of replacing it: several files at once or one after another, pasted tables, and boxes from the designer, in any mix of formats. A file with the name of a loaded one, and a box already added, are read again in place. Each source is listed with its row count and can be removed; with more than one, the element list has a Source column and skipped rows name their source. Columns are mapped per source. Equal material names share cutting; differing names for one board are merged by renaming the material.
 
+**Exporting the part list.** The element list can be saved, included elements only, in a chosen format:
+
+- **PRO100 lista formatek, CSV** (default): Windows-1250, CRLF, `;`, every cell quoted, no header: name, length, length mark, width, width mark, thickness, quantity, material. Marks are three spaces (none), `—` (one edge) or `=` (both). Reading the sample file and writing it back gives the same bytes.
+- **PRO100 lista formatek, TXT:** the same columns, tab separated.
+- **Tektonis CSV:** its headers, UTF-8 with BOM, `1`/`0` edges, codes `F1`…, `Mebel` the source.
+- **Spreadsheet CSV:** headed columns including the source; a banded edge holds the banding's name or `tak`/`yes`.
+
+PRO100 and Tektonis marks say only whether an edge is banded; banding names and thicknesses are not carried, and PRO100 does not say which of two edges a single mark is.
+

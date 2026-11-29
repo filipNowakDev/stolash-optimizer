@@ -2,6 +2,7 @@ import type { Part } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
 import { formatNumber, materialName } from './format';
 import { MaterialInput } from './MaterialInput';
+import { ExportParts } from './ExportParts';
 import { describeEdges } from './tables';
 
 interface Props {
@@ -36,6 +37,9 @@ export function PartSelection({ locale, parts, sources, excluded, onChange, onMa
         </button>
         <span className="muted">
           {t(locale, 'parts.title', { n: parts.length - out.size, total: parts.length })}
+        </span>
+        <span className="ml-auto">
+          <ExportParts locale={locale} parts={parts.filter((_, i) => !out.has(i))} sources={sources} />
         </span>
       </div>
       <datalist id="materials">
