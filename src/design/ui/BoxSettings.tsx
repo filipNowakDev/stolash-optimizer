@@ -38,8 +38,9 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
         locale={locale}
         legs={params.legs}
         base={params.base}
-        onChange={({ legs, base }) =>
-          onChange({ ...box, ...setLegs(params, box.boards, legs, base) })
+        setback={params.plinthSetback}
+        onChange={({ legs = params.legs, base = params.base, plinthSetback = params.plinthSetback }) =>
+          onChange({ ...box, ...setLegs({ ...params, plinthSetback }, box.boards, legs, base) })
         }
       />
       <details open={errors.some((e) => e.field?.startsWith('T'))}>

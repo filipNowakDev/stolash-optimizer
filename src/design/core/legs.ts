@@ -2,7 +2,7 @@
 //
 // Box coordinates keep their origin at the underside of the box, so legs reach
 // below zero. They are bought, not cut.
-import type { Board } from './cabinet';
+import { sidesToFloor, type Base, type Board } from './cabinet';
 import { atBox, type CustomBoard, type CustomParams } from './custom';
 
 const LEG = 40;
@@ -13,8 +13,10 @@ const FRONT_INSET = 100;
 /** The widest span left between two pairs of legs. */
 const SPAN = 800;
 
-export function legsOf({ W, D, legs }: { W: number; D: number; legs: number }): Board[] {
-  if (!(legs > 0)) return [];
+export function legsOf(params: { W: number; D: number; legs: number; base: Base }): Board[] {
+  const { W, D, legs } = params;
+  // Sides that reach the floor stand instead of legs.
+  if (!(legs > 0) || sidesToFloor(params)) return [];
   const pairs = Math.max(2, Math.ceil((W - 2 * INSET) / SPAN) + 1);
   const rows = [INSET, Math.max(INSET, D - FRONT_INSET - LEG)];
   return Array.from({ length: pairs }, (_, i) => INSET + (i * (W - 2 * INSET - LEG)) / (pairs - 1))

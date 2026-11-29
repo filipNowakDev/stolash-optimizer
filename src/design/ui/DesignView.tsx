@@ -68,9 +68,10 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, pla
   const boxWidth = box.params.W;
   const legHeight = box.params.legs;
   const boxDepth = box.params.D;
+  const base = box.params.base;
   const legs = useMemo(
-    () => legsOf({ W: boxWidth, D: boxDepth, legs: legHeight }),
-    [boxWidth, boxDepth, legHeight],
+    () => legsOf({ W: boxWidth, D: boxDepth, legs: legHeight, base }),
+    [boxWidth, boxDepth, legHeight, base],
   );
   const shown = useMemo(
     () =>
@@ -136,7 +137,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, pla
   return (
     // Left: the box as a whole. Middle: what it looks like. Right: the element picked.
     <div
-      className={`grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] print:block ${custom ? 'xl:grid-cols-[19rem_minmax(0,1fr)_21rem]' : ''}`}
+      className={`grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] print:block ${custom ? 'lg:grid-rows-[auto_1fr] xl:grid-cols-[19rem_minmax(0,1fr)_21rem] xl:grid-rows-none' : ''}`}
     >
       <div className="flex flex-col gap-6 print:hidden">
         {placed ? (
@@ -209,7 +210,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, pla
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className={`flex min-w-0 flex-col gap-6 ${custom ? 'lg:row-span-2 xl:row-span-1' : ''}`}>
         {box.template === 'custom' && (
           <section className="card print:hidden">
             <Sketch

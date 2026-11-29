@@ -11,6 +11,7 @@ import {
   boxOverlaps,
   changeParameter,
   drop,
+  dropOnPlan,
   placedBoards,
   removeBox,
   removeParameter,
@@ -24,6 +25,7 @@ import { AddBoxDialog } from './AddBoxDialog';
 import { Elevation } from './Elevation';
 import { hardwareLines, namesFor } from './names';
 import { NumberInput } from './NumberInput';
+import { PlanView } from './PlanView';
 import { PlacedBoxPanel } from './PlacedBoxPanel';
 import { PlinthSettings } from './PlinthSettings';
 import { VIEW_HEIGHT } from './viewHeight';
@@ -43,6 +45,7 @@ export function CompositionView(props: Props) {
   const { locale, library, composition, onChange } = props;
   const [selected, setSelected] = useState<string | null>(null);
   const [hideFronts, setHideFronts] = useState(false);
+  const [from, setFrom] = useState<'front' | 'top'>('front');
 
   const resolved = useMemo(() => resolve(composition), [composition]);
   // A box without a name goes by its number.
@@ -108,7 +111,7 @@ export function CompositionView(props: Props) {
   };
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)_21rem] print:hidden">
+    <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-rows-none xl:grid-cols-[19rem_minmax(0,1fr)_21rem] print:hidden">
       <div className="flex flex-col gap-6">
         <section className="card" aria-label={t(locale, 'compose.title')}>
           <h2 className="font-semibold">{t(locale, 'compose.title')}</h2>
@@ -223,9 +226,20 @@ export function CompositionView(props: Props) {
         />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6 lg:row-span-2 xl:row-span-1">
         <section className="card">
           <div className="flex flex-wrap items-center gap-3">
+            {(['front', 'top'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === from}
+                className="btn aria-pressed:border-indigo-500 aria-pressed:bg-indigo-50"
+                onClick={() => setFrom(id)}
+              >
+                {t(locale, `sketch.${id}`)}
+              </button>
+            ))}
             <span className="muted">{t(locale, 'compose.hint')}</span>
             <label className="check ml-auto">
               <input
@@ -236,18 +250,32 @@ export function CompositionView(props: Props) {
               {t(locale, 'design.hideFronts')}
             </label>
           </div>
-          <Elevation
-            locale={locale}
-            composition={composition}
-            resolved={resolved}
-            names={names}
-            selected={selected}
-            clashing={clashing}
-            hideFronts={hideFronts}
-            plinth={composition.plinth?.sides.includes('front') ? plinth : []}
-            onSelect={setSelected}
-            onDrop={(id, x, y, snap) => onChange(drop(composition, id, x, y, snap))}
-          />
+          {from === 'front' ? (
+            <Elevation
+              locale={locale}
+              composition={composition}
+              resolved={resolved}
+              names={names}
+              selected={selected}
+              clashing={clashing}
+              hideFronts={hideFronts}
+              plinth={composition.plinth?.sides.includes('front') ? plinth : []}
+              onSelect={setSelected}
+              onDrop={(id, x, y, snap) => onChange(drop(composition, id, x, y, snap))}
+            />
+          ) : (
+            <PlanView
+              locale={locale}
+              composition={composition}
+              resolved={resolved}
+              names={names}
+              selected={selected}
+              clashing={clashing}
+              plinth={plinth}
+              onSelect={setSelected}
+              onDrop={(id, x, z, snap) => onChange(dropOnPlan(composition, id, x, z, snap))}
+            />
+          )}
           {clashes.length > 0 && (
             <p className="text-sm text-red-700">
               {t(locale, 'compose.overlap')}{' '}

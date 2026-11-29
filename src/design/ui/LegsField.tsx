@@ -7,17 +7,18 @@ interface Props {
   locale: Locale;
   legs: number;
   base: Base;
-  onChange: (change: { legs: number; base: Base }) => void;
+  setback: number;
+  onChange: (change: { legs?: number; base?: Base; plinthSetback?: number }) => void;
 }
 
-export function LegsField({ locale, legs, base, onChange }: Props) {
+export function LegsField({ locale, legs, base, setback, onChange }: Props) {
   return (
     <div className="col-span-full flex flex-col gap-2">
       <label className="check">
         <input
           type="checkbox"
           checked={legs > 0}
-          onChange={(event) => onChange({ legs: event.target.checked ? DEFAULT_LEGS : 0, base })}
+          onChange={(event) => onChange({ legs: event.target.checked ? DEFAULT_LEGS : 0 })}
         />
         {t(locale, 'design.onLegs')}
       </label>
@@ -28,7 +29,7 @@ export function LegsField({ locale, legs, base, onChange }: Props) {
             <select
               className="input w-full"
               value={base}
-              onChange={(event) => onChange({ legs, base: event.target.value as Base })}
+              onChange={(event) => onChange({ base: event.target.value as Base })}
             >
               {BASES.map((value) => (
                 <option key={value} value={value}>
@@ -42,8 +43,16 @@ export function LegsField({ locale, legs, base, onChange }: Props) {
             label={t(locale, 'design.legs')}
             value={legs}
             // Emptied on the way to another number, the legs stay as they were.
-            onChange={(value) => value > 0 && onChange({ legs: value, base })}
+            onChange={(value) => value > 0 && onChange({ legs: value })}
           />
+          {base === 'sides' && (
+            <NumberInput
+              locale={locale}
+              label={t(locale, 'design.plinthSetback')}
+              value={setback}
+              onChange={(plinthSetback) => onChange({ plinthSetback })}
+            />
+          )}
           <p className="muted">{t(locale, 'design.legsHint')}</p>
         </>
       )}

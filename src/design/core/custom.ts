@@ -14,6 +14,7 @@ import {
   type Face,
   type MaterialSlot,
   bodyOf,
+  ownPlinth,
   sidesToFloor,
 } from './cabinet';
 import type { Tilt } from './rotate';
@@ -73,7 +74,7 @@ export interface CustomBoard {
 /** The size of a box, its board thicknesses and the gaps its fillings leave. */
 export type CustomParams = Pick<
   CarcassParams,
-  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs' | 'base'
+  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs' | 'base' | 'plinthSetback'
 >;
 
 export const AXES: Axis[] = ['x', 'y', 'z'];
@@ -120,18 +121,45 @@ function bandedFaces(points: Point[], [u, w]: [Axis, Axis]): Face[] {
 }
 
 /**
- * Takes the outer sides that start at the underside of the box down to the floor.
- * The rest of the box, and all editing of it, goes on from the underside.
+ * Construction with a plinth: the outer sides run from the underside to the top,
+ * or on down to the floor with a plinth board between them and no legs, and the
+ * top and bottom fit between them. Editing goes on as before from the underside.
  */
-function extendSides(boards: Board[], { W, legs }: CustomParams) {
-  for (const board of boards) {
-    const { position: p, size: s } = board;
-    const outer = Math.abs(p.x) < 0.5 || Math.abs(p.x + s.x - W) < 0.5;
-    if (board.role !== 'side' || !outer || Math.abs(p.y) > 0.5 || board.points || board.tilt)
-      continue;
-    board.position = { ...p, y: -legs };
-    board.size = { ...s, y: s.y + legs };
+function onPlinth(boards: Board[], params: CustomParams) {
+  const { W, T, legs } = params;
+  const { H } = bodyOf(params);
+  const floor = sidesToFloor(params);
+  const outer = boards.filter(
+    ({ role, position: p, size: s, points, tilt }) =>
+      role === 'side' &&
+      (Math.abs(p.x) < 0.5 || Math.abs(p.x + s.x - W) < 0.5) &&
+      // Starting at the underside, or standing on the bottom.
+      p.y < T + 0.5 &&
+      !points &&
+      !tilt,
+  );
+  for (const side of outer) {
+    const reaches = side.position.y + side.size.y;
+    const top = reaches > H - T - 0.5 ? H : reaches;
+    const from = floor ? -legs : 0;
+    side.position = { ...side.position, y: from };
+    side.size = { ...side.size, y: top - from };
   }
+  for (const board of boards) {
+    if (!['bottom', 'top', 'rail'].includes(board.role) || board.points || board.tilt) continue;
+    for (const side of outer) {
+      const [from, to] = [board.position.x, board.position.x + board.size.x];
+      const [left, right] = [side.position.x, side.position.x + side.size.x];
+      // One that ran under or over a side now ends against it.
+      if (from < right - 0.5 && to > left + 0.5) {
+        const start = left < W / 2 ? right : from;
+        const end = left < W / 2 ? to : left;
+        board.position = { ...board.position, x: start };
+        board.size = { ...board.size, x: end - start };
+      }
+    }
+  }
+  if (floor) boards.push(ownPlinth(params));
 }
 
 /**
@@ -225,7 +253,7 @@ export function buildCustom(
       errors.push({ ...error.error, board: board.id });
     }
   }
-  if (sidesToFloor(params)) extendSides(boards, params);
+  if (params.legs > 0) onPlinth(boards, params);
   return { boards, errors, rects };
 }
 
@@ -344,7 +372,7 @@ export function removeBoard(
  */
 export function carcassBoards(p: CarcassParams): CustomBoard[] {
   const rear = p.D - carcassDepth(p);
-  const sidesThrough = p.joint === 'sidesThrough';
+  const sidesThrough = p.joint === 'sidesThrough' || p.legs > 0;
   const topId = p.topStyle === 'rails' ? 'rail-front' : 'top';
   const result: CustomBoard[] = [];
   const add = (
@@ -372,7 +400,7 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   const between = (clearance: number) =>
     span(atFace('side-left', 'max', clearance), atFace('side-right', 'min', -clearance));
   const flatX = sidesThrough ? between(0) : span(atBox(0), atBox(1));
-  add('bottom', 'bottom', 'y', 'x', ['+z'], { x: down ? between(0) : flatX, y: at(atBox(0)), z: depth });
+  add('bottom', 'bottom', 'y', 'x', ['+z'], { x: flatX, y: at(atBox(0)), z: depth });
   const top = at(atBox(1), 'minus');
   if (p.topStyle === 'panel') {
     add('top', 'top', 'y', 'x', ['+z'], { x: flatX, y: top, z: depth });

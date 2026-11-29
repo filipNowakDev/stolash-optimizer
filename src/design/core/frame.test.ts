@@ -4,8 +4,10 @@ import {
   addBox,
   boxOverlaps,
   detach,
+  dropOnPlan,
   newComposition,
   placedBoards,
+  planOf,
   resolve,
   setAngle,
   type Composition,
@@ -47,6 +49,20 @@ describe('turning a box', () => {
     expect(extent(door).x).toEqual([560, 578]);
   });
 
+  it('draws its plan inside the room it takes', () => {
+    for (const angle of [0, 90, 180, 270]) {
+      const [r] = resolve(setAngle(two(), 'a', angle));
+      const plan = planOf(r!);
+      for (const axis of ['x', 'z'] as const) {
+        const values = plan.map((p) => p[axis]);
+        expect([Math.min(...values), Math.max(...values)]).toEqual([
+          r!.position[axis],
+          r!.position[axis] + r!.size[axis],
+        ]);
+      }
+    }
+  });
+
   it('takes any angle, and wraps round', () => {
     expect(resolve(setAngle(two(), 'a', 45))[0]!.size.x).toBeCloseTo((600 + 560) / Math.SQRT2, 2);
     expect(setAngle(two(), 'a', -90).boxes[0]!.angle).toBe(270);
@@ -70,5 +86,24 @@ describe('turning a box', () => {
     // Facing right now, so set back from the right hand face.
     expect(extent(plinth!).x).toEqual([492, 510]);
     expect(extent(plinth!).z).toEqual([0, 600]);
+  });
+});
+
+describe('dragging about the floor', () => {
+  const at = (c: Composition) => resolve(c).map((r) => [r.position.x, r.position.z]);
+
+  it('catches on the wall and attaches to the side of a box', () => {
+    const apart = dropOnPlan(two(), 'b', 1500, 800, 30);
+    expect(apart.boxes[1]!.placement.kind).toBe('free');
+    const back = dropOnPlan(apart, 'b', 615, 12, 30);
+    expect(back.boxes[1]!.placement).toMatchObject({ kind: 'attached', to: 'a', side: '+x' });
+    expect(at(back)[1]).toEqual([600, 0]);
+  });
+
+  it('makes a corner of a turned box in front of another', () => {
+    const turned = setAngle(dropOnPlan(two(), 'b', 1500, 800, 30), 'b', 90);
+    const corner = dropOnPlan(turned, 'b', 8, 570, 30);
+    expect(at(corner)[1]).toEqual([0, 560]);
+    expect(boxOverlaps(resolve(corner))).toEqual([]);
   });
 });

@@ -24,10 +24,10 @@ const plinth = (composition: Composition, sides: PlinthSide[]) => {
 
 describe('legs', () => {
   it('adds pairs as the box gets wider, below the box', () => {
-    expect(legsOf({ W: 600, D: 560, legs: 0 })).toEqual([]);
-    expect(legsOf({ W: 600, D: 560, legs: 100 })).toHaveLength(4);
-    expect(legsOf({ W: 1200, D: 560, legs: 100 })).toHaveLength(6);
-    expect(legsOf({ W: 600, D: 560, legs: 100 })[0]!.position.y).toBe(-100);
+    expect(legsOf({ W: 600, D: 560, legs: 0, base: 'legs' })).toEqual([]);
+    expect(legsOf({ W: 600, D: 560, legs: 100, base: 'legs' })).toHaveLength(4);
+    expect(legsOf({ W: 1200, D: 560, legs: 100, base: 'legs' })).toHaveLength(6);
+    expect(legsOf({ W: 600, D: 560, legs: 100, base: 'legs' })[0]!.position.y).toBe(-100);
   });
 
   it('raises the box in a composition, and what is stacked on it', () => {
@@ -56,6 +56,41 @@ describe('legs', () => {
       // From the floor to the top of the box, 100 below the bottom panel.
       expect([find('side-left').position.y, find('side-left').size.y]).toEqual([-100, 720]);
       expect([find('bottom').position.x, find('bottom').size.x]).toEqual([18, 564]);
+      // A plinth board of its own, under the bottom, and no legs.
+      const own = find('own-plinth');
+      expect([own.position.x, own.size.x, own.position.y, own.size.y]).toEqual([18, 564, -100, 100]);
+      expect(legsOf(each.params)).toEqual([]);
+    }
+  });
+
+  it('sets its own plinth back as far as asked', () => {
+    const made = box() as CarcassBox;
+    const down = { ...made, params: { ...made.params, base: 'sides' as const, plinthSetback: 30 } };
+    const own = buildBox(down).boards!.find((b) => b.id === 'own-plinth')!;
+    expect(own.position.z + own.size.z).toBe(530);
+  });
+
+  it('fits sides to the floor round a bottom that ran under them', () => {
+    const made = box() as CarcassBox;
+    const through = toCustom({ ...made, params: { ...made.params, joint: 'topBottomThrough' } }, 'c');
+    const down = { ...through, params: { ...through.params, base: 'sides' as const } };
+    const boards = buildBox(down).boards!;
+    const find = (id: string) => boards.find((b) => b.id === id)!;
+    expect([find('side-left').position.y, find('side-left').size.y]).toEqual([-100, 720]);
+    expect([find('bottom').position.x, find('bottom').size.x]).toEqual([18, 564]);
+  });
+
+  it('keeps the top and bottom between the sides on legs, whatever the joint', () => {
+    const made = box() as CarcassBox;
+    const through = { ...made, params: { ...made.params, joint: 'topBottomThrough' as const } };
+    // Converted before the legs went on: the boards still say top and bottom run through.
+    const bare = toCustom({ ...through, params: { ...through.params, legs: 0 } }, 'c');
+    for (const each of [through, { ...bare, params: { ...bare.params, legs: 100 } }]) {
+      const boards = buildBox(each).boards!;
+      const find = (id: string) => boards.find((b) => b.id === id)!;
+      for (const id of ['top', 'bottom'])
+        expect([find(id).position.x, find(id).size.x]).toEqual([18, 564]);
+      expect([find('side-left').position.y, find('side-left').size.y]).toEqual([0, 620]);
     }
   });
 
@@ -106,15 +141,12 @@ describe('the plinth', () => {
     ]);
   });
 
-  it('sits between sides that reach the floor, with no ends', () => {
+  it('leaves boxes with sides to the floor to their own plinth', () => {
     const made = box();
     const down = { ...made, params: { ...made.params, base: 'sides' } } as Box;
-    expect(plinth(together(down), ['front', 'left']).map((p) => p.x)).toEqual([[18, 582]]);
+    expect(plinth(together(down), ['front', 'left'])).toEqual([]);
     // Beside one on legs: no end piece where they meet.
-    expect(plinth(together(down, box()), ['front', 'left']).map((p) => p.x)).toEqual([
-      [18, 582],
-      [650, 1200],
-    ]);
+    expect(plinth(together(down, box()), ['front', 'left']).map((p) => p.x)).toEqual([[600, 1200]]);
   });
 
   it('is cut into pieces that fit a sheet', () => {

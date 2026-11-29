@@ -123,6 +123,7 @@ export function CarcassForm({ locale, params, errors, drafts, onDrafts, onChange
               locale={locale}
               legs={params.legs}
               base={params.base}
+              setback={params.plinthSetback}
               onChange={(change) => onChange({ ...params, ...change })}
             />
           )}

@@ -25,8 +25,6 @@ interface Standing {
   position: { x: number; z: number };
   size: { x: number; z: number };
   legs: number;
-  /** Its sides reach the floor, and its plinth sits between them. */
-  between: boolean;
   box: ResolvedBox['box'];
 }
 
@@ -36,7 +34,6 @@ function facing({ box, position, frame, legs }: ResolvedBox): Standing {
     position: { x: at.x, z: at.z },
     size: { x: box.params.W, z: box.params.D },
     legs,
-    between: sidesToFloor(box.params),
     box,
   };
 }
@@ -61,7 +58,7 @@ function group(boxes: Standing[], joins: (last: Standing, next: Standing) => boo
  * The plinth's boards, where they stand in the composition. Each run of boxes
  * facing one way, touching side by side with legs of one height, gets its own;
  * along the front and back a run is broken again where the depth steps. A box
- * whose sides reach the floor has a plinth of its own between them, and no ends.
+ * whose sides reach the floor has its own plinth board, and gets none here.
  */
 export function plinthBoards(composition: Composition, resolved: ResolvedBox[]): Board[] {
   const { sides, setback, maxLength } = composition.plinth ?? NO_PLINTH;
@@ -103,7 +100,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
   };
 
   const angles = new Map<number, ResolvedBox[]>();
-  for (const r of onLegs(resolved)) {
+  for (const r of onLegs(resolved).filter((r) => !sidesToFloor(r.box.params))) {
     const turned = r.frame?.angle ?? 0;
     angles.set(turned, [...(angles.get(turned) ?? []), r]);
   }
@@ -112,8 +109,6 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
     return group(
       seen,
       (last, next) =>
-        !last.between &&
-        !next.between &&
         next.position.x <= end(last) + 1 &&
         same(last.legs, next.legs) &&
         // Turned boxes may line up across and still stand far apart.
@@ -127,26 +122,24 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
     const last = run.reduce((a, b) => (end(b) > end(a) ? b : a));
     const height = first.legs;
     const T = first.box.params.Tf;
-    const inside = first.between ? first.box.params.T : 0;
-    const left = first.position.x + inside;
-    const right = end(last) - inside;
-    /** Whether an end shows: not hidden against sides that reach the floor. */
-    const shows = (x: number, edge: (r: Standing) => number) =>
-      !first.between &&
-      !onLegs(resolved)
-        .filter((r) => (r.frame?.angle ?? 0) === turned)
-        .map(facing)
-        .some((r) => r.between && same(edge(r), x));
+    const left = first.position.x;
+    const right = end(last);
+    const floored = onLegs(resolved)
+      .filter((r) => (r.frame?.angle ?? 0) === turned && sidesToFloor(r.box.params))
+      .map(facing);
+    // An end against sides that reach the floor does not show.
+    const atLeft = has('left') && !floored.some((r) => same(end(r), left));
+    const atRight = has('right') && !floored.some((r) => same(r.position.x, right));
 
     for (const side of ['front', 'back'] as const) {
       if (!has(side)) continue;
       const face = side === 'front' ? front : back;
       const stretches = group(run, (a, b) => same(face(a), face(b)));
       stretches.forEach((stretch, i) => {
-        const from = i === 0 ? left + (!inside && has('left') ? setback : 0) : stretch[0]!.position.x;
+        const from = i === 0 ? left + (atLeft ? setback : 0) : stretch[0]!.position.x;
         const to =
           i === stretches.length - 1
-            ? right - (!inside && has('right') ? setback : 0)
+            ? right - (atRight ? setback : 0)
             : stretches[i + 1]![0]!.position.x;
         const z = side === 'front' ? face(stretch[0]!) - setback - T : face(stretch[0]!) + setback;
         add('x', from, to, z, height, T);
@@ -157,8 +150,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
       ['left', first, left + setback],
       ['right', last, right - setback - T],
     ] as const) {
-      if (!has(side) || !shows(side === 'left' ? left : right, side === 'left' ? end : (r) => r.position.x))
-        continue;
+      if (side === 'left' ? !atLeft : !atRight) continue;
       add(
         'z',
         back(box) + (has('back') ? setback + T : 0),

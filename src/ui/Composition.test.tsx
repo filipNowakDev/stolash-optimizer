@@ -51,7 +51,7 @@ describe('Composition', () => {
   it('puts a plinth over the legs of the boxes standing together', () => {
     open();
     click('Design');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Legs and plinth' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Plinth' }));
     expect(screen.getByText(/4 × adjustable leg, 100 mm/)).toBeTruthy();
     click('Composition');
     add('New box');
@@ -71,6 +71,22 @@ describe('Composition', () => {
     expect(saved().boxes[0].angle).toBe(37);
     click('Duplicate');
     expect(saved().boxes[1].angle).toBe(37);
+  });
+
+  it('moves a box about the floor in the view from above', () => {
+    open();
+    add('New box');
+    add('New box');
+    click('From above');
+    const second = saved().boxes[1].id;
+    const box = screen.getByTestId(`plan-${second}`);
+    const plan = screen.getByRole('group', { name: 'The composition seen from above' });
+    const at = (clientX: number, clientY: number) => ({ bubbles: true, clientX, clientY });
+    // Away from its neighbour and out from the wall.
+    fireEvent(box, new MouseEvent('pointerdown', at(0, 0)));
+    fireEvent(plan, new MouseEvent('pointermove', at(500, 900)));
+    fireEvent(plan, new MouseEvent('pointerup', at(500, 900)));
+    expect(saved().boxes[1].placement).toEqual({ kind: 'free', position: { x: 1100, y: 0, z: 900 } });
   });
 
   it('changes many boxes through one parameter', () => {

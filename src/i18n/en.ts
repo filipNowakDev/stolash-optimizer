@@ -560,12 +560,13 @@ export const en = {
   'fixed.hung.side': 'On the cabinet side',
   'fixed.add': 'Add',
   'design.cornerHinges': 'Blum CLIP top BLUMOTION 95° blind corner hinges (79B9550), for doors: {n}',
-  'design.legs': 'Leg height, mm',
-  'design.onLegs': 'Legs and plinth',
-  'design.base': 'Under the bottom',
-  'design.base.legs': 'Sides end at the bottom, on legs',
-  'design.base.sides': 'Sides extended to the floor',
-  'design.legsHint': 'Part of the box height. The plinth is as tall as the legs and is added in the composition.',
+  'design.legs': 'Plinth height, mm',
+  'design.onLegs': 'Plinth',
+  'design.base': 'Construction below the bottom',
+  'design.base.legs': 'Adjustable legs',
+  'design.base.sides': 'Sides to the floor, no legs',
+  'design.plinthSetback': 'Plinth set back from the front, mm',
+  'design.legsHint': 'Part of the box height. The sides are outermost, with the top and bottom between them. With legs, the plinth is added in the composition; with sides to the floor, it is part of the box.',
   'design.role.leg': 'Leg',
   'design.role.plinth': 'Plinth',
   'hw.leg': 'adjustable leg, {h} mm',
@@ -581,6 +582,8 @@ export const en = {
   'compose.angle': 'Turned, degrees',
   'compose.turnBy': 'Turn by {n}°',
   'compose.angleHint': 'About the vertical; a positive angle turns the front to the right.',
+  'compose.plan': 'The composition seen from above',
+  'compose.wall': 'wall',
 };
 
 export type MessageId = keyof typeof en;

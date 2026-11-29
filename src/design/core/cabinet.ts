@@ -97,6 +97,8 @@ export interface CarcassParams {
   legs: number;
   /** With legs: whether the sides end at the bottom or reach the floor. */
   base: Base;
+  /** With sides to the floor: from the front of the box to the front of the plinth. */
+  plinthSetback: number;
 }
 
 export type NumericParam = {
@@ -133,6 +135,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   blindMount: 'flush',
   legs: 0,
   base: 'legs',
+  plinthSetback: 50,
 };
 
 export const BASES = ['legs', 'sides'] as const;
@@ -140,6 +143,30 @@ export type Base = (typeof BASES)[number];
 
 /** Sides running down past the bottom to the floor, with the plinth between them. */
 export const sidesToFloor = (p: { legs: number; base: Base }) => p.legs > 0 && p.base === 'sides';
+
+/** The plinth board between sides that reach the floor. */
+export const ownPlinth = ({
+  W,
+  D,
+  T,
+  legs,
+  plinthSetback,
+}: {
+  W: number;
+  D: number;
+  T: number;
+  legs: number;
+  plinthSetback: number;
+}): Board => ({
+  id: 'own-plinth',
+  role: 'plinth',
+  material: 'carcass',
+  position: { x: T, y: -legs, z: D - plinthSetback - T },
+  size: { x: W - 2 * T, y: legs, z: T },
+  thicknessAxis: 'z',
+  grainAxis: 'x',
+  banded: [],
+});
 
 /** As tall as the legs the plinth is made to cover. */
 export const DEFAULT_LEGS = 100;
@@ -241,7 +268,8 @@ function boards(p: CarcassParams): Board[] {
       banded,
     });
 
-  const sidesThrough = p.joint === 'sidesThrough';
+  // With a plinth the sides are always outermost, the top and bottom between them.
+  const sidesThrough = p.joint === 'sidesThrough' || p.legs > 0;
   const down = sidesToFloor(p);
   const sideY = down ? -p.legs : sidesThrough ? 0 : T;
   const sideH = (sidesThrough ? H : H - T) - sideY;
@@ -250,10 +278,7 @@ function boards(p: CarcassParams): Board[] {
 
   const flatX = sidesThrough ? T : 0;
   const flatW = sidesThrough ? W - 2 * T : W;
-  // Sides that reach the floor have the bottom between them.
-  add('bottom', 'bottom', [down ? T : flatX, 0, rear], [down ? W - 2 * T : flatW, T, Dc], 'y', 'x', [
-    '+z',
-  ]);
+  add('bottom', 'bottom', [flatX, 0, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
   if (p.topStyle === 'panel') {
     add('top', 'top', [flatX, H - T, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
   } else {
@@ -299,6 +324,8 @@ function boards(p: CarcassParams): Board[] {
       'back',
     );
   }
+
+  if (down) result.push(ownPlinth(p));
 
   const inset = p.doorMount === 'inset';
   const frame = inset ? T : 0;

@@ -187,8 +187,8 @@ export function placedBoards(resolved: ResolvedBox[]): Board[] {
 }
 
 /** Where a box stands on the floor plan. */
-const plan = ({ box, position, frame }: ResolvedBox) =>
-  corners(box.params.W, box.params.D, frame?.angle ?? 0).map((corner) =>
+export const planOf = ({ box, position, frame }: ResolvedBox) =>
+  corners(box.params.W, box.params.D, 0).map((corner) =>
     toWorld(corner, frame ?? { angle: 0, offset: position }),
   );
 
@@ -201,7 +201,7 @@ export function boxOverlaps(resolved: ResolvedBox[]): [string, string][] {
         (b) =>
           Math.min(a.position.y + a.size.y, b.position.y + b.size.y) -
             Math.max(a.position.y, b.position.y) >
-            1e-6 && plansOverlap(plan(a), plan(b)),
+            1e-6 && plansOverlap(planOf(a), planOf(b)),
       )
       .map((b): [string, string] => [a.placed.id, b.placed.id]),
   );
@@ -375,6 +375,88 @@ export function drop(
     y: Math.abs(y) <= snap ? 0 : Math.round(y),
     z: own.position.z,
   });
+}
+
+/**
+ * Where a box dragged about the floor to `x`, `z` comes to rest. Its faces catch
+ * on the wall and on other boxes within `snap`. Against the side of one it is
+ * attached to it; a stacked box stays on its support while still over it.
+ */
+export function dropOnPlan(
+  composition: Composition,
+  id: string,
+  x: number,
+  z: number,
+  snap: number,
+): Composition {
+  const resolved = resolve(composition);
+  const own = resolved.find((r) => r.placed.id === id);
+  if (!own) return composition;
+  const excluded = followers(composition, id);
+  const others = resolved.filter((r) => !excluded.has(r.placed.id));
+  const { x: w, z: d } = own.size;
+
+  /** The closest of the places within reach, or where it was let go. */
+  const caught = (at: number, places: number[]) => {
+    const near = places
+      .filter((p) => Math.abs(p - at) <= snap)
+      .sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+    return near[0] ?? Math.round(at);
+  };
+  /** Only boxes somewhere near across the other direction count. */
+  const beside = (axis: 'x' | 'z', from: number, length: number) =>
+    others.filter(
+      (r) =>
+        from < r.position[axis] + r.size[axis] + snap && from + length > r.position[axis] - snap,
+    );
+  const places = (axis: 'x' | 'z', length: number, near: ResolvedBox[]) => [
+    0,
+    ...near.flatMap(({ position: p, size: s }) => [
+      p[axis] + s[axis],
+      p[axis] - length,
+      p[axis],
+      p[axis] + s[axis] - length,
+    ]),
+  ];
+  const at = {
+    x: caught(x, places('x', w, beside('z', z, d))),
+    z: caught(z, places('z', d, beside('x', x, w))),
+  };
+
+  const over = (r: ResolvedBox, axis: 'x' | 'z', length: number) =>
+    Math.min(at[axis] + length, r.position[axis] + r.size[axis]) -
+      Math.max(at[axis], r.position[axis]) >
+    0.5;
+  const shifted = (to: ResolvedBox) => ({
+    y: own.position.y - to.position.y,
+    z: at.z - to.position.z,
+  });
+
+  const { placement } = own.placed;
+  if (placement.kind === 'attached' && placement.side.endsWith('y')) {
+    const support = others.find((r) => r.placed.id === placement.to);
+    if (support && over(support, 'x', w) && over(support, 'z', d))
+      return attach(composition, id, placement.to, placement.side, {
+        x: at.x - support.position.x,
+        y: placement.offset.y,
+        z: at.z - support.position.z,
+      });
+  }
+  for (const other of others) {
+    const level =
+      own.position.y < other.position.y + other.size.y &&
+      own.position.y + own.size.y > other.position.y;
+    if (!level || !over(other, 'z', d)) continue;
+    const side =
+      Math.abs(at.x - (other.position.x + other.size.x)) < 0.5
+        ? '+x'
+        : Math.abs(at.x + w - other.position.x) < 0.5
+          ? '-x'
+          : null;
+    if (side)
+      return attach(composition, id, other.placed.id, side, { x: 0, ...shifted(other) });
+  }
+  return detach(composition, id, { x: at.x, y: own.position.y, z: at.z });
 }
 
 export function addParameter(
