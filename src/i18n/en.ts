@@ -495,6 +495,11 @@ export const en = {
   'fill.innerFront': 'Internal front',
   'fill.innerFront.rail': 'With a rail',
   'fill.innerFront.full': 'Full front (glass)',
+  'panel.gaps': 'Gaps',
+  'gap.reveal': 'Round the fronts',
+  'gap.doorGap': 'Between fronts',
+  'gap.shelfClearance': 'Beside removable shelves',
+  'gap.shelfSetback': 'Shelf setback from front',
 };
 
 export type MessageId = keyof typeof en;

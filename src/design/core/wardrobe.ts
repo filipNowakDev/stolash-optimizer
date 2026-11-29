@@ -133,7 +133,18 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
     id,
     name: '',
     template: 'custom',
-    params: { W: 1200, H: 2200, D: 600, T, Tf, Tb },
+    params: {
+      W: 1200,
+      H: 2200,
+      D: 600,
+      T,
+      Tf,
+      Tb,
+      reveal,
+      doorGap,
+      shelfClearance,
+      shelfSetback: SHELF_SETBACK,
+    },
     boards,
   };
 }

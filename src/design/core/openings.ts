@@ -3,7 +3,7 @@
 //
 // A slot is a compartment, or the part of one that a single drawer front covers.
 // A door over drawers makes them inner drawers: their own fronts go.
-import { FACTORY_CABINET, type Board } from './cabinet';
+import type { Board } from './cabinet';
 import {
   compartmentAt,
   deleteBoard,
@@ -15,8 +15,6 @@ import {
 import type { MerivoboxHeight } from './blum';
 import { withInnerFront } from './innerFront';
 import { atBox, buildCustom, type CustomBoard, type CustomParams, type End, type Ref } from './custom';
-
-const GAP = FACTORY_CABINET.doorGap;
 
 export interface Slot {
   field: Compartment;
@@ -147,7 +145,7 @@ export function addDoorsOver(
         ? { bottom: slot.field.bottom, top: slot.field.top }
         : { left: slot.field.left, right: slot.field.right }),
     };
-    return doorEdge(boards, field, key);
+    return doorEdge(params, boards, field, key);
   };
   const [left, right, bottom, top] = (['left', 'right', 'bottom', 'top'] as const).map(edge) as [
     Ref,
@@ -174,8 +172,8 @@ export function addDoorsOver(
     count === 1
       ? [[left, right, undefined]]
       : [
-          [left, placed(params, 'x', middle - GAP / 2, middle), 'left'],
-          [placed(params, 'x', middle + GAP / 2, middle), right, 'right'],
+          [left, placed(params, 'x', middle - params.doorGap / 2, middle), 'left'],
+          [placed(params, 'x', middle + params.doorGap / 2, middle), right, 'right'],
         ];
   return [
     ...kept,

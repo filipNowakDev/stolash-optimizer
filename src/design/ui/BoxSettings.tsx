@@ -2,6 +2,7 @@
 import { t, type Locale } from '../../i18n';
 import type { CustomBox } from '../core/box';
 import type { CustomError, CustomParams } from '../core/custom';
+import { GAP_FIELDS, setGaps } from '../core/gaps';
 import { NumberInput } from './NumberInput';
 
 interface Props {
@@ -35,6 +36,25 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
           {t(locale, 'panel.thickness')}: {params.T} / {params.Tf} / {params.Tb}
         </summary>
         <div className="mt-2 grid grid-cols-3 items-end gap-3">{fields(['T', 'Tf', 'Tb'])}</div>
+      </details>
+      <details>
+        <summary className="muted cursor-pointer">
+          {t(locale, 'panel.gaps')}: {params.reveal} / {params.doorGap}
+        </summary>
+        <div className="mt-2 grid grid-cols-2 items-end gap-3">
+          {GAP_FIELDS.map((field) => (
+            <NumberInput
+              key={`${box.id}:${field}`}
+              locale={locale}
+              label={t(locale, `gap.${field}`)}
+              value={params[field]}
+              // Fronts and shelves already there move with it.
+              onChange={(value) =>
+                onChange({ ...box, ...setGaps(params, box.boards, field, value) })
+              }
+            />
+          ))}
+        </div>
       </details>
     </>
   );

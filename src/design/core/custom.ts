@@ -64,7 +64,11 @@ export interface CustomBoard {
   item?: 'frontPiece' | 'frontPieceGroove' | 'gallery' | 'glass';
 }
 
-export type CustomParams = Pick<CarcassParams, 'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb'>;
+/** The size of a box, its board thicknesses and the gaps its fillings leave. */
+export type CustomParams = Pick<
+  CarcassParams,
+  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback'
+>;
 
 export const AXES: Axis[] = ['x', 'y', 'z'];
 const SIZE_OF = { x: 'W', y: 'H', z: 'D' } as const;

@@ -561,6 +561,21 @@ describe('Design view', () => {
     expect([dividers(), value('Width')]).toEqual([0, '309']);
   });
 
+  it('changes the gaps between fronts', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    click('Two doors');
+    expect(screen.getByRole('cell', { name: '296.5' })).toBeTruthy();
+    type('Between fronts', '5');
+    expect(screen.getByRole('cell', { name: '295.5' })).toBeTruthy();
+    type('Round the fronts', '4');
+    expect(screen.getByRole('cell', { name: '293.5' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '712' })).toBeTruthy();
+  });
+
   it('chooses how the back of a custom box is fitted', () => {
     open();
     click('New cabinet to divide');

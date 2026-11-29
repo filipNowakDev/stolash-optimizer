@@ -497,4 +497,9 @@ export const pl: Record<MessageId, string> = {
   'fill.innerFront': 'Front wewnętrzny',
   'fill.innerFront.rail': 'Z relingiem',
   'fill.innerFront.full': 'Pełny front (szkło)',
+  'panel.gaps': 'Szczeliny',
+  'gap.reveal': 'Wokół frontów',
+  'gap.doorGap': 'Między frontami',
+  'gap.shelfClearance': 'Luz półek ruchomych',
+  'gap.shelfSetback': 'Cofnięcie półek od przodu',
 };

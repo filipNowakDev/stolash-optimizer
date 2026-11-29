@@ -283,6 +283,10 @@ Rotating a custom board:
 - The drawing board and the 3D view fit the window together. Doors can be hidden from the drawing board, for both views.
 - A new shelf spans the widest bay between the uprights at its height.
 
+### Gaps
+
+A custom box has four gap settings, kept with it: round the fronts (default 2), between fronts (3), beside removable shelves (1 each side) and shelf setback from the front (20). The parametric box has the same numbers under Fronts and Shelves. Changing one moves the fronts or shelves already there and is used for new ones: an edge at the outside of the box follows the first, an edge facing another front or a shared board follows the second (half each side). A front edge set flush on purpose stays flush. Values from 0 to 50. Drawer box clearances are not settings.
+
 ### Back styles
 
 For the parametric box and for custom boxes (box settings):

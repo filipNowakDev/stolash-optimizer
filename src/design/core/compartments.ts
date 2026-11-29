@@ -3,7 +3,7 @@
 //
 // Nothing about compartments is stored: they are the gaps between the uprights and
 // the flat boards, so any custom box has them, however it was made.
-import { FACTORY_CABINET, type Axis, type Board } from './cabinet';
+import type { Axis, Board } from './cabinet';
 import {
   atBox,
   atFace,
@@ -34,12 +34,6 @@ export interface Compartment {
 
 type Along = 'x' | 'y';
 
-const {
-  reveal: REVEAL,
-  doorGap: GAP,
-  shelfSetback: SETBACK,
-  shelfClearance: CLEARANCE,
-} = FACTORY_CABINET;
 const SIZE_OF = { x: 'W', y: 'H', z: 'D' } as const;
 
 const start = (b: Board, k: Axis) => b.position[k];
@@ -133,6 +127,7 @@ const behind = (custom: CustomBoard[]): Ref => {
 
 /** A shelf or divider filling a compartment from side to side, its face at `face`. */
 function wall(
+  params: CustomParams,
   custom: CustomBoard[],
   field: Compartment,
   axis: Along,
@@ -156,7 +151,7 @@ function wall(
     axes: {
       x: axis === 'x' ? own : span,
       y: axis === 'x' ? span : own,
-      z: { from: behind(custom), to: atBox(1, axis === 'x' ? 0 : -SETBACK) },
+      z: { from: behind(custom), to: atBox(1, axis === 'x' ? 0 : -params.shelfSetback) },
     },
   };
 }
@@ -184,7 +179,7 @@ export function split(
       ? middle
       : Math.min(high.at - half, Math.max(low.at + half, Math.round(at)));
   const face = placed(params, axis, centre - half, centre);
-  const added = wall(custom, field, axis, face, id, name);
+  const added = wall(params, custom, field, axis, face, id, name);
   const inside = new Set(shelvesIn(buildCustom(params, custom).boards, field));
   const kept = custom.flatMap((board) => {
     if (!inside.has(board.id)) return [board];
@@ -197,11 +192,11 @@ export function split(
     if ('at' in placing) return [board];
     // An upright through a removable shelf leaves one on each side of it.
     return [
-      { ...board, axes: { ...board.axes, x: { from: placing.from, to: atFace(id, 'min', -CLEARANCE) } } },
+      { ...board, axes: { ...board.axes, x: { from: placing.from, to: atFace(id, 'min', -params.shelfClearance) } } },
       {
         ...board,
         id: `${board.id}-${id}`,
-        axes: { ...board.axes, x: { from: atFace(id, 'max', CLEARANCE), to: placing.to } },
+        axes: { ...board.axes, x: { from: atFace(id, 'max', params.shelfClearance), to: placing.to } },
       },
     ];
   });
@@ -238,16 +233,20 @@ export function addShelves(
   const shelves = Array.from({ length: count }, (_, i): CustomBoard => {
     const y = field.bottom.at + space * (i + 1) + params.T * i;
     const face = placed(params, 'y', y, y + params.T / 2);
-    const shelf = wall(custom, field, 'y', face, newId(), undefined);
-    return setRemovable(shelf, true);
+    const shelf = wall(params, custom, field, 'y', face, newId(), undefined);
+    return setRemovable(shelf, true, params.shelfClearance);
   });
   return [...custom, ...shelves];
 }
 
 /** Makes a shelf removable or fixed, giving or taking its clearance at the sides. */
-export function setRemovable(board: CustomBoard, removable: boolean): CustomBoard {
+export function setRemovable(
+  board: CustomBoard,
+  removable: boolean,
+  clearance: number,
+): CustomBoard {
   if (!!board.removable === removable) return board;
-  const by = removable ? CLEARANCE : -CLEARANCE;
+  const by = removable ? clearance : -clearance;
   const move = (value: End, offset: number): End =>
     isLength(value) ? value : { ...value, offset: value.offset + offset };
   const placing = board.axes.x;
@@ -396,15 +395,20 @@ export function resize(
  * Where a door over this edge ends. The outermost board is covered whole; one
  * with another compartment beyond is shared, half to each.
  */
-export function doorEdge(boards: Board[], field: Compartment, side: keyof Compartment): Ref {
+export function doorEdge(
+  params: CustomParams,
+  boards: Board[],
+  field: Compartment,
+  side: keyof Compartment,
+): Ref {
   const axis: Along = side === 'left' || side === 'right' ? 'x' : 'y';
   const low = side === 'left' || side === 'bottom';
   const { board } = field[side];
   const inward = low ? 1 : -1;
-  if (!board) return atBox(low ? 0 : 1, inward * REVEAL);
+  if (!board) return atBox(low ? 0 : 1, inward * params.reveal);
   return isShared(boards, field, side)
-    ? atFace(board.id, low ? 'max' : 'min', -inward * (board.size[axis] / 2 - GAP / 2))
-    : atFace(board.id, low ? 'min' : 'max', inward * REVEAL);
+    ? atFace(board.id, low ? 'max' : 'min', -inward * (board.size[axis] / 2 - params.doorGap / 2))
+    : atFace(board.id, low ? 'min' : 'max', inward * params.reveal);
 }
 
 /**

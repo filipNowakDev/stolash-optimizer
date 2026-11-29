@@ -36,13 +36,17 @@ export const newCornerBox = (id: string): CarcassBox => ({
   params: { ...FACTORY_CABINET, W: 1100, blind: 'left', blindWidth: 600 },
 });
 
-const outline = ({ W, H, D, T, Tf, Tb }: CarcassParams | CustomParams): CustomParams => ({
-  W,
-  H,
-  D,
-  T,
-  Tf,
-  Tb,
+const outline = (p: CarcassParams | CustomParams): CustomParams => ({
+  W: p.W,
+  H: p.H,
+  D: p.D,
+  T: p.T,
+  Tf: p.Tf,
+  Tb: p.Tb,
+  reveal: p.reveal,
+  doorGap: p.doorGap,
+  shelfClearance: p.shelfClearance,
+  shelfSetback: p.shelfSetback,
 });
 
 export const newCustomBox = (id: string): CustomBox => ({

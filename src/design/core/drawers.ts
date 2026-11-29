@@ -3,7 +3,7 @@
 // Either a box of carcass board on side mounted ball-bearing runners with a thin
 // bottom fixed underneath, or Blum MERIVOBOX metal sides with a wooden base and
 // back. Both behind an overlaid front.
-import { FACTORY_CABINET, type Axis, type BoardRole, type Face, type MaterialSlot } from './cabinet';
+import { type Axis, type BoardRole, type Face, type MaterialSlot } from './cabinet';
 import { MERIVOBOX, merivoboxName, type MerivoboxHeight } from './blum';
 import { doorEdge, doorsOn, placed, shelvesIn, type Compartment } from './compartments';
 import { drawersIn } from './openings';
@@ -59,7 +59,7 @@ export function addDrawers(
   const without = () => custom.filter((b) => !(b.drawer && there.has(b.drawer)));
   if (count === 0) return there.size > 0 ? without() : custom;
   const { T, Tb } = params;
-  const gap = FACTORY_CABINET.doorGap;
+  const gap = params.doorGap;
   const back = custom.find((b) => b.role === 'back' && !b.tilt);
   const rear = boards.find((b) => b.id === back?.id);
   const metal = system === 'board' ? null : MERIVOBOX.heights[system];
@@ -77,7 +77,7 @@ export function addDrawers(
 
   // Where the outermost fronts start and stop, as for a door.
   const edges = (['left', 'right', 'bottom', 'top'] as const).map((side) =>
-    doorEdge(boards, field, side),
+    doorEdge(params, boards, field, side),
   ) as [Ref, Ref, Ref, Ref];
   const [left, right, bottom, top] = edges;
   const value = (ref: Ref, axis: Axis) => {
