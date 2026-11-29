@@ -3,7 +3,7 @@
 // shop's own cuts and the parts inside the strips are left out.
 import { useId } from 'react';
 import { WHOLE, type Board } from '../core/boards';
-import type { BoardType } from '../core/boardTypes';
+import type { BoardType, Ordered as OrderedResult } from '../core/boardTypes';
 import type { Result } from '../core/job';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
@@ -17,7 +17,7 @@ interface Props {
   locale: Locale;
   settings: Settings;
   /** With what is ordered only. */
-  result: Result;
+  result: OrderedResult;
   types: BoardType[];
   selfCut: string[];
 }
@@ -148,10 +148,8 @@ function Legend({ locale }: { locale: Locale }) {
 
 export function WholesalerSheet({ locale, settings, result, types, selfCut }: Props) {
   const cut = types.filter((type) => !selfCut.includes(type.key) && type.boards.length > 0);
-  const whole = types.filter((type) => selfCut.includes(type.key) && type.boards.length > 0);
   const order = buildTable('order', result, settings, locale);
   const elements = elementTable(locale, result);
-  const size = `${formatNumber(locale, settings.maxLength, 1)} × ${formatNumber(locale, settings.maxWidth, 1)}`;
 
   return (
     <div className="flex flex-col gap-4" data-testid="wholesaler">
@@ -166,18 +164,6 @@ export function WholesalerSheet({ locale, settings, result, types, selfCut }: Pr
         <section aria-label={t(locale, 'wholesaler.elements')} className="break-inside-avoid overflow-x-auto">
           <h3 className="font-semibold">{t(locale, 'wholesaler.elements')}</h3>
           <DataTable locale={locale} table={elements} />
-        </section>
-      )}
-      {whole.length > 0 && (
-        <section aria-label={t(locale, 'wholesaler.whole')} className="break-inside-avoid">
-          <h3 className="font-semibold">{t(locale, 'wholesaler.whole')}</h3>
-          <ul className="list-disc pl-5 text-sm">
-            {whole.map((type) => (
-              <li key={type.key}>
-                {typeName(locale, type)}, {size} mm: {t(locale, 'report.count', { n: type.boards.length })}
-              </li>
-            ))}
-          </ul>
         </section>
       )}
       {cut.map((type) => {

@@ -687,7 +687,7 @@ A banded strip is banded along its whole length, so drawings mark the banding fr
 
 Cut maps are grouped by board type (material and thickness), by material name and the thicker first, each group under a heading and numbered by itself. A last tab and print section, "Order by board", says in words for each type what is ordered: strips with their banding, elements cut to size, ends to band after cutting and anything left uncovered, with a button to copy it as text.
 
-Each type is ordered cut by default. One unticked is bought as whole boards and cut in the shop: its strips and elements leave the order tables, their exports and the strip drawings, the report asks for whole boards, and its cut maps show every cut as the shop's. The choice is not stored.
+Each type is ordered cut by default. One unticked is bought as whole boards and cut in the shop: its strips and elements leave the order tables, their exports and the strip drawings, the order table and its exports ask instead for that many whole boards of the board's size, the report does the same, and its cut maps show every cut as the shop's. The choice is not stored.
 
 Adding to and removing from the job is confirmed by a message at the top of the window naming what changed; what was added is marked in the list of sources, and a removal can be undone from the message.
 

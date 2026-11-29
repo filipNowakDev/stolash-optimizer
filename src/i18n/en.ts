@@ -850,14 +850,15 @@ export const en = {
   'print.forShop': 'Print for me',
   'print.forWholesaler': 'Print for the wholesaler',
   'wholesaler.title': 'Order for the wholesaler',
-  'wholesaler.strips': 'Strips to cut and band',
+  'wholesaler.strips': 'Strips and boards to order',
   'wholesaler.elements': 'Elements to cut to size and band',
-  'wholesaler.whole': 'Whole boards, uncut',
   'wholesaler.cuts': 'Cuts',
   'wholesaler.strip': 'strip',
   'wholesaler.double': 'double strip',
   'wholesaler.rest': 'Remainder',
   'plinth.material': 'Plinth material',
+  'order.wholeBoard': 'whole board, uncut',
+  'group.whole': 'Whole boards, uncut',
 };
 
 export type MessageId = keyof typeof en;

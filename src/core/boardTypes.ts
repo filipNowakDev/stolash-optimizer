@@ -55,16 +55,30 @@ export function boardTypes(result: Result): BoardType[] {
   );
 }
 
+/** Boards of one type wanted as they come, uncut. */
+export interface WholeBoards {
+  material: string;
+  thickness: number | null;
+  count: number;
+}
+
+/** A result as it is ordered. */
+export type Ordered = Result & { wholeBoards?: WholeBoards[] };
+
 /**
  * What is left to order cut once some types are bought as whole boards: no strips
  * of theirs and no elements cut to size. What nothing covers stays listed.
  */
-export function orderedOnly(result: Result, selfCut: string[]): Result {
+export function orderedOnly(result: Result, selfCut: string[]): Ordered {
   if (selfCut.length === 0) return result;
   const ordered = (item: { material: string; thickness: number | null }) =>
     !selfCut.includes(typeKey(item.material, item.thickness));
+  const wholeBoards = boardTypes(result)
+    .filter((type) => selfCut.includes(type.key) && type.boards.length > 0)
+    .map(({ material, thickness, boards }) => ({ material, thickness, count: boards.length }));
   return {
     ...result,
+    wholeBoards,
     rows: result.rows.filter(ordered),
     exceptions: result.exceptions.filter((e) => !WHOLE.includes(e.reason) || ordered(e.part)),
   };

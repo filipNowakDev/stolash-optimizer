@@ -1,5 +1,5 @@
 // Result tables, shared by the screen and every export.
-import type { Result } from '../core/job';
+import type { Ordered } from '../core/boardTypes';
 import { bandedSides, compareRows } from '../core/order';
 import type { Edge, Part, Settings } from '../core/types';
 import { t, type Locale, type MessageId } from '../i18n';
@@ -29,7 +29,7 @@ export function describeEdges(locale: Locale, part: Part): string {
 
 export function buildTable(
   id: TableId,
-  result: Result,
+  result: Ordered,
   settings: Settings,
   locale: Locale,
 ): Table {
@@ -38,18 +38,22 @@ export function buildTable(
 
   if (id === 'order') {
     const sorted = [...result.rows].sort(compareRows);
+    const whole = result.wholeBoards ?? [];
     return {
       sheet,
       headers: headers(
         'column.quantity', 'column.length', 'column.width', 'column.thickness',
         'column.material', 'column.edgeL1', 'column.edgeL2', 'column.remarks',
       ),
-      groups: sorted.flatMap((row, at) =>
-        at > 0 && bandedSides(sorted[at - 1]!) === bandedSides(row)
-          ? []
-          : [{ at, title: t(locale, `group.banded${bandedSides(row)}`) }],
-      ),
-      rows: sorted.map((row) => [
+      groups: [
+        ...sorted.flatMap((row, at) =>
+          at > 0 && bandedSides(sorted[at - 1]!) === bandedSides(row)
+            ? []
+            : [{ at, title: t(locale, `group.banded${bandedSides(row)}`) }],
+        ),
+        ...(whole.length > 0 ? [{ at: sorted.length, title: t(locale, 'group.whole') }] : []),
+      ],
+      rows: [...sorted.map((row) => [
         row.quantity,
         row.length,
         row.width,
@@ -59,6 +63,17 @@ export function buildTable(
         edgeName(locale, settings, row.edgeL2),
         row.flags.map((flag) => t(locale, `flag.${flag}`)).join(', '),
       ]),
+      // The boards cut in the shop are bought as they come.
+      ...whole.map((board): Cell[] => [
+        board.count,
+        settings.maxLength,
+        settings.maxWidth,
+        board.thickness,
+        materialName(locale, board.material),
+        '',
+        '',
+        t(locale, 'order.wholeBoard'),
+      ])],
     };
   }
 

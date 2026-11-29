@@ -885,10 +885,11 @@ describe('changing the material of listed elements', () => {
       'whole boards 2760 × 2030 mm, we cut them ourselves: 1 pcs',
     );
     expect(screen.getByTestId('print-sheet').textContent).not.toContain('strip 500 mm wide');
+    // In the order itself, the board bought whole stands as one board of its size.
     fireEvent.click(screen.getByRole('tab', { name: 'Strip order' }));
-    expect(
-      within(screen.getByTestId('results-panel')).queryByRole('cell', { name: 'Hdf' }),
-    ).toBeNull();
+    const row = within(screen.getByTestId('results-panel')).getByRole('cell', { name: 'Hdf' }).closest('tr')!;
+    expect([...row.cells].map((cell) => cell.textContent).slice(0, 4)).toEqual(['1', '2760', '2030', '3']);
+    expect(row.textContent).toContain('whole board, uncut');
   });
 
   it('says what was added to the cut lists and what was removed, with a way back', () => {
@@ -928,7 +929,7 @@ describe('changing the material of listed elements', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'For the wholesaler' }));
     const view = within(screen.getByTestId('results-panel')).getByTestId('wholesaler');
-    expect(within(view).getByRole('region', { name: 'Strips to cut and band' })).toBeTruthy();
+    expect(within(view).getByRole('region', { name: 'Strips and boards to order' })).toBeTruthy();
     expect(within(view).getByRole('region', { name: 'Elements to cut to size and band' })).toBeTruthy();
     // The door comes cut; the shelves are only a strip, with none of them drawn.
     expect(view.textContent).toContain('Door');
