@@ -74,6 +74,17 @@ function swing(geometry: THREE.BufferGeometry, board: Board) {
     .translate(x, 0, z);
 }
 
+/** How far each drawer comes out when open: most of its own depth. */
+function drawerPull(boards: Board[]) {
+  const depths = new Map<string, [number, number]>();
+  for (const { drawer, position, size } of boards) {
+    if (!drawer) continue;
+    const [rear, front] = depths.get(drawer) ?? [Infinity, -Infinity];
+    depths.set(drawer, [Math.min(rear, position.z), Math.max(front, position.z + size.z)]);
+  }
+  return new Map([...depths].map(([drawer, [rear, front]]) => [drawer, (front - rear) * 0.7]));
+}
+
 interface Stage {
   group: THREE.Group;
   camera: THREE.PerspectiveCamera;
@@ -156,6 +167,7 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
     const current = stage.current;
     if (!current) return;
     clear(current.group);
+    const pull = drawerPull(boards);
     for (const board of boards) {
       const { position: p, size: s } = board;
       const geometry = board.points
@@ -167,6 +179,7 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
           );
       if (board.tilt) tilt(geometry, board);
       if (open && board.role === 'door' && board.hinge) swing(geometry, board);
+      if (open && board.drawer) geometry.translate(0, 0, pull.get(board.drawer)!);
       const color = selected.includes(board.id)
         ? SELECTED
         : board.hardware

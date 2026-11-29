@@ -12,6 +12,8 @@ import {
   placed,
   type Compartment,
 } from './compartments';
+import type { MerivoboxHeight } from './blum';
+import { withInnerFront } from './innerFront';
 import { atBox, buildCustom, type CustomBoard, type CustomParams, type End, type Ref } from './custom';
 
 const GAP = FACTORY_CABINET.doorGap;
@@ -156,10 +158,16 @@ export function addDoorsOver(
 
   const old = new Set(doorsOver(boards, area).map((b) => b.id));
   const gone = new Set(hidden.map((b) => b.id));
-  const kept = [...old]
+  const hiddenAway = [...old]
     .reduce((list, id) => deleteBoard(params, list, id), custom)
     .filter((b) => !gone.has(b.id))
     .map((b) => (b.drawer && inner.has(b.drawer) ? { ...b, inner: true } : b));
+  // A metal drawer loses its board front and gets Blum's internal one.
+  const kept = [...inner].reduce((list, drawer) => {
+    const name = list.find((b) => b.drawer === drawer && b.name)?.name;
+    const height = /MERIVOBOX (\w)/.exec(name ?? '')?.[1] as MerivoboxHeight | undefined;
+    return height ? withInnerFront(list, drawer, height, 'rail', newId) : list;
+  }, hiddenAway);
 
   const middle = (area.left + area.right) / 2;
   const spans: [End, End, CustomBoard['hinge']][] =

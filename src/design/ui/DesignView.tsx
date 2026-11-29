@@ -128,17 +128,27 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
         : box.params.back === 'rebate'
           ? { style: 'rebate' as const, width: box.params.rebateWidth }
           : null;
-  // One entry per drawer, from either of its two metal sides.
-  const bought = new Map<string, number>();
-  for (const item of new Map(
+  // One entry per drawer and piece: its two metal sides are one set.
+  const lines = new Set(
     boards
-      .filter((b) => b.hardware)
-      .map((b) => [
-        b.drawer ?? b.id,
-        b.inner ? `${b.name}, ${t(locale, 'design.innerDrawer')}` : b.name!,
-      ]),
-  ).values())
+      .filter((board) => board.hardware)
+      .map((board) => {
+        const text = board.item
+          ? t(locale, `hw.${board.item}`, {
+              x: formatNumber(locale, board.size.x, 1),
+              y: formatNumber(locale, board.size.y, 1),
+            })
+          : board.inner
+            ? `${board.name}, ${t(locale, 'design.innerDrawer')}`
+            : board.name!;
+        return `${board.drawer ?? board.id}\n${text}`;
+      }),
+  );
+  const bought = new Map<string, number>();
+  for (const line of lines) {
+    const item = line.slice(line.indexOf('\n') + 1);
     bought.set(item, (bought.get(item) ?? 0) + 1);
+  }
   const previewHeight = custom ? VIEW_HEIGHT : 'h-[28rem]';
 
   const history = useHistory(box, (next) => {

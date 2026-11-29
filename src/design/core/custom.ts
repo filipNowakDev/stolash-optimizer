@@ -60,6 +60,8 @@ export interface CustomBoard {
   inner?: boolean;
   /** A shelf resting on pins: it is inside a compartment and divides nothing. */
   removable?: boolean;
+  /** Which bought piece this is, when it is cut to length: see innerFront.ts. */
+  item?: 'frontPiece' | 'frontPieceGroove' | 'gallery' | 'glass';
 }
 
 export type CustomParams = Pick<CarcassParams, 'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb'>;

@@ -28,6 +28,7 @@ import {
   type Slot,
 } from '../core/openings';
 import { addDrawers, type DrawerSystem } from '../core/drawers';
+import type { InnerFront } from '../core/innerFront';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
 import { cutOut, join, joinable } from '../core/remove';
@@ -119,6 +120,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   const [several, setSeveral] = useState(false);
   const [system, setSystem] = useState<DrawerSystem | null>(null);
   const [placement, setPlacement] = useState<'inner' | 'outer' | null>(null);
+  const [innerFront, setInnerFront] = useState<InnerFront | null>(null);
   const { across, up, depth, flip } = VIEWS[name];
   const { boards, rects } = buildCustom(box.params, box.boards);
 
@@ -306,18 +308,20 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   // What is in the picked compartment now, which the choices start from.
   const drawerIds = field ? drawersIn(boards, field) : [];
   const drawerBoards = boards.filter((b) => b.drawer && drawerIds.includes(b.drawer));
-  const metal = /MERIVOBOX (\w)/.exec(drawerBoards.find((b) => b.hardware)?.name ?? '')?.[1];
+  const metal = /MERIVOBOX (\w)/.exec(drawerBoards.find((b) => b.hardware && b.name)?.name ?? '')?.[1];
   const chosenSystem = system ?? (metal as DrawerSystem | undefined) ?? 'board';
   const chosenPlacement =
     placement ??
     (drawerBoards.some((b) => b.inner) || (field && doors.length > 0 && drawerIds.length === 0)
       ? 'inner'
       : 'outer');
+  const chosenFront = innerFront ?? (drawerBoards.some((b) => b.item === 'glass') ? 'full' : 'rail');
   const newId = () => crypto.randomUUID();
   const fill = (next: CustomBoard[]) => {
     setChosen([]);
     setSystem(null);
     setPlacement(null);
+    setInnerFront(null);
     onChange({ ...box, boards: next });
   };
   const mm = (value: number) => formatNumber(locale, value, 1);
@@ -768,6 +772,17 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     <option value="outer">{t(locale, 'fill.placement.outer')}</option>
                     <option value="inner">{t(locale, 'fill.placement.inner')}</option>
                   </select>
+                  {chosenPlacement === 'inner' && chosenSystem === 'E' && (
+                    <select
+                      aria-label={t(locale, 'fill.innerFront')}
+                      className="input"
+                      value={chosenFront}
+                      onChange={(event) => setInnerFront(event.target.value as InnerFront)}
+                    >
+                      <option value="rail">{t(locale, 'fill.innerFront.rail')}</option>
+                      <option value="full">{t(locale, 'fill.innerFront.full')}</option>
+                    </select>
+                  )}
                   <CountForm
                     key={`drawers:${slotKey(slots[0]!)}`}
                     locale={locale}
@@ -784,6 +799,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                         newId,
                         chosenSystem,
                         chosenPlacement === 'inner',
+                        chosenFront,
                       )
                     }
                     onApply={fill}

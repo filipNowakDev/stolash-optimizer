@@ -228,7 +228,7 @@ export function ElementList({ locale, box, errors, selected, onSelect, onChange 
               );
             } else {
               const name = t(locale, 'elements.drawer', { n: ++drawers });
-              const system = unit.boards.find((b) => b.hardware)?.name;
+              const system = unit.boards.find((b) => b.hardware && b.name)?.name;
               content = (
                 <>
                   <div className="group flex items-center gap-1 rounded px-1 hover:bg-slate-50">

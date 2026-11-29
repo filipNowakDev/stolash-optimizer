@@ -7,6 +7,7 @@ import { FACTORY_CABINET, type Axis, type BoardRole, type Face, type MaterialSlo
 import { MERIVOBOX, merivoboxName, type MerivoboxHeight } from './blum';
 import { doorEdge, doorsOn, placed, shelvesIn, type Compartment } from './compartments';
 import { drawersIn } from './openings';
+import { withInnerFront, type InnerFront } from './innerFront';
 import {
   atBox,
   atFace,
@@ -50,6 +51,8 @@ export function addDrawers(
   newId: () => string,
   system: DrawerSystem = 'board',
   innerChoice?: boolean,
+  /** For an internal MERIVOBOX E: a cross rail or a full front. */
+  front: InnerFront = 'rail',
 ): CustomBoard[] {
   const { boards } = buildCustom(params, custom);
   const there = new Set(drawersIn(boards, field));
@@ -241,5 +244,10 @@ export function addDrawers(
   }
   const gone = new Set(hidden ? [] : doors);
   for (const id of shelvesIn(boards, field)) gone.add(id);
-  return [...without().filter((b) => !gone.has(b.id)), ...result];
+  const drawersAdded = [...new Set(result.map((b) => b.drawer!))];
+  const finished =
+    hidden && system !== 'board'
+      ? drawersAdded.reduce((list, id) => withInnerFront(list, id, system, front, newId), result)
+      : result;
+  return [...without().filter((b) => !gone.has(b.id)), ...finished];
 }

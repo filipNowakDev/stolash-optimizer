@@ -428,7 +428,7 @@ export const en = {
   'panel.hinge.auto': 'Automatic ({side})',
   'panel.hinge.left': 'left',
   'panel.hinge.right': 'right',
-  'design.openDoors': 'Open doors',
+  'design.openDoors': 'Open doors and drawers',
   'design.innerDrawer': 'inner drawer',
   'fill.set': 'Set',
   'fill.noFit': 'Does not fit',
@@ -484,6 +484,17 @@ export const en = {
   'export.format.tektonis': 'Tektonis (CSV)',
   'export.format.csv': 'Spreadsheet (CSV with headers)',
   'export.parts': 'Export parts list',
+  'hw.item.frontPiece': 'Inner front piece',
+  'hw.item.frontPieceGroove': 'Inner front piece with groove',
+  'hw.item.gallery': 'Cross rail',
+  'hw.item.glass': 'Glass front',
+  'hw.frontPiece': 'MERIVOBOX front piece with fixing set, cut to {x} mm',
+  'hw.frontPieceGroove': 'MERIVOBOX front piece with groove and fixing set, cut to {x} mm',
+  'hw.gallery': 'MERIVOBOX cross rail, cut to {x} mm',
+  'hw.glass': 'MERIVOBOX glass design element {x} × {y} mm',
+  'fill.innerFront': 'Internal front',
+  'fill.innerFront.rail': 'With a rail',
+  'fill.innerFront.full': 'Full front (glass)',
 };
 
 export type MessageId = keyof typeof en;
