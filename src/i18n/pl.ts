@@ -721,6 +721,7 @@ export const pl: Record<MessageId, string> = {
   'finish.drawerHint': 'Fronty szuflad są jak fronty powyżej. Grubość dotyczy szuflad z płyty; dna i tyły MERIVOBOX mają zawsze 16 mm, a dna szuflad z płyty są z płyty na plecy.',
   'design.role.handle': 'Uchwyt',
   'handle.title': 'Uchwyty i pojedyncze fronty',
+  'handle.titleOnly': 'Uchwyty',
   'handle.door': 'Uchwyty drzwi',
   'handle.drawer': 'Uchwyty szuflad',
   'handle.single': 'Pojedyncze fronty',

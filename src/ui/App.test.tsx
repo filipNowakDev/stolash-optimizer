@@ -659,9 +659,9 @@ describe('Design view', () => {
     pick('Fronts: decor', 'cashmere');
     click('Door 1');
     expect(screen.getByRole('option', { name: 'Fronts: Laminated chipboard Cashmere' })).toBeTruthy();
-    // The override is offered on the element itself, and in the list of fronts.
-    const [onElement] = screen.getAllByRole('combobox', { name: 'Door 1: decor' }).slice(-1);
-    fireEvent.change(onElement!, { target: { value: 'graphite' } });
+    // The override is offered on the element alone, not among the box's settings.
+    expect(screen.queryByText('Single fronts')).toBeNull();
+    pick('Door 1: decor', 'graphite');
     expect(
       screen.getAllByRole('cell', { name: 'Laminated chipboard Graphite' }).length,
     ).toBeGreaterThan(0);

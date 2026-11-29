@@ -719,6 +719,7 @@ export const en = {
   'finish.drawerHint': 'Drawer fronts follow the fronts above. The thickness is for drawers made of board; MERIVOBOX bases and backs are always 16 mm, and drawer bottoms of board boxes are the back board.',
   'design.role.handle': 'Handle',
   'handle.title': 'Handles and single fronts',
+  'handle.titleOnly': 'Handles',
   'handle.door': 'Door handles',
   'handle.drawer': 'Drawer handles',
   'handle.single': 'Single fronts',

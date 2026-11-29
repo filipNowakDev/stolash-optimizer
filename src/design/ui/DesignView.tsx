@@ -240,6 +240,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             key={`fronts:${box.id}`}
             locale={locale}
             boards={built}
+            single={box.template !== 'custom'}
             handles={box.handles}
             fronts={box.fronts}
             onChange={({ handles, fronts }) => {
