@@ -20,10 +20,17 @@ export type StripFlag = 'short' | 'narrow' | 'doubled' | 'acrossGrain' | 'trimTi
 export const ALGORITHMS = ['highs', 'optimized', 'ffd'] as const;
 export type Algorithm = (typeof ALGORITHMS)[number];
 
+export interface BoardSize {
+  length: number;
+  width: number;
+}
+
 export interface Settings {
   algorithm: Algorithm;
   maxLength: number;
   maxWidth: number;
+  /** Materials sold in another size than the usual, by name. */
+  boardSizes?: Record<string, BoardSize>;
   sawKerf: number;
   trimAllowance: number;
   /**

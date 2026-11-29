@@ -861,4 +861,8 @@ export const pl: Record<MessageId, string> = {
   'plinth.material': 'Materiał cokołu',
   'order.wholeBoard': 'cała płyta, bez cięcia',
   'group.whole': 'Całe płyty, bez cięcia',
+  'materials.board': 'Płyta',
+  'materials.board.length': 'Długość płyty materiału',
+  'materials.board.width': 'Szerokość płyty materiału',
+  'materials.board.usual': 'Zwykły wymiar',
 };

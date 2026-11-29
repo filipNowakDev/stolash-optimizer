@@ -1,6 +1,7 @@
 // What the wholesaler needs and nothing else: the strips and elements they cut
 // and band, where those lie on their boards, and the boards bought whole. The
 // shop's own cuts and the parts inside the strips are left out.
+import { materialSize } from '../core/settings';
 import { useId } from 'react';
 import { WHOLE, type Board } from '../core/boards';
 import type { BoardType, Ordered as OrderedResult } from '../core/boardTypes';
@@ -63,7 +64,7 @@ function WholesalerBoard({
 }) {
   const hatch = useId();
   const mm = (value: number) => formatNumber(locale, value, 1);
-  const { maxLength, maxWidth } = settings;
+  const { length: maxLength, width: maxWidth } = materialSize(settings, board.material);
   const footer = [
     materialName(locale, board.material),
     board.thickness === null ? '' : `${mm(board.thickness)} mm`,

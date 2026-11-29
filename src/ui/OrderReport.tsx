@@ -1,4 +1,5 @@
 // The whole order in words, board type by board type.
+import { materialSize } from '../core/settings';
 import { useState } from 'react';
 import type { BoardType } from '../core/boardTypes';
 import { bandedSides } from '../core/order';
@@ -27,11 +28,12 @@ export function reportSections(
   selfCut: string[],
 ): Section[] {
   const mm = (value: number) => formatNumber(locale, value, 1);
-  const size = `${mm(settings.maxLength)} × ${mm(settings.maxWidth)}`;
   const count = (line: string, n: number) => `${line}: ${t(locale, 'report.count', { n })}`;
 
   return types.map((type) => {
     const boards = type.boards.length;
+    const sold = materialSize(settings, type.material);
+    const size = `${mm(sold.length)} × ${mm(sold.width)}`;
     const lines: string[] = [];
     if (selfCut.includes(type.key)) {
       // Bought whole: nothing for the wholesaler to cut or band.

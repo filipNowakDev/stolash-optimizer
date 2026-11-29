@@ -1,5 +1,7 @@
 import { suggestGrainLock } from '../core/parse';
-import type { Part } from '../core/types';
+import { materialSize } from '../core/settings';
+import type { Part, Settings } from '../core/types';
+import { BoardSizeInput } from './BoardSizeInput';
 import { t, type Locale } from '../i18n';
 import { materialName } from './format';
 import { MaterialInput } from './MaterialInput';
@@ -9,6 +11,8 @@ interface Props {
   parts: Part[];
   grainLock: Record<string, boolean>;
   onChange: (grainLock: Record<string, boolean>) => void;
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
   /** Renames a material on every part made of it. */
   onRename: (from: string, to: string) => void;
 }
@@ -18,7 +22,7 @@ export const suggestedGrain = (parts: Part[], chosen: Record<string, boolean> = 
     parts.map((p) => [p.material, chosen[p.material] ?? suggestGrainLock(p.material)]),
   );
 
-export function Materials({ locale, parts, grainLock, onChange, onRename }: Props) {
+export function Materials({ locale, parts, grainLock, settings, onSettings, onChange, onRename }: Props) {
   const materials = [...new Set(parts.map((p) => p.material))];
   return (
     <ul className="divide-y divide-slate-100">
@@ -56,6 +60,18 @@ export function Materials({ locale, parts, grainLock, onChange, onRename }: Prop
               )}
             </select>
           )}
+          <BoardSizeInput
+            locale={locale}
+            material={material}
+            size={materialSize(settings, material)}
+            own={!!settings.boardSizes?.[material]}
+            onChange={(size) => {
+              const sizes = { ...settings.boardSizes };
+              if (size) sizes[material] = size;
+              else delete sizes[material];
+              onSettings({ ...settings, boardSizes: sizes });
+            }}
+          />
           <label className="check">
             <input
               type="checkbox"

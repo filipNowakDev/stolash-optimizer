@@ -1,3 +1,4 @@
+import { materialSize } from '../core/settings';
 import { useId } from 'react';
 import { boardStats, type Board } from '../core/boards';
 import { CutLegend } from './CutLegend';
@@ -21,7 +22,8 @@ interface Props {
 export function BoardView({ locale, settings, board, number, total, strips, selfCut }: Props) {
   const hatch = useId();
   const mm = (value: number) => formatNumber(locale, value, 1);
-  const { maxLength, maxWidth, sawKerf } = settings;
+  const { sawKerf } = settings;
+  const { length: maxLength, width: maxWidth } = materialSize(settings, board.material);
   const stats = boardStats(board, strips, settings);
   const meters = (value: number) => formatNumber(locale, value / 1000, 2);
   const footer = [

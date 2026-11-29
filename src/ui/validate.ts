@@ -2,7 +2,7 @@ import type { Settings } from '../core/types';
 import type { MessageId } from '../i18n';
 
 export type NumericField = {
-  [K in keyof Settings]: Settings[K] extends number ? K : never;
+  [K in keyof Settings]-?: Settings[K] extends number ? K : never;
 }[keyof Settings];
 
 export function parseInput(text: string): number | null {

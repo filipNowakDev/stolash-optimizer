@@ -1,3 +1,4 @@
+import { materialSize } from '../core/settings';
 import { WHOLE } from '../core/boards';
 import type { BoardType } from '../core/boardTypes';
 import type { Result } from '../core/job';
@@ -65,7 +66,7 @@ export function WhoDoesWhat({
           <div className="flex flex-wrap gap-4">
             {whole.map((item, i) => (
               <figure key={i} className="w-56 break-inside-avoid">
-                <ElementDrawing part={item.part} longest={settings.maxLength} />
+                <ElementDrawing part={item.part} longest={materialSize(settings, item.part.material).length} />
                 <figcaption className="text-sm">{describe(item)}</figcaption>
               </figure>
             ))}

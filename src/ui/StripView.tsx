@@ -1,3 +1,4 @@
+import { materialSize } from '../core/settings';
 import { useId } from 'react';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale } from '../i18n';
@@ -42,7 +43,7 @@ export function StripView({ locale, settings, strip, number, withPieceList }: Pr
           n: strip.pieces.length,
         })}
       </p>
-      <svg viewBox={`-4 -4 ${settings.maxLength + 8} ${height + 8}`} width="100%">
+      <svg viewBox={`-4 -4 ${materialSize(settings, strip.material).length + 8} ${height + 8}`} width="100%">
         <defs>
           <Hatch id={hatch} />
         </defs>

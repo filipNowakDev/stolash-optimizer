@@ -37,7 +37,7 @@ export function canDouble(strip: Strip, settings: Settings): boolean {
   return (
     strip.edgeL1 !== undefined &&
     strip.edgeL2 === undefined &&
-    2 * strip.stripWidth + settings.sawKerf <= boardSize(settings, strip.crossCut).width
+    2 * strip.stripWidth + settings.sawKerf <= boardSize(settings, strip.crossCut, strip.material).width
   );
 }
 

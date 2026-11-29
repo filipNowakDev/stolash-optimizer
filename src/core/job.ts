@@ -1,4 +1,5 @@
 // The whole calculation from parsed parts to result lists. Pure.
+import { materialSize } from './settings';
 import { boardStats, layoutBoards, layoutChoices, WHOLE, type Board, type Whole } from './boards';
 import { classify } from './classify';
 import { packColumns, type Solver } from './columns';
@@ -38,7 +39,11 @@ function measureBoards(strips: Strip[], boards: Board[], settings: Settings): Me
     boards: boards.length,
     cutLength: 0,
     ownLength: 0,
-    waste: boards.length * settings.maxLength * settings.maxWidth - parts,
+    waste:
+      boards.reduce((sum, board) => {
+        const { length, width } = materialSize(settings, board.material);
+        return sum + length * width;
+      }, 0) - parts,
     reusable: 0,
     chunks: 0,
     largest: null,

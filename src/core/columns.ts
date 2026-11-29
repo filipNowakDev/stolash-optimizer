@@ -158,7 +158,7 @@ export function packColumns(
   solver: Solver,
 ): ColumnResult {
   const usable = (c: Candidate) =>
-    um(boardSize(settings, c.crossCut).length - settings.trimAllowance);
+    um(boardSize(settings, c.crossCut, c.part.material).length - settings.trimAllowance);
   // Parts too long to share a strip are handled as in the ordinary packing.
   const alone = candidates.filter((c) => um(c.pieceLength) > usable(c));
   const rest = candidates.filter((c) => um(c.pieceLength) <= usable(c));
@@ -179,7 +179,7 @@ export function packColumns(
 
   for (const family of families.values()) {
     const head = family[0]!;
-    const boardLength = boardSize(settings, head.crossCut).length;
+    const boardLength = boardSize(settings, head.crossCut, head.part.material).length;
     const byShape = new Map<string, Item>();
     for (const c of family) {
       const shape = `${c.pieceLength}x${c.boardWidth}`;
@@ -225,7 +225,7 @@ export function packColumns(
         pieces.sort((a, b) => b.width - a.width || b.length - a.length);
         const width = pieces[0]!.width;
         const widest = items.find((item) => item.width === width)!.candidate;
-        const { short, usedLength, orderLength, offcut } = measure(pieces, head.crossCut, settings);
+        const { short, usedLength, orderLength, offcut } = measure(pieces, head.crossCut, settings, head.part.material);
         const flags: StripFlag[] = [];
         if (short) flags.push('short');
         if (width < settings.minStripWidth) flags.push('narrow');

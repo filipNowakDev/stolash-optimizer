@@ -1,4 +1,5 @@
 // Result tables, shared by the screen and every export.
+import { materialSize } from '../core/settings';
 import type { Ordered } from '../core/boardTypes';
 import { bandedSides, compareRows } from '../core/order';
 import type { Edge, Part, Settings } from '../core/types';
@@ -66,8 +67,8 @@ export function buildTable(
       // The boards cut in the shop are bought as they come.
       ...whole.map((board): Cell[] => [
         board.count,
-        settings.maxLength,
-        settings.maxWidth,
+        materialSize(settings, board.material).length,
+        materialSize(settings, board.material).width,
         board.thickness,
         materialName(locale, board.material),
         '',

@@ -859,6 +859,10 @@ export const en = {
   'plinth.material': 'Plinth material',
   'order.wholeBoard': 'whole board, uncut',
   'group.whole': 'Whole boards, uncut',
+  'materials.board': 'Board',
+  'materials.board.length': 'Material board length',
+  'materials.board.width': 'Material board width',
+  'materials.board.usual': 'Usual size',
 };
 
 export type MessageId = keyof typeof en;

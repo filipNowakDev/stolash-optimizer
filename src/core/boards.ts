@@ -4,6 +4,7 @@
 // rotated against the grain: an along-grain strip lies along x, an across-grain
 // strip along y. Every cut is a guillotine cut, edge to edge of the piece it
 // divides. The goal is the fewest boards, then the fewest meters of cuts.
+import { materialSize } from './settings';
 import type { Part, ReasonId, Settings, Strip } from './types';
 
 /** Why a part is delivered cut to size instead of as part of a strip. */
@@ -273,7 +274,7 @@ export function layoutChoices(
   effort?: number,
   wholes: Whole[] = [],
 ): Board[][] {
-  const { maxLength, maxWidth, sawKerf } = settings;
+  const { sawKerf } = settings;
   interface Stock {
     material: string;
     thickness: number | null;
@@ -290,6 +291,7 @@ export function layoutChoices(
   strips.forEach((strip, i) => stock(strip.material, strip.thickness).indexes.push(i));
   for (const { part, mayTurn } of wholes) {
     const { length, width } = part;
+    const { length: maxLength, width: maxWidth } = materialSize(settings, part.material);
     const along = length <= maxLength && width <= maxWidth;
     const turned = !along && mayTurn && width <= maxLength && length <= maxWidth;
     // One too big for any board stays on its list only.
@@ -314,7 +316,8 @@ export function layoutChoices(
     const list = [...items(strips, indexes, sawKerf), ...whole];
     // Fewer restarts for big jobs, to stay responsive.
     const restarts = effort ?? (list.length > 80 ? 200 : 1500);
-    const packed = pack(list, um(maxLength), um(maxWidth), um(sawKerf), restarts);
+    const size = materialSize(settings, material);
+    const packed = pack(list, um(size.length), um(size.width), um(sawKerf), restarts);
     const board = (sheet: Sheet): Board => ({
       material,
       thickness,
@@ -348,7 +351,8 @@ export const layoutBoards = (
 
 /** Waste share, the shop's cuts and every leftover rectangle of one board. */
 export function boardStats(board: Board, strips: Strip[], settings: Settings) {
-  const { maxLength, maxWidth, sawKerf } = settings;
+  const { sawKerf } = settings;
+  const { length: maxLength, width: maxWidth } = materialSize(settings, board.material);
   let used = 0;
   let own = 0;
   let ownLength = 0;

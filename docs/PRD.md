@@ -698,3 +698,7 @@ The strip order is one table, under headings: banded on one side, banded on two 
 ### For the wholesaler
 
 A results tab and a print mode show only the wholesaler's part: the strip order table, the table of elements cut to size, the boards wanted whole, and maps of the boards they cut, showing each strip and element with its size and banded edges. The parts inside the strips, the shop's cuts, banding that follows the shop's cuts and the boards bought whole are not drawn. Opening the tab selects the print mode.
+
+### Board sizes per material
+
+The board length and width of the settings are the usual size. A material whose name says it is blockboard (`stolarsk`, `blockboard`) comes in 2500 × 1250. Any material's size can be set on the Materials tab and is stored with the settings. Strip lengths, what fits, the board layout, waste, drawings and whole-board lines all follow the size of the material.

@@ -14,7 +14,7 @@ export interface Classification {
 function classifyUnbanded(part: Part, settings: Settings): Candidate | ReasonId {
   const boardWidth = round(part.width, settings.orderDecimals);
   if (boardWidth <= 0) return 'nonPositiveWidth';
-  if (boardWidth > settings.maxWidth) return 'widthExceedsBoard';
+  if (boardWidth > boardSize(settings, false, part.material).width) return 'widthExceedsBoard';
   return {
     part,
     pieceLength: part.length,
@@ -64,7 +64,7 @@ function classifyPart(part: Part, settings: Settings, grainLock: boolean): Candi
     : perpendicular;
   const boardWidth = round(exact, settings.orderDecimals);
   if (boardWidth <= 0) return 'nonPositiveWidth';
-  if (boardWidth > boardSize(settings, crossCut).width) return 'widthExceedsBoard';
+  if (boardWidth > boardSize(settings, crossCut, part.material).width) return 'widthExceedsBoard';
 
   return {
     part,

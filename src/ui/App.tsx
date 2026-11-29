@@ -432,6 +432,8 @@ export function App({ store, library: given }: Props) {
       content: () =>
         session ? (
           <Materials
+            settings={settings}
+            onSettings={changeSettings}
             locale={locale}
             parts={session.parts}
             grainLock={session.grainLock}
