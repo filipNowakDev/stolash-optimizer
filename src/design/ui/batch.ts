@@ -1,5 +1,5 @@
 // The parts of saved designs, for sending several to the cut lists or a file at once.
-import { dress } from '../core/fronts';
+import { outfitted } from '../core/panels';
 import type { Part } from '../../core/types';
 import { t, type Locale } from '../../i18n';
 import { buildBox, type Box } from '../core/box';
@@ -23,7 +23,9 @@ const plain = (parts: ReturnType<typeof toParts>): Part[] =>
 
 /** The materials single fronts of a box have of their own. */
 export const surfacesOf = (box: Box) =>
-  Object.values(box.fronts ?? {}).flatMap((front) => (front.surface ? [front.surface] : []));
+  [...Object.values(box.fronts ?? {}), ...Object.values(box.panels ?? {})].flatMap((own) =>
+    own.surface ? [own.surface] : [],
+  );
 
 export function boxBatch(locale: Locale, box: Box): Batch {
   const words = namesFor(locale, box.name, box.finish, surfacesOf(box));
@@ -31,7 +33,7 @@ export function boxBatch(locale: Locale, box: Box): Batch {
   return {
     id: `design:${box.id}`,
     name: `${t(locale, 'nav.design')}: ${box.name.trim() || t(locale, 'sources.box')}`,
-    parts: plain(toParts(dress(built.boards ?? [], box), words)),
+    parts: plain(toParts(outfitted(built.boards ?? [], box), words)),
     grainLock: grainLocks(words),
     valid: built.errors.length === 0 && !!built.boards,
   };

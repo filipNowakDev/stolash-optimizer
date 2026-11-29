@@ -43,13 +43,15 @@ export function Sheet({
 export function TitleBlock({ lines, portrait }: { lines: string[]; portrait?: boolean }) {
   const paper = portrait ? PORTRAIT : SHEET;
   const height = lines.length * 4.4 + 2;
+  // Across the whole foot of a standing sheet, where there is no room beside it.
+  const wide = portrait ? paper.width : 130;
   return (
     <g>
-      <rect x={paper.width - 92} y={paper.height - height} width={92} height={height} {...THIN} />
+      <rect x={paper.width - wide} y={paper.height - height} width={wide} height={height} {...THIN} />
       {lines.map((line, i) => (
         <text
           key={i}
-          x={paper.width - 90}
+          x={paper.width - wide + 2}
           y={paper.height - height + 4.6 + i * 4.4}
           fontWeight={i === 0 ? 'bold' : undefined}
         >

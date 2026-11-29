@@ -9,7 +9,7 @@ import { Across, PORTRAIT, Sheet, TEXT, THICK, THIN, TitleBlock, Up } from './di
 const AREA = { left: 30, top: 26, width: 130, height: 188 };
 /** How much wider than scale a long, narrow part may be drawn. */
 const STRETCH = 2.5;
-const ROWS = 56;
+export const ROWS = 56;
 
 const GUIDE = { stroke: '#999', strokeWidth: 0.15, fill: 'none', strokeDasharray: '1.2 0.8' } as const;
 
@@ -70,7 +70,18 @@ function Milled({ area, x, y }: Omit<Scale, 'mm'> & { area: NonNullable<Element[
   );
 }
 
-export function PartSheet({ locale, element, box }: { locale: Locale; element: Element; box: string }) {
+interface Props {
+  locale: Locale;
+  element: Element;
+  /** Which project and box. */
+  whose: string;
+  /** What the pieces cut to this element are called in the box. */
+  pieces: string[];
+  /** "Sheet n of N" for this element's page, from nought. */
+  sheet: (page: number) => string;
+}
+
+export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
   const mm = (value: number) => formatNumber(locale, value, 1);
   const stood = upright(element);
   const { holes, marks, banded, milled } = stood;
@@ -172,7 +183,7 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
   );
   // Listed in the order they are met, going up the part; two columns to a sheet.
   const listed = [...holes].sort((a, b) => a.where.localeCompare(b.where) || a.y - b.y || a.x - b.x);
-  const pages = Array.from({ length: Math.ceil(listed.length / (2 * ROWS)) }, (_, page) =>
+  const holeLists = Array.from({ length: Math.ceil(listed.length / (2 * ROWS)) }, (_, page) =>
     listed.slice(page * 2 * ROWS, (page + 1) * 2 * ROWS),
   );
 
@@ -296,14 +307,14 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
         <TitleBlock
           portrait
           lines={[
-            title,
-            `${mm(element.length)} × ${mm(element.width)} × ${mm(element.thickness)} mm, ${t(locale, 'role.quantity')}: ${element.quantity}`,
-            element.material,
-            `${box} · ${scales}`,
+            `${title} · ${mm(element.length)} × ${mm(element.width)} × ${mm(element.thickness)} mm, ${t(locale, 'role.quantity')}: ${element.quantity}`,
+            `${element.material} · ${scales}`,
+            `${whose} · ${sheet(0)}`,
+            ...(pieces.length > 0 ? [`${t(locale, 'drawings.pieces')}: ${pieces.join(', ')}`] : []),
           ]}
         />
       </Sheet>
-      {pages.map((list, page) => {
+      {holeLists.map((list, page) => {
         const label = `${title} (${page + 2})`;
         return (
           <Sheet key={label} label={label} portrait>
@@ -314,7 +325,7 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
               const part = list.slice(i * ROWS, (i + 1) * ROWS);
               return part.length > 0 ? table(part, 8 + i * 92) : null;
             })}
-            <TitleBlock portrait lines={[label, box]} />
+            <TitleBlock portrait lines={[label, `${whose} · ${sheet(page + 1)}`]} />
           </Sheet>
         );
       })}

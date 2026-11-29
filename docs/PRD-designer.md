@@ -538,3 +538,9 @@ They are copied into new boxes and compositions; designs already made are not ch
 ### Reading the drawings
 
 Assembly views give the overall height with the legs counted once, and beside it the leg height and the height of the carcass over them. Fronts carry their size, the width or height of a part-milled area with what stays flat, and the groove spacing. A tall box and every element are drawn on A4 portrait: a long element stands on end, measured from its lower left corner, with its width drawn larger than scale where that helps, grey lines from each dimension to its holes, and the table of holes on the following sheet.
+
+### Side panels
+
+A box may have a finished panel outside its left and right side: by default as thick as and of the material of the fronts, from the rear edge to the face of the fronts, from the top of the box down to the floor. Its material, thickness, reach in front and whether it covers the legs can be set. It is a part like any other (banded on all but the rear edge), counts towards the room the box takes in a composition, and where it reaches the floor no composition plinth runs along that side or through it. No fixing holes are drilled for it.
+
+Every printed sheet names the project (typed in the drawings toolbar, the composition's name to begin with), the box with its size, and the sheet's number in the set; an element sheet lists which pieces of the box it stands for.

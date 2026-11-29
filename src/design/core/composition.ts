@@ -2,7 +2,7 @@
 //
 // A composition holds its own copies of boxes. A box stands free or is attached
 // to a face of another, and then follows it when sizes change.
-import { dress } from './fronts';
+import { outfitted, panelWidths } from './panels';
 import { paint } from './finish';
 import type { Box } from './box';
 import { buildBox } from './box';
@@ -94,6 +94,11 @@ export interface ResolvedBox {
   /** From `position`, or in `frame`, legs included; empty when it cannot be built. */
   boards: Board[];
   valid: boolean;
+  /**
+   * The rear left corner of the box itself, where its boards are measured from:
+   * inside `position` by the width of a panel on its left.
+   */
+  origin: Vector;
 }
 
 /** Where every box is and what it is made of, with parameters applied. */
@@ -106,11 +111,16 @@ export function resolve(composition: Composition): ResolvedBox[] {
   const reach = (id: string) =>
     Math.max(
       boxes.get(id)!.params.D,
-      ...(built.get(id)!.boards ?? []).map((b) => b.position.z + b.size.z),
+      ...outfitted(built.get(id)!.boards ?? [], boxes.get(id)!).map((b) => b.position.z + b.size.z),
     );
+  /** The box with its side panels, side by side. */
+  const across = (id: string) => {
+    const { left, right } = panelWidths(boxes.get(id)!.panels);
+    return left + boxes.get(id)!.params.W + right;
+  };
   const room = (placed: PlacedBox) => {
-    const { W, H } = boxes.get(placed.id)!.params;
-    const { width, depth } = standing(W, reach(placed.id), placed.angle ?? 0, ZERO);
+    const { H } = boxes.get(placed.id)!.params;
+    const { width, depth } = standing(across(placed.id), reach(placed.id), placed.angle ?? 0, ZERO);
     return { x: width, y: H, z: depth };
   };
 
@@ -153,13 +163,16 @@ export function resolve(composition: Composition): ResolvedBox[] {
   return composition.boxes.map((placed) => {
     const box = boxes.get(placed.id)!;
     const result = built.get(placed.id)!;
-    const { W, legs } = box.params;
+    const { legs } = box.params;
+    const { left } = panelWidths(box.panels);
     const depth = reach(placed.id);
     const stands = result.boards
-      ? paint([...dress(result.boards, box), ...legsOf(box.params)], box.finish)
+      ? paint([...outfitted(result.boards, box), ...legsOf(box.params)], box.finish)
       : [];
     const at = position(placed, new Set([placed.id]));
-    const turned = placed.angle ? standing(W, depth, placed.angle, at).frame : undefined;
+    const stood = placed.angle ? standing(across(placed.id), depth, placed.angle, at).frame : undefined;
+    const inside = { x: left, y: 0, z: 0 };
+    const turned = stood && { ...stood, offset: toWorld(inside, stood) };
     return {
       placed,
       box,
@@ -170,6 +183,7 @@ export function resolve(composition: Composition): ResolvedBox[] {
       ...(turned && { frame: turned }),
       boards: stands.map((board) => shift(board, { x: 0, y: legs, z: 0 })),
       valid: result.errors.length === 0 && !!result.boards,
+      origin: turned?.offset ?? { x: at.x + left, y: at.y, z: at.z },
     };
   });
 }
@@ -190,23 +204,25 @@ const shift = (board: Board, by: Vector): Board => ({
 
 /** Every board of the composition where it stands, ids kept apart by box. */
 export function placedBoards(resolved: ResolvedBox[]): Board[] {
-  return resolved.flatMap(({ placed, position, frame, boards }) =>
+  return resolved.flatMap(({ placed, origin, frame, boards }) =>
     boards.map((board) => {
       const named = {
         ...board,
         id: `${placed.id}:${board.id}`,
         drawer: board.drawer && `${placed.id}:${board.drawer}`,
       };
-      return frame ? { ...named, frame } : shift(named, position);
+      return frame ? { ...named, frame } : shift(named, origin);
     }),
   );
 }
 
 /** Where a box stands on the floor plan. */
-export const planOf = ({ box, depth, position, frame }: ResolvedBox) =>
-  corners(box.params.W, depth, 0).map((corner) =>
-    toWorld(corner, frame ?? { angle: 0, offset: position }),
+export const planOf = ({ box, depth, origin, frame }: ResolvedBox) => {
+  const { left, right } = panelWidths(box.panels);
+  return corners(left + box.params.W + right, depth, 0).map((corner) =>
+    toWorld({ ...corner, x: corner.x - left }, frame ?? { angle: 0, offset: origin }),
   );
+};
 
 /** Pairs of boxes that take the same space. */
 export function boxOverlaps(resolved: ResolvedBox[]): [string, string][] {

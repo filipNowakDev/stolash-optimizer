@@ -10,11 +10,14 @@ import type { Names } from '../../core/toParts';
 import { useDefaults } from '../defaultsContext';
 import { hardwareLines } from '../names';
 import { AssemblySheet } from './AssemblySheet';
-import { PartSheet } from './PartSheet';
+import { PartSheet, ROWS } from './PartSheet';
+import { boardLabels } from '../labels';
 
 interface Props {
   locale: Locale;
   name: string;
+  /** The composition the box stands in, if it does. */
+  project: string;
   size: { W: number; H: number; D: number };
   /** Everything built, legs included. */
   boards: Board[];
@@ -22,12 +25,13 @@ interface Props {
   onClose: () => void;
 }
 
-export default function DrawingsView({ locale, name, size, boards, names, onClose }: Props) {
+export default function DrawingsView({ locale, name, project: given, size, boards, names, onClose }: Props) {
   const defaults = useDefaults();
   const [joint, setJoint] = useState<Joint>(defaults.joint);
   const [grid, setGrid] = useState(defaults.grid);
   const mm = (value: number) => formatNumber(locale, value, 1);
   const box = name.trim() || t(locale, 'sources.box');
+  const [project, setProject] = useState(given);
 
   useEffect(() => {
     // Printing shows the sheets and nothing of the page behind them.
@@ -45,6 +49,22 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
   const found = elements(boards, drilling, { ...names, prefix: '' });
   const counts = fixings(drilling);
   const hardware = hardwareLines(locale, boards);
+  // Which pieces of the box a numbered element stands for.
+  const labels = boardLabels(locale, boards.filter((b) => !b.hardware));
+  const whose = [
+    ...(project.trim() ? [`${t(locale, 'drawings.project')}: ${project.trim()}`] : []),
+    `${t(locale, 'drawings.box')}: ${box} (${mm(size.W)} × ${mm(size.H)} × ${mm(size.D)} mm)`,
+  ].join(' · ');
+  // Sheets are numbered through the set, so that a loose one can be put back.
+  const fronts = boards.some((b) => b.material === 'front' || b.drawer);
+  const holePages = (holes: number) => Math.ceil(holes / (2 * ROWS));
+  const first = (fronts ? 2 : 1) + 2;
+  const starts = found.reduce<number[]>(
+    (list, _, i) => [...list, i === 0 ? first : list[i - 1]! + 1 + holePages(found[i - 1]!.holes.length)],
+    [],
+  );
+  const total = (fronts ? 2 : 1) + 1 + found.reduce((sum, e) => sum + 1 + holePages(e.holes.length), 0);
+  const sheet = (n: number) => t(locale, 'drawings.sheet', { n, of: total });
 
   return createPortal(
     <div
@@ -70,6 +90,10 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
           <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
           {t(locale, 'drawings.grid')}
         </label>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          {t(locale, 'drawings.project')}
+          <input className="input" value={project} onChange={(e) => setProject(e.target.value)} />
+        </label>
         <button type="button" className="btn btn-primary" onClick={() => window.print()}>
           {t(locale, 'drawings.print')}
         </button>
@@ -83,17 +107,17 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
         <AssemblySheet
           locale={locale}
           title={t(locale, 'drawings.assembly')}
-          box={box}
+          whose={`${whose} · ${sheet(1)}`}
           size={size}
           boards={boards}
           elements={found}
           fronts={false}
         />
-        {boards.some((b) => b.material === 'front' || b.drawer) && (
+        {fronts && (
           <AssemblySheet
             locale={locale}
             title={t(locale, 'drawings.assemblyFronts')}
-            box={box}
+            whose={`${whose} · ${sheet(2)}`}
             size={size}
             boards={boards}
             elements={found}
@@ -103,8 +127,11 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
 
         <section className="sheet bg-white p-6 text-sm" aria-label={t(locale, 'drawings.list')}>
           <h2 className="mb-2 font-semibold">
-            {t(locale, 'drawings.list')} · {box}
+            {t(locale, 'drawings.list')}
           </h2>
+          <p className="mb-2">
+            {whose} · {sheet(first - 1)}
+          </p>
           <table className="data w-full">
             <thead>
               <tr>
@@ -140,8 +167,15 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
           {drilling.unplaced.length > 0 && <p>{t(locale, 'drawings.unplaced')}</p>}
         </section>
 
-        {found.map((element) => (
-          <PartSheet key={element.number} locale={locale} element={element} box={box} />
+        {found.map((element, i) => (
+          <PartSheet
+            key={element.number}
+            locale={locale}
+            element={element}
+            whose={whose}
+            pieces={element.boardIds.flatMap((id) => labels.get(id) ?? [])}
+            sheet={(page) => sheet(starts[i]! + page)}
+          />
         ))}
       </div>
     </div>,

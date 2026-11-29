@@ -144,7 +144,7 @@ export function Elevation(props: Props) {
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
       />
-      {resolved.map(({ placed, box, position, size, legs, frame, boards, valid }) => {
+      {resolved.map(({ placed, box, position, origin, size, legs, frame, boards, valid }) => {
         const moving = moved && drag.current?.moving.has(placed.id);
         const at = {
           x: position.x + (moving ? moved.x : 0),
@@ -169,7 +169,7 @@ export function Elevation(props: Props) {
               strokeWidth={bad || placed.id === selected ? 3 : 1.5}
               vectorEffect="non-scaling-stroke"
             />
-            {seenFromFront(boards, position, frame)
+            {seenFromFront(boards, origin, frame)
               .filter((b) => (!b.hardware || b.role === 'leg') && !(hideFronts && b.material === 'front'))
               .filter((b) => b.material !== 'back')
               .map((b) => (

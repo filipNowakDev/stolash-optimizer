@@ -1,9 +1,11 @@
 import { t, type Locale } from '../../i18n';
 import type { CustomBoard } from '../core/custom';
 
+type Named = Pick<CustomBoard, 'id' | 'role' | 'name' | 'item'>;
+
 /** Board labels for lists: the name or role, numbered when several share it. */
-export function boardLabels(locale: Locale, boards: CustomBoard[]): Map<string, string> {
-  const base = (b: CustomBoard) =>
+export function boardLabels(locale: Locale, boards: Named[]): Map<string, string> {
+  const base = (b: Named) =>
     b.name?.trim() || t(locale, b.item ? `hw.item.${b.item}` : `design.role.${b.role}`);
   const seen = new Map<string, number>();
   return new Map(

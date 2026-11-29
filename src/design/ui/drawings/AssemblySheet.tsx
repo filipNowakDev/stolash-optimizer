@@ -11,7 +11,8 @@ import { Across, PORTRAIT, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } fro
 interface Props {
   locale: Locale;
   title: string;
-  box: string;
+  /** Which project and box, and which sheet of the set. */
+  whose: string;
   size: { W: number; H: number; D: number };
   boards: Board[];
   elements: Element[];
@@ -30,7 +31,7 @@ const LABEL = {
 const unique = (values: number[]) =>
   [...values].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.5);
 
-export function AssemblySheet({ locale, title, box, size, boards, elements, fronts }: Props) {
+export function AssemblySheet({ locale, title, whose, size, boards, elements, fronts }: Props) {
   const mm = (value: number) => formatNumber(locale, value, 1);
   const drawn = boards.filter(
     (b) => b.role !== 'back' && (fronts || (b.material !== 'front' && !b.drawer)),
@@ -40,15 +41,19 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
   const tall = size.H;
   const top = low + tall;
   // The front view beside the side view, both to one scale; a tall box on paper stood up.
-  const portrait = tall > 1.4 * size.W;
+  // Side panels stand outside the box's width.
+  const west = Math.min(0, ...boards.map((b) => b.position.x));
+  const wide = Math.max(size.W, ...boards.map((b) => b.position.x + b.size.x)) - west;
+  const deep = Math.max(size.D, ...drawn.filter((b) => b.role === 'endPanel').map((b) => b.size.z));
+  const portrait = tall > 1.4 * wide;
   const paper = portrait ? PORTRAIT : SHEET;
   const scale = portrait
-    ? Math.min(122 / (size.W + size.D), 220 / tall)
-    : Math.min(135 / size.W, 140 / tall, 70 / size.D);
+    ? Math.min(122 / (wide + deep), 220 / tall)
+    : Math.min(135 / wide, 140 / tall, 70 / deep);
   const left = 32;
   const base = 14 + tall * scale;
-  const side = left + size.W * scale + (portrait ? 24 : 34);
-  const x = (value: number) => left + value * scale;
+  const side = left + wide * scale + (portrait ? 24 : 34);
+  const x = (value: number) => left + (value - west) * scale;
   const y = (value: number) => base - (value - low) * scale;
   const z = (value: number) => side + value * scale;
 
@@ -86,7 +91,7 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
 
   return (
     <Sheet label={title} portrait={portrait}>
-      <text x={x(size.W / 2)} y={8} textAnchor="middle" fontWeight="bold">
+      <text x={x(west + wide / 2)} y={8} textAnchor="middle" fontWeight="bold">
         {t(locale, 'sketch.front')}
       </text>
       {drawn.map((board) => (
@@ -164,6 +169,9 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
           );
         })}
       <Across x1={x(0)} x2={x(size.W)} at={base + 16} from={base} text={mm(size.W)} />
+      {wide > size.W && (
+        <Across x1={x(west)} x2={x(west + wide)} at={base + 24} from={base} text={mm(wide)} />
+      )}
       {low < 0 && (
         <>
           <Up y1={y(0)} y2={base} at={left - 13} from={left} text={mm(-low)} />
@@ -209,8 +217,8 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
         portrait={portrait}
         lines={[
           title,
-          box,
-          `${mm(size.W)} × ${mm(size.H)} × ${mm(size.D)} mm · ${t(locale, 'drawings.scale', { n: formatNumber(locale, 1 / scale, 1) })}`,
+          whose,
+          t(locale, 'drawings.scale', { n: formatNumber(locale, 1 / scale, 1) }),
         ]}
       />
       <text x={8} y={paper.height - 22}>

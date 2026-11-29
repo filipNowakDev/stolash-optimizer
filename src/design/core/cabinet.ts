@@ -5,7 +5,7 @@ export type Face = '-x' | '+x' | '-y' | '+y' | '-z' | '+z';
 export type Vector = Record<Axis, number>;
 
 export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 'door' | 'panel' | 'blind'
-  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth' | 'handle';
+  | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth' | 'handle' | 'endPanel';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
 
 import type { Milling, Surface } from './finish';

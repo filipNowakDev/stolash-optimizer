@@ -72,8 +72,10 @@ export function CompositionView(props: Props) {
           ...r,
           // Hinge sides are settled box by box, before the boards are moved apart.
           boards: r.boards
-            .filter((b) => !(hideFronts && b.material === 'front' && b.role !== 'blind'))
-            .map((b) => (b.role === 'door' ? { ...b, hinge: hingeOf(b, r.size.x) } : b)),
+            .filter(
+              (b) => !(hideFronts && b.material === 'front' && !['blind', 'endPanel'].includes(b.role)),
+            )
+            .map((b) => (b.role === 'door' ? { ...b, hinge: hingeOf(b, r.box.params.W) } : b)),
         })),
       ),
       ...paint(plinth, plinthFinish(resolved)),

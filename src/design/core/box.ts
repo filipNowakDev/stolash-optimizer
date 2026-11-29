@@ -1,6 +1,7 @@
 // A saved box (docs/PRD-designer.md section 8). Pure.
 import type { Finish } from './finish';
 import type { FrontOptions, Handles } from './fronts';
+import type { SidePanels } from './panels';
 import { buildCabinet, FACTORY_CABINET, type Board, type CarcassParams } from './cabinet';
 import { buildCustom, carcassBoards, type CustomBoard, type CustomParams } from './custom';
 
@@ -12,6 +13,8 @@ interface Common {
   /** What it is made of; absent, not decided. */
   finish?: Finish;
   handles?: Handles;
+  /** Finished ends put on the outside. */
+  panels?: SidePanels;
   /** Fronts that differ from the rest, by board id. */
   fronts?: Record<string, FrontOptions>;
 }

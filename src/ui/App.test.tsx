@@ -709,6 +709,19 @@ describe('Design view', () => {
     expect(screen.getAllByRole('cell', { name: '25' }).length).toBeGreaterThan(0);
   });
 
+  it('adds a side panel to the parts and says on the sheets whose they are', async () => {
+    open();
+    click('New wardrobe');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Panel on the left' }));
+    expect(screen.getAllByText('Side panel').length).toBeGreaterThan(0);
+    click('Drawings for printing');
+    const sheets = await screen.findByRole('dialog', { name: 'Printable drawings' });
+    fireEvent.change(within(sheets).getByLabelText('Project'), { target: { value: 'Bedroom' } });
+    expect(sheets.textContent).toMatch(/Project: Bedroom · Box: box /i);
+    expect(sheets.textContent).toContain('In the box: Side panel');
+    expect(sheets.textContent).toMatch(/sheet 1 of \d+/);
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

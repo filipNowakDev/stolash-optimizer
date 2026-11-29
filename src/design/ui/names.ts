@@ -97,6 +97,7 @@ export const namesFor = (
       leg: name('design.role.leg'),
       handle: name('design.role.handle'),
       plinth: name('design.role.plinth'),
+      endPanel: name('design.role.endPanel'),
     },
     materials: {
       carcass: board(finish?.body, name('design.material.carcass')),

@@ -2,7 +2,9 @@ import { useMemo, useRef, useState, lazy, Suspense, useCallback } from 'react';
 
 // Loaded when asked for: only printing needs it.
 const DrawingsView = lazy(() => import('./drawings/DrawingsView'));
-import { dress, handleBoards } from '../core/fronts';
+import { handleBoards } from '../core/fronts';
+import { outfitted } from '../core/panels';
+import { PanelSettings } from './PanelSettings';
 import { FrontSettings } from './FrontSettings';
 import { surfacesOf } from './batch';
 import { drawerRooms } from '../core/drawerRoom';
@@ -43,7 +45,7 @@ interface Props {
   onMakeMany: (batches: Batch[]) => void;
   onMakeCutLists: (parts: Part[], grainLock: Record<string, boolean>) => void;
   /** Set when the box belongs to a composition rather than to the library. */
-  placed?: { onDone: () => void };
+  placed?: { project?: string; onDone: () => void };
 }
 
 export function DesignView({ locale, library, box, onChange, onMakeCutLists, onMakeMany, placed }: Props) {
@@ -68,8 +70,8 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   lastBoards.current = custom?.boards ?? carcass?.boards ?? lastBoards.current;
   const built = lastBoards.current;
   const boards = useMemo(
-    () => dress(built, box),
-    [built, box.handles, box.fronts],
+    () => outfitted(built, box),
+    [built, box.handles, box.fronts, box.panels, box.params],
   );
 
   // A carcass field holding text that is not a number blocks the cut lists too.
@@ -95,7 +97,10 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
     () =>
       paint([...boards, ...legs, ...handleBoards(boards, boxWidth)], box.finish)
         // A blind front is fixed: it stays when the doors are out of the way.
-        .filter((board) => !(hideFronts && board.material === 'front' && board.role !== 'blind'))
+        .filter(
+          (board) =>
+            !(hideFronts && board.material === 'front' && !['blind', 'endPanel'].includes(board.role)),
+        )
         .map((board) =>
           board.role === 'door' ? { ...board, hinge: hingeOf(board, boxWidth) } : board,
         ),
@@ -234,6 +239,16 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
                 next = { ...next, params: { ...next.params, [field]: resize.value } } as Box;
               }
               edit(next);
+            }}
+          />
+          <PanelSettings
+            key={`panels:${box.id}`}
+            locale={locale}
+            panels={box.panels}
+            thickness={box.params.Tf}
+            onChange={(panels) => {
+              const { panels: _, ...plain } = box;
+              edit((panels ? { ...plain, panels } : plain) as Box);
             }}
           />
           <FrontSettings
@@ -423,6 +438,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
               <DrawingsView
                 locale={locale}
                 name={box.name}
+                project={placed?.project ?? ''}
                 size={box.params}
                 boards={paint([...boards, ...legs], box.finish)}
                 names={names}

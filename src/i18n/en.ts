@@ -789,6 +789,20 @@ export const en = {
   'drawings.holes': 'Holes',
   'drawings.groove.first': 'first groove {mm} mm in',
   'drawings.groove.frame': 'frame {mm} mm in from the edges of the area',
+  'design.role.endPanel': 'Side panel',
+  'panels.title': 'Side panels',
+  'panels.left': 'Panel on the left',
+  'panels.right': 'Panel on the right',
+  'panels.asFronts': 'Material: as the fronts',
+  'panels.thickness': 'Panel thickness, mm',
+  'panels.toFronts': 'Reaches the face of the fronts',
+  'panels.forward': 'In front of the box, mm',
+  'panels.toFloor': 'Down to the floor, over the legs',
+  'panels.hint': 'Added outside the box width, from the rear edge. Fixing holes are not drilled in the drawings.',
+  'drawings.project': 'Project',
+  'drawings.box': 'Box',
+  'drawings.sheet': 'sheet {n} of {of}',
+  'drawings.pieces': 'In the box',
 };
 
 export type MessageId = keyof typeof en;

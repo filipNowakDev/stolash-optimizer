@@ -2,6 +2,7 @@
 //
 // It follows the outline of all those boxes taken together, seen from above, so
 // nothing ends up inside, and corners come out clean whichever way boxes face.
+import { PANEL_SIDES, sidePanels } from './panels';
 import { sidesToFloor, type Board, type Vector } from './cabinet';
 import type { Composition, ResolvedBox } from './composition';
 import { corners, toWorld, turn } from './frame';
@@ -62,6 +63,8 @@ interface Foot {
   height: number;
   T: number;
   setback: number;
+  /** Faces a side panel covers down to the floor, so that no plinth goes there. */
+  covered: Facing[];
 }
 
 /** One side of one cell of the plan that has nothing beyond it. */
@@ -130,7 +133,9 @@ function around(feet: Foot[], plinth: Plinth): Piece[] {
         // choices mean that side of the whole.
         const isFront = foot.front === facing;
         const chosen =
-          foot.legged && ((isFront && has('front')) || (facing !== 'front' && has(facing)));
+          foot.legged &&
+          !foot.covered.includes(facing) &&
+          ((isFront && has('front')) || (facing !== 'front' && has(facing)));
         edges.set(key(facing, i, j), {
           facing,
           i,
@@ -230,14 +235,15 @@ export const plinthFinish = (resolved: ResolvedBox[]) => {
 function piecesOf(plinth: Plinth, resolved: ResolvedBox[]): Map<number, Piece[]> {
   if (plinth.sides.length === 0) return new Map();
   const groups = new Map<number, Foot[]>();
-  for (const { box, position, frame, legs } of onLegs(resolved)) {
+  for (const { box, origin, frame, legs } of onLegs(resolved)) {
     const turned = frame?.angle ?? 0;
     const angle = Math.round((turned % 90) * 1000) / 1000;
     const { W, D, Tf, plinthSetback } = box.params;
     // The carcass, in the group's own directions: doors stand proud of it.
     const points = corners(W, D, 0).map((c) =>
-      seenAt(toWorld(c, frame ?? { angle: 0, offset: position }), angle),
+      seenAt(toWorld(c, frame ?? { angle: 0, offset: origin }), angle),
     );
+    const quarter = Math.round((turned - angle) / 90);
     const x = points.map((p) => p.x);
     const z = points.map((p) => p.z);
     const foot: Foot = {
@@ -245,7 +251,11 @@ function piecesOf(plinth: Plinth, resolved: ResolvedBox[]): Map<number, Piece[]>
       x1: Math.max(...x),
       z0: Math.min(...z),
       z1: Math.max(...z),
-      front: TURNED[Math.round((turned - angle) / 90) % 4]!,
+      front: TURNED[quarter % 4]!,
+      // Its left side faces three quarter turns on from its front, its right one.
+      covered: PANEL_SIDES.filter((side) => box.panels?.[side]?.toFloor).map(
+        (side) => TURNED[(quarter + (side === 'left' ? 3 : 1)) % 4]!,
+      ),
       legged: !sidesToFloor(box.params),
       height: legs,
       T: Tf,
@@ -253,7 +263,56 @@ function piecesOf(plinth: Plinth, resolved: ResolvedBox[]): Map<number, Piece[]>
     };
     groups.set(angle, [...(groups.get(angle) ?? []), foot]);
   }
-  return new Map([...groups].map(([angle, feet]) => [angle, around(feet, plinth)]));
+  return new Map(
+    [...groups].map(([angle, feet]) => {
+      const panels = panelPlans(onLegs(resolved), angle);
+      return [angle, around(feet, plinth).flatMap((piece) => cut(piece, panels))];
+    }),
+  );
+}
+
+type Range = [number, number];
+
+/** Where the panels that reach the floor stand, as a group turned by `angle` sees them. */
+function panelPlans(resolved: ResolvedBox[], angle: number): Record<'x' | 'z', Range>[] {
+  return resolved.flatMap((r) =>
+    sidePanels(r.boards, r.box.params, r.box.panels)
+      .filter((b) => r.box.panels?.[b.id === 'panel-left' ? 'left' : 'right']?.toFloor)
+      .map(({ position: p, size: s }) => {
+        const frame = r.frame ?? { angle: 0, offset: r.origin };
+        // The panel's own depth, which may go by the fronts already on the box.
+        const depth = r.boards.find((b) => b.role === 'endPanel' && b.position.x === p.x)?.size.z ?? s.z;
+        const points = corners(s.x, depth, 0).map((c) =>
+          seenAt(toWorld({ x: p.x + c.x, y: 0, z: c.z }, frame), angle),
+        );
+        const range = (axis: 'x' | 'z'): Range => {
+          const values = points.map((point) => point[axis]);
+          return [Math.min(...values), Math.max(...values)];
+        };
+        return { x: range('x'), z: range('z') };
+      }),
+  );
+}
+
+/** What is left of a piece of plinth once the panels standing in its line are taken out. */
+function cut(piece: Piece, panels: Record<'x' | 'z', Range>[]): Piece[] {
+  const { axis: across, sign } = NORMAL[piece.facing];
+  const along = across === 'x' ? 'z' : 'x';
+  const [low, high] = [piece.face, piece.face - sign * piece.T].sort((a, b) => a - b) as Range;
+  return panels
+    .filter((panel) => panel[across][1] > low + 0.5 && panel[across][0] < high - 0.5)
+    .reduce(
+      (left, panel) =>
+        left.flatMap((p) => {
+          const [from, to] = panel[along];
+          if (to <= p.from + 0.5 || from >= p.to - 0.5) return [p];
+          return [
+            { ...p, to: from },
+            { ...p, from: to },
+          ].filter((part) => part.to - part.from >= SHORTEST);
+        }),
+      [piece],
+    );
 }
 
 /**
@@ -267,7 +326,7 @@ export function tuckLegs(composition: Composition, resolved: ResolvedBox[]): Res
     const angle = Math.round((turned % 90) * 1000) / 1000;
     const pieces = groups.get(angle);
     if (!pieces || r.legs === 0 || Math.abs(r.position.y) >= 0.5) return r;
-    const frame = r.frame ?? { angle: 0, offset: r.position };
+    const frame = r.frame ?? { angle: 0, offset: r.origin };
     const boards = r.boards.map((board) => {
       if (board.role !== 'leg') return board;
       const { position: p, size } = board;

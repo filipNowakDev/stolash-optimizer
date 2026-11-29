@@ -472,6 +472,7 @@ export function App({ store, library: given }: Props) {
               onMakeMany={loadBatches}
               placed={
                 edited && {
+                  project: composition.name,
                   onDone: () => {
                     setEditing(null);
                     setPage('compose');
