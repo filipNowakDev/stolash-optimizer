@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBox, newBox, newOpenCabinet, toCustom, type Box, type CarcassBox } from './box';
+import { FACTORY_CABINET } from './cabinet';
 import { compartmentAt, resize } from './compartments';
 import { buildCustom } from './custom';
 import { addBox, newComposition, placedBoards, resolve, type Composition, type PlacedBox } from './composition';
@@ -291,5 +292,32 @@ describe('a plinth round a corner', () => {
       (l) => l.position.z,
     );
     expect([...new Set(rows)]).toEqual([40, 80]);
+  });
+});
+
+describe('banding of the plinth', () => {
+  const run = (sides: ('front' | 'left' | 'right')[], maxLength = 2750) => {
+    const box = newBox('a', { ...FACTORY_CABINET, H: 820, legs: 100 });
+    const composition = {
+      ...newComposition('c'),
+      boxes: [{ id: 'a', box, placement: { kind: 'free' as const, position: { x: 0, y: 0, z: 0 } }, links: {} }],
+      plinth: { sides, setback: 50, maxLength },
+    };
+    return plinthBoards(composition, resolve(composition)).map((b) => b.banded);
+  };
+
+  it('covers both ends of a front standing alone, and never the long edges', () => {
+    expect(run(['front'])).toEqual([['-x', '+x']]);
+  });
+
+  it('leaves bare the end of a side that butts into the front', () => {
+    const [front, left] = run(['front', 'left']);
+    // The front shows at both corners; the side only at its far end.
+    expect(front).toEqual(['-x', '+x']);
+    expect(left).toEqual(['-z']);
+  });
+
+  it('leaves bare the joints of a long run', () => {
+    expect(run(['front'], 400)).toEqual([['-x'], ['+x']]);
   });
 });

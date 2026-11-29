@@ -825,6 +825,21 @@ describe('changing the material of listed elements', () => {
     cleanup();
     localStorage.clear();
   });
+  it('swaps every element of one material for another', () => {
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: { value: 'name;material;length;width;quantity\nSide;Oak;700;300;1\nShelf;Board;500;280;1\nTop;Board;500;280;1\n' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Materials' }));
+    const swap = screen.getByRole('combobox', { name: 'Swap for: Board' });
+    fireEvent.change(swap, { target: { value: '0' } });
+    expect(screen.queryByRole('combobox', { name: /Swap for/ })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /Elements/ }));
+    for (const name of ['Material 1 Side', 'Material 2 Shelf', 'Material 3 Top'])
+      expect((screen.getByRole('combobox', { name }) as HTMLSelectElement).value).toBe('Oak');
+  });
+
   it('changes one element, or all of a material', () => {
     render(<App store={new LocalStore(localStorage)} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {

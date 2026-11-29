@@ -811,6 +811,8 @@ export const en = {
   'view.zoomOut': 'Zoom out',
   'view.fit': 'Fit',
   'view.zoomHint': 'Ctrl + wheel zooms; middle button or Space + drag moves',
+  'materials.swap': 'Swap for',
+  'materials.swap.pick': 'Swap all (rows: {n}) for…',
 };
 
 export type MessageId = keyof typeof en;

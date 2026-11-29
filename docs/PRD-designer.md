@@ -551,3 +551,5 @@ Every printed sheet names the project (typed in the drawings toolbar, the compos
 - **Height:** each view has a bar under it to drag (or arrow keys); the height is remembered in the browser, and a double-click restores it.
 - **Zoom:** the drawing board and the composition's front and top views zoom with buttons or Ctrl and the wheel, and move with the middle button or Space and a drag; a plain drag keeps its old meaning.
 - **Undo:** compositions have undo and redo (buttons, Ctrl+Z and Ctrl+Y). All changes made on one visit to a placed box's design are one step. Adding, removing and renaming compositions is not undone.
+
+The composition's plinth is banded only on short ends left in sight: where it stops at an outer corner with no board or panel across it. Long edges, ends butting into another board or a box, and joints of a long run are left bare; so is a box's own plinth between its sides.

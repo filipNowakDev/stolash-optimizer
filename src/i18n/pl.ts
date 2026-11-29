@@ -813,4 +813,6 @@ export const pl: Record<MessageId, string> = {
   'view.zoomOut': 'Pomniejsz',
   'view.fit': 'Dopasuj',
   'view.zoomHint': 'Ctrl + kółko przybliża; środkowy przycisk lub Spacja + przeciąganie przesuwa',
+  'materials.swap': 'Zamień na',
+  'materials.swap.pick': 'Zamień wszystkie (wierszy: {n}) na…',
 };

@@ -19,9 +19,10 @@ export const suggestedGrain = (parts: Part[], chosen: Record<string, boolean> = 
   );
 
 export function Materials({ locale, parts, grainLock, onChange, onRename }: Props) {
+  const materials = [...new Set(parts.map((p) => p.material))];
   return (
     <ul className="divide-y divide-slate-100">
-      {[...new Set(parts.map((p) => p.material))].map((material) => (
+      {materials.map((material) => (
         <li key={material} className="flex flex-wrap items-center gap-4 py-2">
           <span className="w-72 text-sm font-medium">
             <MaterialInput
@@ -32,6 +33,29 @@ export function Materials({ locale, parts, grainLock, onChange, onRename }: Prop
               onCommit={(next) => onRename(material, next)}
             />
           </span>
+          {materials.length > 1 && (
+            // Puts every element of this material onto another already in the job.
+            <select
+              className="input w-72"
+              aria-label={`${t(locale, 'materials.swap')}: ${materialName(locale, material)}`}
+              value=""
+              onChange={(event) => onRename(material, materials[Number(event.target.value)]!)}
+            >
+              <option value="" disabled>
+                {t(locale, 'materials.swap.pick', {
+                  n: parts.filter((p) => p.material === material).length,
+                })}
+              </option>
+              {materials.map(
+                (other, i) =>
+                  other !== material && (
+                    <option key={other} value={i}>
+                      {materialName(locale, other)}
+                    </option>
+                  ),
+              )}
+            </select>
+          )}
           <label className="check">
             <input
               type="checkbox"

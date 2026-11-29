@@ -86,6 +86,9 @@ interface Piece {
   face: number;
   height: number;
   T: number;
+  /** Whether the cut end at `from`, and at `to`, is left in sight. */
+  shownFrom: boolean;
+  shownTo: boolean;
 }
 
 /** The values, with those close together made one. */
@@ -187,8 +190,10 @@ function around(feet: Foot[], plinth: Plinth): Piece[] {
     let last = edge;
     for (let next = beside(last, 1); next && alike(next, last); next = beside(next, 1)) last = next;
 
-    /** Where the board stops at one end of its stretch. */
-    const end = ({ i, j, facing }: Edge, e: 1 | -1) => {
+    /** Where the board stops at one end of its stretch, and whether that end shows. */
+    const end = ({ i, j, facing }: Edge, e: 1 | -1): { at: number; shown: boolean } => {
+      /** Against a box or another board. */
+      const hidden = (at: number) => ({ at, shown: false });
       const list = across === 'z' ? xs.list : zs.list;
       const vertex = list[(across === 'z' ? i : j) + (e > 0 ? 1 : 0)]!;
       const out = step(facing);
@@ -196,24 +201,30 @@ function around(feet: Foot[], plinth: Plinth): Piece[] {
       const diagonal = { i: onwards.i + out.i, j: onwards.j + out.j };
       // The outline turns outwards round an inner corner, inwards round an outer one.
       const inner = !!cell(diagonal.i, diagonal.j);
-      if (!inner && cell(onwards.i, onwards.j)) return vertex;
+      if (!inner && cell(onwards.i, onwards.j)) return hidden(vertex);
       const turned = edges.get(
         key(
           facingOf(across === 'z' ? 'x' : 'z', inner ? -e : e),
           ...((inner ? [diagonal.i, diagonal.j] : [i, j]) as [number, number]),
         ),
       );
-      if (!turned) return vertex;
+      if (!turned) return hidden(vertex);
       const corner = faceOf(turned);
-      if (!turned.chosen) return corner;
+      // Open to the side at an outer corner, unless a panel stands there.
+      if (!turned.chosen)
+        return { at: corner, shown: !inner && !turned.foot.covered.includes(turned.facing) };
       // Front and back run through the corner; the others butt into them.
-      if (across === 'z') return inner ? corner + e * turned.foot.T : corner;
-      return inner ? corner : corner - e * turned.foot.T;
+      if (across === 'z')
+        return inner ? hidden(corner + e * turned.foot.T) : { at: corner, shown: true };
+      return hidden(inner ? corner : corner - e * turned.foot.T);
     };
+    const [start, stop] = [end(edge, -1), end(last, 1)];
     pieces.push({
       facing: edge.facing,
-      from: end(edge, -1),
-      to: end(last, 1),
+      from: start.at,
+      to: stop.at,
+      shownFrom: start.shown,
+      shownTo: stop.shown,
       face: faceOf(edge),
       height: edge.foot.height,
       T: edge.foot.T,
@@ -307,8 +318,8 @@ function cut(piece: Piece, panels: Record<'x' | 'z', Range>[]): Piece[] {
           const [from, to] = panel[along];
           if (to <= p.from + 0.5 || from >= p.to - 0.5) return [p];
           return [
-            { ...p, to: from },
-            { ...p, from: to },
+            { ...p, to: from, shownTo: false },
+            { ...p, from: to, shownFrom: false },
           ].filter((part) => part.to - part.from >= SHORTEST);
         }),
       [piece],
@@ -373,7 +384,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
     const pieces = found.sort(
       (a, b) => FACINGS.indexOf(a.facing) - FACINGS.indexOf(b.facing) || a.from - b.from,
     );
-    for (const { facing, from, to, face, height, T } of pieces) {
+    for (const { facing, from, to, face, height, T, shownFrom, shownTo } of pieces) {
       const { axis: across, sign } = NORMAL[facing];
       const along = across === 'x' ? 'z' : 'x';
       const length = to - from;
@@ -396,7 +407,11 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
           size,
           thicknessAxis: across,
           grainAxis: along,
-          banded: [`-${along}`, `+${along}`, '-y', '+y'],
+          // Only short ends, and only those in sight: not where boards butt.
+          banded: [
+            ...(i === 0 && shownFrom ? [`-${along}` as const] : []),
+            ...(i === count - 1 && shownTo ? [`+${along}` as const] : []),
+          ],
         });
       }
     }
