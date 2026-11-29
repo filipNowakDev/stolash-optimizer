@@ -367,8 +367,8 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   if (p.back === 'overlay') {
     const inset = span(atBox(0, p.backMargin), atBox(1, -p.backMargin));
     add('back', 'back', 'z', 'y', [], { x: inset, y: inset, z: at(atBox(0)) }, 'back');
-  } else if (p.back === 'groove') {
-    const into = p.grooveDepth - p.backClearance / 2;
+  } else if (p.back === 'groove' || p.back === 'rebate') {
+    const into = (p.back === 'groove' ? p.grooveDepth : p.rebateWidth) - p.backClearance / 2;
     add(
       'back',
       'back',
@@ -378,7 +378,7 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
       {
         x: span(atFace('side-left', 'max', -into), atFace('side-right', 'min', into)),
         y: span(atFace('bottom', 'max', -into), atFace(topId, 'min', into)),
-        z: at(atBox(0, p.grooveOffset)),
+        z: at(atBox(0, p.back === 'groove' ? p.grooveOffset : 0)),
       },
       'back',
     );

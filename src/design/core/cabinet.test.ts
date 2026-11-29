@@ -86,7 +86,7 @@ describe('carcass template', () => {
       boards.forEach((a, i) => {
         for (const b of boards.slice(i + 1)) {
           const inGroove =
-            variant.back === 'groove' &&
+            (variant.back === 'groove' || variant.back === 'rebate') &&
             [a, b].some((x) => x.role === 'back') &&
             [a, b].some((x) => ['side', 'top', 'bottom', 'rail'].includes(x.role));
           if (!inGroove) expect(overlap(a, b), `${a.id}/${b.id} ${JSON.stringify(variant)}`).toBe(false);

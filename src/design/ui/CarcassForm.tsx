@@ -14,7 +14,7 @@ type Field = ChoiceKey | NumericParam;
 
 const GROUPS: { id: 'construction' | 'back' | 'shelves' | 'fronts' | 'blind'; fields: Field[] }[] = [
   { id: 'construction', fields: ['joint', 'topStyle', 'railDepth', 'T'] },
-  { id: 'back', fields: ['back', 'Tb', 'backMargin', 'grooveDepth', 'grooveOffset', 'backClearance'] },
+  { id: 'back', fields: ['back', 'Tb', 'backMargin', 'rebateWidth', 'grooveDepth', 'grooveOffset', 'backClearance'] },
   { id: 'shelves', fields: ['shelves', 'shelfType', 'shelfClearance', 'shelfSetback'] },
   { id: 'fronts', fields: ['doors', 'doorMount', 'Tf', 'reveal', 'doorGap'] },
   { id: 'blind', fields: ['blind', 'blindWidth', 'blindMount'] },
@@ -24,8 +24,9 @@ const GROUPS: { id: 'construction' | 'back' | 'shelves' | 'fronts' | 'blind'; fi
 const applies = (field: Field, p: CarcassParams) => {
   if (field === 'railDepth') return p.topStyle === 'rails';
   if (field === 'backMargin') return p.back === 'overlay';
-  if (field === 'grooveDepth' || field === 'grooveOffset' || field === 'backClearance')
-    return p.back === 'groove';
+  if (field === 'grooveDepth' || field === 'grooveOffset') return p.back === 'groove';
+  if (field === 'rebateWidth') return p.back === 'rebate';
+  if (field === 'backClearance') return p.back === 'groove' || p.back === 'rebate';
   if (field === 'shelfClearance') return p.shelfType === 'adjustable';
   if (field === 'blindWidth') return p.blind !== 'none';
   if (field === 'blindMount') return p.blind !== 'none' && p.doorMount === 'overlay';

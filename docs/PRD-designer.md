@@ -283,6 +283,17 @@ Rotating a custom board:
 - The drawing board and the 3D view fit the window together. Doors can be hidden from the drawing board, for both views.
 - A new shelf spans the widest bay between the uprights at its height.
 
+### Back styles
+
+For the parametric box and for custom boxes (box settings):
+
+- **Overlaid** (nakładane): nailed on the rear edges, behind the carcass; optional inset from the outline.
+- **Rebate** (wpuszczane we frez, felc): the sides, top and bottom run the full depth and have a rebate along the rear edge as deep as the back is thick, so the back sits **flush**. `rebateWidth` (default 8) is how far it reaches into the board thickness; 1 mm total clearance.
+- **Slot** (frez szczelinowy): full depth boards with a slot at a **distance from the rear edge**, `grooveDepth` deep.
+- **None.**
+
+Milling is not part of the cut list; it is stated under the parts. On a custom box the style is read from the boards, and choosing another moves the back, the depth of the carcass and where inner boards start. Drawers are not refilled: do that if the clear depth changes.
+
 ### Compartment editing
 
 Editing by compartment rather than by board, on the front view of a custom box.

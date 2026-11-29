@@ -560,6 +560,21 @@ describe('Design view', () => {
     expect([dividers(), value('Width')]).toEqual([0, '309']);
   });
 
+  it('chooses how the back of a custom box is fitted', () => {
+    open();
+    click('New cabinet to divide');
+    const choose = (value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'Back type' }), { target: { value } });
+    choose('rebate');
+    expect(value('Rebate width')).toBe('8');
+    expect(screen.getByText(/rebate 8 mm wide and 3 mm deep/)).toBeTruthy();
+    choose('groove');
+    type('Distance from rear edge', '20');
+    expect(screen.getByText(/slot 8 mm deep, 20 mm from the rear edge/)).toBeTruthy();
+    choose('overlay');
+    expect(screen.queryByText(/Machining/)).toBeNull();
+  });
+
   it('splits a compartment by button and sets its exact size', () => {
     open();
     click('New cabinet to divide');

@@ -44,7 +44,7 @@ export interface Board {
 export const CHOICES = {
   joint: ['sidesThrough', 'topBottomThrough'],
   topStyle: ['panel', 'rails'],
-  back: ['overlay', 'groove', 'none'],
+  back: ['overlay', 'rebate', 'groove', 'none'],
   shelfType: ['adjustable', 'fixed'],
   doorMount: ['overlay', 'inset'],
   blind: ['none', 'left', 'right'],
@@ -68,6 +68,8 @@ export interface CarcassParams {
   backMargin: number;
   grooveDepth: number;
   grooveOffset: number;
+  /** How far a rebated back reaches into the thickness of the boards round it. */
+  rebateWidth: number;
   backClearance: number;
   shelves: number;
   shelfType: Choice<'shelfType'>;
@@ -103,6 +105,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   backMargin: 0,
   grooveDepth: 8,
   grooveOffset: 16,
+  rebateWidth: 8,
   backClearance: 1,
   shelves: 1,
   shelfType: 'adjustable',
@@ -148,6 +151,7 @@ export function validateCabinet(p: CarcassParams): CabinetError[] {
   if (errors.length > 0) return errors;
 
   if (p.back === 'groove' && p.grooveDepth >= p.T) fail('grooveDepth', 'groove');
+  if (p.back === 'rebate' && p.rebateWidth >= p.T) fail('rebateWidth', 'groove');
   // Shelves must stop short of whatever stands inside the front of the carcass.
   const insetFront = p.doorMount === 'inset' && (p.doors > 0 || p.blind !== 'none');
   const inside = insetFront ? p.Tf : blindBehind(p) ? p.T : 0;
@@ -225,7 +229,7 @@ function boards(p: CarcassParams): Board[] {
   const grooved = p.back === 'groove';
   const shelfX = p.shelfType === 'adjustable' ? p.shelfClearance : 0;
   // Clear depth in front of the back.
-  const Ds = grooved ? Dc - p.grooveOffset - Tb : Dc;
+  const Ds = grooved ? Dc - p.grooveOffset - Tb : p.back === 'rebate' ? Dc - Tb : Dc;
   const spacing = (H - 2 * T - p.shelves * T) / (p.shelves + 1);
   for (let i = 0; i < p.shelves; i++) {
     const depth = Ds - p.shelfSetback;
@@ -243,13 +247,15 @@ function boards(p: CarcassParams): Board[] {
   if (p.back === 'overlay') {
     const m = p.backMargin;
     add('back', 'back', [m, m, 0], [W - 2 * m, H - 2 * m, Tb], 'z', 'y', [], 'back');
-  } else if (grooved) {
-    const inset = T - p.grooveDepth + p.backClearance / 2;
-    const extra = 2 * p.grooveDepth - p.backClearance;
+  } else if (grooved || p.back === 'rebate') {
+    // Let into the boards round it: in a slot, or flush with their rear edges.
+    const into = grooved ? p.grooveDepth : p.rebateWidth;
+    const inset = T - into + p.backClearance / 2;
+    const extra = 2 * into - p.backClearance;
     add(
       'back',
       'back',
-      [inset, inset, p.grooveOffset],
+      [inset, inset, grooved ? p.grooveOffset : 0],
       [W - 2 * T + extra, H - 2 * T + extra, Tb],
       'z',
       'y',

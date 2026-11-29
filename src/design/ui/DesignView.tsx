@@ -5,6 +5,7 @@ import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
 import { parseInput } from '../../ui/validate';
 import { CarcassForm, type Drafts } from './CarcassForm';
+import { BackSettings } from './BackSettings';
 import { BoxSettings } from './BoxSettings';
 import { ElementInspector } from './ElementInspector';
 import { ElementList } from './ElementList';
@@ -13,6 +14,7 @@ import { toCustom, type Box } from '../core/box';
 import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
 import { grainLocks, toParts, type Names } from '../core/toParts';
+import { backOf } from '../core/back';
 import { doorsOverInner } from '../core/openings';
 import { Library } from './Library';
 import { useHistory } from './useHistory';
@@ -118,6 +120,14 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
+  const milling =
+    box.template === 'custom'
+      ? backOf(box.params, box.boards)
+      : box.params.back === 'groove'
+        ? { style: 'groove' as const, offset: box.params.grooveOffset, depth: box.params.grooveDepth }
+        : box.params.back === 'rebate'
+          ? { style: 'rebate' as const, width: box.params.rebateWidth }
+          : null;
   // One entry per drawer, from either of its two metal sides.
   const bought = new Map<string, number>();
   for (const item of new Map(
@@ -207,13 +217,16 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               <p className="muted">{t(locale, 'custom.convertHint')}</p>
             </>
           ) : (
-            <BoxSettings
-              key={box.id}
-              locale={locale}
-              box={box}
-              errors={custom!.errors}
-              onChange={edit}
-            />
+            <>
+              <BoxSettings
+                key={box.id}
+                locale={locale}
+                box={box}
+                errors={custom!.errors}
+                onChange={edit}
+              />
+              <BackSettings key={`back:${box.id}`} locale={locale} box={box} onChange={edit} />
+            </>
           )}
         </section>
         {box.template === 'custom' && (
@@ -349,11 +362,19 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               ].join('; ')}
             </p>
           )}
-          {box.template === 'carcass' && box.params.back === 'groove' && (
+          {milling?.style === 'groove' && (
             <p className="muted">
               {t(locale, 'design.grooveNote', {
-                depth: formatNumber(locale, box.params.grooveDepth),
-                offset: formatNumber(locale, box.params.grooveOffset),
+                depth: formatNumber(locale, milling.depth),
+                offset: formatNumber(locale, milling.offset),
+              })}
+            </p>
+          )}
+          {milling?.style === 'rebate' && (
+            <p className="muted">
+              {t(locale, 'design.rebateNote', {
+                width: formatNumber(locale, milling.width),
+                depth: formatNumber(locale, box.params.Tb),
               })}
             </p>
           )}
