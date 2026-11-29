@@ -10,6 +10,8 @@ import {
   compartments,
   deleteBoard,
   doorsOn,
+  moves,
+  resize,
   sectionAt,
   setShelves,
   shelvesIn,
@@ -30,6 +32,7 @@ import { addDrawers, type DrawerSystem } from '../core/drawers';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
 import { CountForm } from './CountForm';
+import { SizeForm } from './SizeForm';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
 import { VIEW_HEIGHT } from './viewHeight';
 
@@ -548,6 +551,79 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
             </button>
           </div>
           <div className="grid grid-cols-[5rem_1fr] items-center gap-2 text-sm">
+            {field && (
+              <>
+                <span>{t(locale, 'fill.group.split')}</span>
+                <div className="flex flex-wrap gap-2">
+                  {(['x', 'y'] as const).map((axis) => {
+                    const [low, high] =
+                      axis === 'x' ? [field.left, field.right] : [field.bottom, field.top];
+                    const next = split(
+                      box.params,
+                      box.boards,
+                      field,
+                      axis,
+                      (low.at + high.at) / 2,
+                      0,
+                      newId(),
+                      axis === 'x' ? t(locale, 'wardrobe.divider') : undefined,
+                    );
+                    return (
+                      <button
+                        key={axis}
+                        type="button"
+                        className="btn"
+                        disabled={next === box.boards}
+                        onClick={() => fill(next)}
+                      >
+                        {t(locale, `fill.split.${axis}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span>{t(locale, 'fill.group.size')}</span>
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap gap-4">
+                    {(['x', 'y'] as const).map((axis) => {
+                      const size =
+                        axis === 'x'
+                          ? field.right.at - field.left.at
+                          : field.top.at - field.bottom.at;
+                      const build = (value: number) =>
+                        resize(box.params, box.boards, field, axis, value);
+                      return (
+                        <SizeForm
+                          key={`${axis}:${slotKey(slots[0]!)}`}
+                          locale={locale}
+                          label={t(locale, `fill.size.${axis}`)}
+                          action={t(locale, `fill.setSize.${axis}`)}
+                          value={size}
+                          build={build}
+                          onApply={(value) => {
+                            const next = build(value)!;
+                            // Stay on the compartment, by the corner that did not move.
+                            const side = moves(boards, field, axis);
+                            setChosen([
+                              {
+                                x: side === 'left' ? field.right.at - 1 : field.left.at + 1,
+                                y: side === 'bottom' ? field.top.at - 1 : field.bottom.at + 1,
+                              },
+                            ]);
+                            onChange({ ...box, ...next });
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="muted">
+                    {t(locale, 'fill.size.moves', {
+                      width: t(locale, `fill.moves.${moves(boards, field, 'x')}`),
+                      height: t(locale, `fill.moves.${moves(boards, field, 'y')}`),
+                    })}
+                  </span>
+                </div>
+              </>
+            )}
             {field && section && (
               <>
                 <span>{t(locale, 'fill.group.shelves')}</span>

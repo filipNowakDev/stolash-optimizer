@@ -532,5 +532,29 @@ describe('Design view', () => {
     setCount('drawers', 0);
     expect([count('drawerBottom'), count('drawerFront')]).toEqual([0, 0]);
   });
+
+  it('splits a compartment by button and sets its exact size', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    click('Side by side');
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    const menu = () => screen.getByRole('group', { name: 'Compartment' });
+    const input = (name: string) =>
+      Array.from(menu().querySelectorAll('label'))
+        .find((l) => l.textContent === name)!
+        .querySelector('input')!;
+    expect(input('Width').value).toBe('273');
+    fireEvent.change(input('Width'), { target: { value: '200' } });
+    click('Set width');
+    // The menu stays on the compartment, showing its new size.
+    expect(input('Width').value).toBe('200');
+    expect(screen.getByText(/Width changes the board on the right/)).toBeTruthy();
+    fireEvent.change(input('Width'), { target: { value: '900' } });
+    expect(screen.getByText('Does not fit')).toBeTruthy();
+  });
 });
 

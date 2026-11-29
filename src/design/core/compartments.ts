@@ -263,6 +263,104 @@ export function doorsOn(boards: Board[], field: Compartment): string[] {
     .map((b) => b.id);
 }
 
+/** Whether the board on this side has another compartment, not just the outside, beyond it. */
+export function isShared(boards: Board[], field: Compartment, side: keyof Compartment): boolean {
+  const axis: Along = side === 'left' || side === 'right' ? 'x' : 'y';
+  const low = side === 'left' || side === 'bottom';
+  const { board } = field[side];
+  if (!board) return false;
+  const through =
+    axis === 'x' ? (field.bottom.at + field.top.at) / 2 : (field.left.at + field.right.at) / 2;
+  return walls(boards, axis, through).some(
+    (b) =>
+      b.id !== board.id &&
+      (low ? end(b, axis) <= start(board, axis) : start(b, axis) >= end(board, axis)),
+  );
+}
+
+/**
+ * What changes when a compartment is given another width (`x`) or height (`y`):
+ * the board shared with the next compartment on the right or above, failing that
+ * the one on the left or below, failing that the box itself.
+ */
+export function moves(boards: Board[], field: Compartment, axis: Along): keyof Compartment | 'box' {
+  const sides = axis === 'x' ? (['right', 'left'] as const) : (['top', 'bottom'] as const);
+  return sides.find((side) => isShared(boards, field, side)) ?? 'box';
+}
+
+/**
+ * Gives a compartment an exact size. A moved board is measured from the other
+ * side of the compartment from then on, so the size holds when the box changes.
+ * Returns null when there is no room for it.
+ */
+export function resize(
+  params: CustomParams,
+  custom: CustomBoard[],
+  field: Compartment,
+  axis: Along,
+  size: number,
+): { params: CustomParams; boards: CustomBoard[] } | null {
+  const [low, high] = axis === 'x' ? [field.left, field.right] : [field.bottom, field.top];
+  const by = size - (high.at - low.at);
+  if (!(size > 0) || Math.abs(by) < 1e-6) return null;
+  const before = buildCustom(params, custom);
+  const side = moves(before.boards, field, axis);
+
+  if (side === 'box') {
+    const key = SIZE_OF[axis];
+    const next = { ...params, [key]: Math.round((params[key] + by) * 1000) / 1000 };
+    return buildCustom(next, custom).errors.length > before.errors.length
+      ? null
+      : { params: next, boards: custom };
+  }
+
+  const forward = side === 'right' || side === 'top';
+  const moving = field[side].board!;
+  // The compartment on the far side has to keep some size.
+  const past = forward ? end(moving, axis) + 0.5 : start(moving, axis) - 0.5;
+  const next = compartmentAt(
+    params,
+    before.boards,
+    axis === 'x' ? past : (field.left.at + field.right.at) / 2,
+    axis === 'y' ? past : (field.bottom.at + field.top.at) / 2,
+  );
+  if (next) {
+    const room =
+      axis === 'x' ? next.right.at - next.left.at : next.top.at - next.bottom.at;
+    if (by >= room) return null;
+  }
+
+  const anchor = forward ? low : high;
+  const face: Ref = anchor.board
+    ? atFace(anchor.board.id, forward ? 'max' : 'min', forward ? size : -size)
+    : atBox(forward ? 0 : 1, forward ? size : -size);
+  const placed = (at: Ref) =>
+    custom.map((b) =>
+      b.id === moving.id
+        ? { ...b, axes: { ...b.axes, [axis]: { at, grow: forward ? 'plus' : 'minus' } as const } }
+        : b,
+    );
+  let boards = placed(face);
+  if (buildCustom(params, boards).errors.length > before.errors.length) {
+    // Measuring from there would go in a circle: move it by the difference instead.
+    const own = custom.find((b) => b.id === moving.id)!.axes[axis];
+    if (!('at' in own)) return null;
+    boards = custom.map((b) =>
+      b.id === moving.id
+        ? {
+            ...b,
+            axes: {
+              ...b.axes,
+              [axis]: { ...own, at: { ...own.at, offset: own.at.offset + (forward ? by : -by) } },
+            },
+          }
+        : b,
+    );
+    if (buildCustom(params, boards).errors.length > before.errors.length) return null;
+  }
+  return { params, boards };
+}
+
 /**
  * Where a door over this edge ends. The outermost board is covered whole; one
  * with another compartment beyond is shared, half to each.
@@ -273,14 +371,7 @@ export function doorEdge(boards: Board[], field: Compartment, side: keyof Compar
   const { board } = field[side];
   const inward = low ? 1 : -1;
   if (!board) return atBox(low ? 0 : 1, inward * REVEAL);
-  const through =
-    axis === 'x' ? (field.bottom.at + field.top.at) / 2 : (field.left.at + field.right.at) / 2;
-  const beyond = walls(boards, axis, through).some(
-    (b) =>
-      b.id !== board.id &&
-      (low ? end(b, axis) <= start(board, axis) : start(b, axis) >= end(board, axis)),
-  );
-  return beyond
+  return isShared(boards, field, side)
     ? atFace(board.id, low ? 'max' : 'min', -inward * (board.size[axis] / 2 - GAP / 2))
     : atFace(board.id, low ? 'min' : 'max', inward * REVEAL);
 }

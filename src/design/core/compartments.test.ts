@@ -6,6 +6,8 @@ import {
   compartments,
   deleteBoard,
   doorsOn,
+  moves,
+  resize,
   split,
   type Compartment,
 } from './compartments';
@@ -112,3 +114,48 @@ describe('compartments', () => {
     expect(clashes(boards)).toEqual([]);
   });
 });
+
+describe('an exact compartment size', () => {
+  const width = (f: Compartment) => f.right.at - f.left.at;
+  const sized = (boards: CustomBoard[], x: number, y: number, axis: 'x' | 'y', size: number) =>
+    resize(params, boards, field(boards, x, y), axis, size)!;
+
+  it('moves the shared divider, from either side of it', () => {
+    const boards = divided();
+    const left = sized(boards, 100, 100, 'x', 200);
+    expect(left.params).toBe(params);
+    expect(width(field(left.boards, 100, 100))).toBe(200);
+    expect(width(field(left.boards, 400, 300))).toBe(564 - 200 - 18);
+    // The right compartment has the divider on its left.
+    expect(moves(built(boards), field(boards, 400, 300), 'x')).toBe('left');
+    const right = sized(boards, 400, 300, 'x', 400);
+    expect(width(field(right.boards, 400, 300))).toBe(400);
+    expect(clashes(right.boards)).toEqual([]);
+  });
+
+  it('holds the size when the box grows', () => {
+    const { boards } = sized(divided(), 100, 100, 'x', 200);
+    const wide = { ...params, W: 900 };
+    expect(width(compartmentAt(wide, built(boards, wide), 100, 100)!)).toBe(200);
+  });
+
+  it('moves a shelf for the height', () => {
+    const { boards } = sized(divided(), 100, 100, 'y', 400);
+    const lower = field(boards, 100, 100);
+    expect(lower.top.at - lower.bottom.at).toBe(400);
+  });
+
+  it('changes the box where there is nothing to move', () => {
+    const whole = field(open.boards, 300, 300);
+    expect(moves(built(open.boards), whole, 'x')).toBe('box');
+    expect(resize(params, open.boards, whole, 'x', 764)!.params.W).toBe(800);
+    expect(resize(params, open.boards, whole, 'y', 700)!.params.H).toBe(736);
+  });
+
+  it('refuses a size that leaves no room next door', () => {
+    const boards = divided();
+    expect(resize(params, boards, field(boards, 100, 100), 'x', 600)).toBeNull();
+    expect(resize(params, boards, field(boards, 100, 100), 'x', 0)).toBeNull();
+  });
+});
+

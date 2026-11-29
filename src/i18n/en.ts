@@ -442,6 +442,20 @@ export const en = {
   'fill.placement.inner': 'Internal, behind a door',
   'design.zeroHinges': 'Blum CLIP top 155° zero protrusion hinges, for doors: {n}',
   'design.zeroHingesNote': 'Doors over internal drawers need zero protrusion hinges. How many each door takes is not worked out.',
+  'fill.group.split': 'Split',
+  'fill.split.x': 'Side by side',
+  'fill.split.y': 'Top and bottom',
+  'fill.group.size': 'Size',
+  'fill.size.x': 'Width',
+  'fill.size.y': 'Height',
+  'fill.setSize.x': 'Set width',
+  'fill.setSize.y': 'Set height',
+  'fill.size.moves': 'Width changes {width}; height changes {height}.',
+  'fill.moves.left': 'the board on the left',
+  'fill.moves.right': 'the board on the right',
+  'fill.moves.top': 'the board above',
+  'fill.moves.bottom': 'the board below',
+  'fill.moves.box': 'the box size',
 };
 
 export type MessageId = keyof typeof en;
