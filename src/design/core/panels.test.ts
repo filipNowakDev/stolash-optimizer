@@ -18,6 +18,7 @@ describe('side panels', () => {
     expect(left!.position).toEqual({ x: -18, y: -100, z: 0 });
     expect(left!.size).toEqual({ x: 18, y: 820, z: 578 });
     expect(right!.position.x).toBe(600);
+    expect(left!.banded).toEqual(['+z']);
   });
 
   it('may stop under the box, and short of the fronts', () => {

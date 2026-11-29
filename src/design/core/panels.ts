@@ -63,8 +63,8 @@ export function sidePanels(
       },
       thicknessAxis: 'x',
       grainAxis: 'y',
-      // All but the edge against the wall.
-      banded: ['+z', '-y', '+y'],
+      // Only the front is in sight.
+      banded: ['+z'],
     };
     return [board];
   });

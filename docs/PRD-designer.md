@@ -541,7 +541,7 @@ Assembly views give the overall height with the legs counted once, and beside it
 
 ### Side panels
 
-A box may have a finished panel outside its left and right side: by default as thick as and of the material of the fronts, from the rear edge to the face of the fronts, from the top of the box down to the floor. Its material, thickness, reach in front and whether it covers the legs can be set. It is a part like any other (banded on all but the rear edge), counts towards the room the box takes in a composition, and where it reaches the floor no composition plinth runs along that side or through it. No fixing holes are drilled for it.
+A box may have a finished panel outside its left and right side: by default as thick as and of the material of the fronts, from the rear edge to the face of the fronts, from the top of the box down to the floor. Its material, thickness, reach in front and whether it covers the legs can be set. It is a part like any other (banded on its front edge only, the others being out of sight), counts towards the room the box takes in a composition, and where it reaches the floor no composition plinth runs along that side or through it. No fixing holes are drilled for it.
 
 Every printed sheet names the project (typed in the drawings toolbar, the composition's name to begin with), the box with its size, and the sheet's number in the set; an element sheet lists which pieces of the box it stands for.
 
