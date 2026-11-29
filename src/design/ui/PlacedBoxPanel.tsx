@@ -6,6 +6,7 @@ import {
   editBox,
   followers,
   link,
+  setAngle,
   setDimension,
   SIDES,
   type AttachSide,
@@ -44,6 +45,8 @@ export function PlacedBoxPanel({ locale, composition, resolved, names, onChange 
       );
   };
   const shown: Vector = placement.kind === 'free' ? position : placement.offset;
+
+  const angle = placed.angle ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,6 +168,27 @@ export function PlacedBoxPanel({ locale, composition, resolved, names, onChange 
             </label>
           )}
         </div>
+        <div className="grid grid-cols-[1fr_auto_auto] items-end gap-2">
+          <NumberInput
+            key={`${id}:angle:${angle}`}
+            locale={locale}
+            label={t(locale, 'compose.angle')}
+            value={angle}
+            onChange={(value) => onChange(setAngle(composition, id, value))}
+          />
+          {[-90, 90].map((by) => (
+            <button
+              key={by}
+              type="button"
+              className="btn"
+              aria-label={t(locale, 'compose.turnBy', { n: by > 0 ? '+90' : '−90' })}
+              onClick={() => onChange(setAngle(composition, id, angle + by))}
+            >
+              {by > 0 ? '+90°' : '−90°'}
+            </button>
+          ))}
+        </div>
+        <p className="muted">{t(locale, 'compose.angleHint')}</p>
         <div className="grid grid-cols-3 gap-3">
           {AXES.map((axis) => (
             <NumberInput

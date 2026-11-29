@@ -4,6 +4,7 @@
 // its type's business (drawerTypes.ts).
 import type { Axis, BoardRole, Face, MaterialSlot } from './cabinet';
 import { doorEdge, doorsOn, placed, shelvesIn, type Compartment } from './compartments';
+import { bodyOf } from './cabinet';
 import {
   atBox,
   atFace,
@@ -62,7 +63,7 @@ export function addDrawers(
   ) as [Ref, Ref, Ref, Ref];
   const [left, right, bottom, top] = edges;
   const value = (ref: Ref, axis: Axis) => {
-    const size = axis === 'x' ? params.W : params.H;
+    const size = axis === 'x' ? params.W : bodyOf(params).H;
     if (ref.to === null) return ref.at * size + ref.offset;
     const board = boards.find((b) => b.id === ref.to)!;
     return board.position[axis] + (ref.side === 'max' ? board.size[axis] : 0) + ref.offset;

@@ -51,7 +51,7 @@ describe('Composition', () => {
   it('puts a plinth over the legs of the boxes standing together', () => {
     open();
     click('Design');
-    type('Adjustable legs under it, mm (0 = none)', '100');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Legs and plinth' }));
     expect(screen.getByText(/4 × adjustable leg, 100 mm/)).toBeTruthy();
     click('Composition');
     add('New box');
@@ -60,6 +60,17 @@ describe('Composition', () => {
     // A new box has no legs yet.
     expect(screen.queryByRole('cell', { name: 'Plinth' })).toBeNull();
     expect(screen.getByText(/No box stands on legs yet/)).toBeTruthy();
+  });
+
+  it('turns a box a quarter turn or by any angle', () => {
+    open();
+    add('New box');
+    click('Turn by +90°');
+    expect(saved().boxes[0].angle).toBe(90);
+    type('Turned, degrees', '37');
+    expect(saved().boxes[0].angle).toBe(37);
+    click('Duplicate');
+    expect(saved().boxes[1].angle).toBe(37);
   });
 
   it('changes many boxes through one parameter', () => {

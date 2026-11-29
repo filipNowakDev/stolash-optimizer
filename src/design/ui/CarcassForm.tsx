@@ -2,6 +2,7 @@ import { t, type Locale, type MessageId } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import { parseInput } from '../../ui/validate';
 import { CHOICES, type CabinetError, type CarcassParams, type NumericParam } from '../core/cabinet';
+import { LegsField } from './LegsField';
 
 const SIZES: [NumericParam, number, number][] = [
   ['W', 200, 1500],
@@ -13,7 +14,7 @@ type ChoiceKey = keyof typeof CHOICES;
 type Field = ChoiceKey | NumericParam;
 
 const GROUPS: { id: 'construction' | 'back' | 'shelves' | 'fronts' | 'blind'; fields: Field[] }[] = [
-  { id: 'construction', fields: ['joint', 'topStyle', 'railDepth', 'T', 'legs'] },
+  { id: 'construction', fields: ['joint', 'topStyle', 'railDepth', 'T'] },
   { id: 'back', fields: ['back', 'Tb', 'backMargin', 'rebateWidth', 'grooveDepth', 'grooveOffset', 'backClearance'] },
   { id: 'shelves', fields: ['shelves', 'shelfType', 'shelfClearance', 'shelfSetback'] },
   { id: 'fronts', fields: ['doors', 'doorMount', 'Tf', 'reveal', 'doorGap'] },
@@ -117,6 +118,14 @@ export function CarcassForm({ locale, params, errors, drafts, onDrafts, onChange
           {fields
             .filter((field) => applies(field, params))
             .map((field) => (isChoice(field) ? choiceField(field) : numberField(field)))}
+          {id === 'construction' && (
+            <LegsField
+              locale={locale}
+              legs={params.legs}
+              base={params.base}
+              onChange={(change) => onChange({ ...params, ...change })}
+            />
+          )}
         </fieldset>
       ))}
     </>

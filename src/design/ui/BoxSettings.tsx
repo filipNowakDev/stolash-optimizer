@@ -4,6 +4,7 @@ import type { CustomBox } from '../core/box';
 import type { CustomError, CustomParams } from '../core/custom';
 import { GAP_FIELDS, setGaps } from '../core/gaps';
 import { setLegs } from '../core/legs';
+import { LegsField } from './LegsField';
 import { NumberInput } from './NumberInput';
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 
 export function BoxSettings({ locale, box, errors, onChange }: Props) {
   const { params } = box;
-  const fields = (keys: (keyof CustomParams)[]) =>
+  const fields = (keys: Exclude<keyof CustomParams, 'base'>[]) =>
     keys.map((field) => (
       <NumberInput
         key={`${box.id}:${field}`}
@@ -32,14 +33,15 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
         <legend className="sr-only">{t(locale, 'panel.size')}</legend>
         {fields(['W', 'H', 'D'])}
       </fieldset>
-      <NumberInput
+      <LegsField
         key={`${box.id}:legs`}
         locale={locale}
-        label={t(locale, 'design.legs')}
-        value={params.legs}
-        onChange={(legs) => onChange({ ...box, ...setLegs(params, box.boards, legs) })}
+        legs={params.legs}
+        base={params.base}
+        onChange={({ legs, base }) =>
+          onChange({ ...box, ...setLegs(params, box.boards, legs, base) })
+        }
       />
-      <p className="muted">{t(locale, 'design.legsHint')}</p>
       <details open={errors.some((e) => e.field?.startsWith('T'))}>
         <summary className="muted cursor-pointer">
           {t(locale, 'panel.thickness')}: {params.T} / {params.Tf} / {params.Tb}

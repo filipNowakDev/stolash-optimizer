@@ -13,6 +13,8 @@ import {
   type CarcassParams,
   type Face,
   type MaterialSlot,
+  bodyOf,
+  sidesToFloor,
 } from './cabinet';
 import type { Tilt } from './rotate';
 import { overlaps } from './solid';
@@ -71,7 +73,7 @@ export interface CustomBoard {
 /** The size of a box, its board thicknesses and the gaps its fillings leave. */
 export type CustomParams = Pick<
   CarcassParams,
-  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs'
+  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs' | 'base'
 >;
 
 export const AXES: Axis[] = ['x', 'y', 'z'];
@@ -118,6 +120,21 @@ function bandedFaces(points: Point[], [u, w]: [Axis, Axis]): Face[] {
 }
 
 /**
+ * Takes the outer sides that start at the underside of the box down to the floor.
+ * The rest of the box, and all editing of it, goes on from the underside.
+ */
+function extendSides(boards: Board[], { W, legs }: CustomParams) {
+  for (const board of boards) {
+    const { position: p, size: s } = board;
+    const outer = Math.abs(p.x) < 0.5 || Math.abs(p.x + s.x - W) < 0.5;
+    if (board.role !== 'side' || !outer || Math.abs(p.y) > 0.5 || board.points || board.tilt)
+      continue;
+    board.position = { ...p, y: -legs };
+    board.size = { ...s, y: s.y + legs };
+  }
+}
+
+/**
  * Boards that can be worked out, and what is wrong with the others. `rects` is
  * where each board's axes put it; a shaped board takes up part of that.
  */
@@ -126,7 +143,7 @@ export function buildCustom(
   custom: CustomBoard[],
 ): { boards: Board[]; errors: CustomError[]; rects: Map<string, Rect> } {
   const errors: CustomError[] = (['W', 'H', 'D', ...Object.values(THICKNESS_OF)] as const)
-    .filter((field) => !(params[field] > 0))
+    .filter((field) => !(bodyOf(params)[field] > 0))
     .map((field) => ({ field, reason: 'positive' }));
   const rects = new Map<string, Rect>();
   if (errors.length > 0) return { boards: [], errors, rects };
@@ -145,7 +162,7 @@ export function buildCustom(
     visiting.add(key);
     try {
       const value = (ref: Ref) => {
-        if (ref.to === null) return ref.at * params[SIZE_OF[axis]] + ref.offset;
+        if (ref.to === null) return ref.at * bodyOf(params)[SIZE_OF[axis]] + ref.offset;
         const other = byId.get(ref.to);
         if (!other) throw fail('missing');
         return extent(other, axis)[ref.side === 'min' ? 0 : 1] + ref.offset;
@@ -208,6 +225,7 @@ export function buildCustom(
       errors.push({ ...error.error, board: board.id });
     }
   }
+  if (sidesToFloor(params)) extendSides(boards, params);
   return { boards, errors, rects };
 }
 
@@ -342,8 +360,11 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   const at = (ref: Ref, grow: 'plus' | 'minus' = 'plus'): Placing => ({ at: ref, grow });
 
   const depth = span(atBox(0, rear), atBox(1));
+  const down = sidesToFloor(p);
   const sideY = sidesThrough
     ? span(atBox(0), atBox(1))
+    : down
+      ? span(atBox(0), atFace(topId, 'min'))
     : span(atFace('bottom', 'max'), atFace(topId, 'min'));
   add('side-left', 'side', 'x', 'y', ['+z'], { x: at(atBox(0)), y: sideY, z: depth });
   add('side-right', 'side', 'x', 'y', ['+z'], { x: at(atBox(1), 'minus'), y: sideY, z: depth });
@@ -351,7 +372,7 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   const between = (clearance: number) =>
     span(atFace('side-left', 'max', clearance), atFace('side-right', 'min', -clearance));
   const flatX = sidesThrough ? between(0) : span(atBox(0), atBox(1));
-  add('bottom', 'bottom', 'y', 'x', ['+z'], { x: flatX, y: at(atBox(0)), z: depth });
+  add('bottom', 'bottom', 'y', 'x', ['+z'], { x: down ? between(0) : flatX, y: at(atBox(0)), z: depth });
   const top = at(atBox(1), 'minus');
   if (p.topStyle === 'panel') {
     add('top', 'top', 'y', 'x', ['+z'], { x: flatX, y: top, z: depth });
@@ -362,13 +383,13 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   }
 
   const shelfRear = p.back === 'none' ? atBox(0) : atFace('back', 'max');
-  const spacing = (p.H - 2 * p.T - p.shelves * p.T) / (p.shelves + 1);
+  const spacing = (bodyOf(p).H - 2 * p.T - p.shelves * p.T) / (p.shelves + 1);
   for (let i = 0; i < p.shelves; i++) {
     const share = (i + 1) / (p.shelves + 1);
     const height = p.T + spacing * (i + 1) + p.T * i;
     add(`shelf-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {
       x: between(p.shelfType === 'adjustable' ? p.shelfClearance : 0),
-      y: at(atBox(share, height - share * p.H)),
+      y: at(atBox(share, height - share * bodyOf(p).H)),
       z: span(shelfRear, atBox(1, -p.shelfSetback)),
     });
     if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;

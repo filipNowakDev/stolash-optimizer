@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildBox, newBox, type Box } from './box';
+import { buildBox, newBox, newOpenCabinet, toCustom, type Box, type CarcassBox } from './box';
+import { compartmentAt, resize } from './compartments';
+import { buildCustom } from './custom';
 import { addBox, newComposition, resolve, type Composition } from './composition';
 import { legsOf, setLegs } from './legs';
 import { NO_PLINTH, plinthBoards, type PlinthSide } from './plinth';
@@ -30,8 +32,41 @@ describe('legs', () => {
 
   it('raises the box in a composition, and what is stacked on it', () => {
     const [low] = resolve(together(box()));
-    expect([low!.size.y, low!.position.y]).toEqual([820, 0]);
+    expect([low!.size.y, low!.position.y]).toEqual([720, 0]);
     expect(Math.min(...low!.boards.filter((b) => b.role !== 'leg').map((b) => b.position.y))).toBe(100);
+  });
+
+  it('are part of the height, with the sides ending level with the bottom', () => {
+    for (const made of [box(), toCustom(box() as CarcassBox, 'c')]) {
+      const boards = buildBox(made).boards!;
+      const find = (id: string) => boards.find((b) => b.id === id)!;
+      // The bottom is between the sides, not under them.
+      expect([find('bottom').position.x, find('bottom').size.x]).toEqual([18, 564]);
+      expect([find('side-left').position.y, find('side-left').size.y]).toEqual([0, 620]);
+      expect(Math.max(...boards.map((b) => b.position.y + b.size.y))).toBe(620);
+    }
+  });
+
+  it('can run the sides down to the floor instead', () => {
+    const made = box();
+    const down = { ...made, params: { ...made.params, base: 'sides' } } as CarcassBox;
+    for (const each of [down, toCustom(down, 'c')]) {
+      const boards = buildBox(each).boards!;
+      const find = (id: string) => boards.find((b) => b.id === id)!;
+      // From the floor to the top of the box, 100 below the bottom panel.
+      expect([find('side-left').position.y, find('side-left').size.y]).toEqual([-100, 720]);
+      expect([find('bottom').position.x, find('bottom').size.x]).toEqual([18, 564]);
+    }
+  });
+
+  it('leaves editing a legged box to work as before', () => {
+    const open = newOpenCabinet('o');
+    const raised = setLegs(open.params, open.boards, 100);
+    const { boards } = buildCustom(raised.params, raised.boards);
+    const field = compartmentAt(raised.params, boards, 300, 300)!;
+    expect(field.top.at).toBe(620 - 18);
+    const taller = resize(raised.params, raised.boards, field, 'y', field.top.at - field.bottom.at + 50)!;
+    expect([taller.params.H, taller.params.legs]).toEqual([770, 100]);
   });
 
   it('takes the place of the wardrobe plinth', () => {
@@ -68,6 +103,17 @@ describe('the plinth', () => {
     expect(plinth(together(box(), box({ D: 400 })), ['front']).map((p) => [p.x, p.z])).toEqual([
       [[0, 600], [492, 510]],
       [[600, 1200], [332, 350]],
+    ]);
+  });
+
+  it('sits between sides that reach the floor, with no ends', () => {
+    const made = box();
+    const down = { ...made, params: { ...made.params, base: 'sides' } } as Box;
+    expect(plinth(together(down), ['front', 'left']).map((p) => p.x)).toEqual([[18, 582]]);
+    // Beside one on legs: no end piece where they meet.
+    expect(plinth(together(down, box()), ['front', 'left']).map((p) => p.x)).toEqual([
+      [18, 582],
+      [650, 1200],
     ]);
   });
 

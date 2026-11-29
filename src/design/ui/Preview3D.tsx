@@ -180,6 +180,11 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
       if (board.tilt) tilt(geometry, board);
       if (open && board.role === 'door' && board.hinge) swing(geometry, board);
       if (open && board.drawer) geometry.translate(0, 0, pull.get(board.drawer)!);
+      // Last, so that doors and drawers open the way the box faces.
+      if (board.frame) {
+        const { angle, offset } = board.frame;
+        geometry.rotateY(THREE.MathUtils.degToRad(angle)).translate(offset.x, offset.y, offset.z);
+      }
       const color = selected.includes(board.id)
         ? SELECTED
         : board.hardware

@@ -33,18 +33,20 @@ export function legsOf({ W, D, legs }: { W: number; D: number; legs: number }): 
 }
 
 /**
- * Puts a custom box on legs. A wardrobe's own fixed plinth gives way to them: it
- * goes, and the bottom comes down to the underside of the box.
+ * Puts a custom box on legs, or takes them off. A wardrobe's own fixed plinth
+ * gives way to them: it goes, and the bottom comes down level with the ends of
+ * the sides.
  */
 export function setLegs(
   params: CustomParams,
   boards: CustomBoard[],
   legs: number,
+  base: CustomParams['base'] = params.base,
 ): { params: CustomParams; boards: CustomBoard[] } {
   const plinth = boards.find((b) => b.id === 'plinth');
   const replace = legs > 0 && plinth && boards.some((b) => b.id === 'bottom');
   return {
-    params: { ...params, legs },
+    params: { ...params, legs, base },
     boards: replace
       ? boards
           .filter((b) => b !== plinth)

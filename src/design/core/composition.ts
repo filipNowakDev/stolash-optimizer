@@ -4,6 +4,7 @@
 // to a face of another, and then follows it when sizes change.
 import type { Box } from './box';
 import { buildBox } from './box';
+import { corners, normalAngle, plansOverlap, standing, toWorld, type Frame } from './frame';
 import { legsOf } from './legs';
 import type { Plinth } from './plinth';
 import type { Axis, Board, Vector } from './cabinet';
@@ -33,6 +34,8 @@ export interface PlacedBox {
   sourceId?: string;
   placement: Placement;
   links: Partial<Record<Linkable, Link>>;
+  /** Turned about the vertical, degrees; absent for square on. */
+  angle?: number;
 }
 
 export interface Parameter {
@@ -77,11 +80,14 @@ export interface ResolvedBox {
   placed: PlacedBox;
   box: Box;
   /** The rear left bottom corner. */
+  /** The rear left bottom corner of the room it takes. */
   position: Vector;
-  /** The room it takes, legs included. */
+  /** The upright room it takes, legs and turning included. */
   size: Vector;
   legs: number;
-  /** From `position`, legs included; empty when it cannot be built. */
+  /** Where a turned box's own coordinates are; absent when square on. */
+  frame?: Frame;
+  /** From `position`, or in `frame`, legs included; empty when it cannot be built. */
   boards: Board[];
   valid: boolean;
 }
@@ -91,6 +97,11 @@ export function resolve(composition: Composition): ResolvedBox[] {
   const byId = new Map(composition.boxes.map((p) => [p.id, p]));
   const boxes = new Map(composition.boxes.map((p) => [p.id, linkedBox(composition, p)]));
   const positions = new Map<string, Vector>();
+  const room = (placed: PlacedBox) => {
+    const { W, H, D } = boxes.get(placed.id)!.params;
+    const { width, depth } = standing(W, D, placed.angle ?? 0, ZERO);
+    return { x: width, y: H, z: depth };
+  };
 
   const position = (placed: PlacedBox, seen: Set<string>): Vector => {
     const known = positions.get(placed.id);
@@ -104,21 +115,21 @@ export function resolve(composition: Composition): ResolvedBox[] {
       if (!other || seen.has(placement.to)) result = placement.offset;
       else {
         const base = position(other, new Set([...seen, placed.id]));
-        const a = boxes.get(other.id)!.params;
-        const b = boxes.get(placed.id)!.params;
+        const a = room(other);
+        const b = room(placed);
         const { offset, side } = placement;
         result = {
           x:
             side === '+x'
-              ? base.x + a.W + offset.x
+              ? base.x + a.x + offset.x
               : side === '-x'
-                ? base.x - b.W - offset.x
+                ? base.x - b.x - offset.x
                 : base.x + offset.x,
           y:
             side === '+y'
-              ? base.y + a.H + a.legs + offset.y
+              ? base.y + a.y + offset.y
               : side === '-y'
-                ? base.y - b.H - b.legs - offset.y
+                ? base.y - b.y - offset.y
                 : base.y + offset.y,
           z: base.z + offset.z,
         };
@@ -131,14 +142,17 @@ export function resolve(composition: Composition): ResolvedBox[] {
   return composition.boxes.map((placed) => {
     const box = boxes.get(placed.id)!;
     const built = buildBox(box);
-    const { W, H, D, legs } = box.params;
+    const { W, D, legs } = box.params;
     const stands = built.boards ? [...built.boards, ...legsOf(box.params)] : [];
+    const at = position(placed, new Set([placed.id]));
+    const turned = placed.angle ? standing(W, D, placed.angle, at).frame : undefined;
     return {
       placed,
       box,
-      position: position(placed, new Set([placed.id])),
-      size: { x: W, y: H + legs, z: D },
+      position: at,
+      size: room(placed),
       legs,
+      ...(turned && { frame: turned }),
       boards: stands.map((board) => shift(board, { x: 0, y: legs, z: 0 })),
       valid: built.errors.length === 0 && !!built.boards,
     };
@@ -160,35 +174,45 @@ const shift = (board: Board, by: Vector): Board => ({
 
 /** Every board of the composition where it stands, ids kept apart by box. */
 export function placedBoards(resolved: ResolvedBox[]): Board[] {
-  return resolved.flatMap(({ placed, position, boards }) =>
-    boards.map((board) =>
-      shift(
-        {
-          ...board,
-          id: `${placed.id}:${board.id}`,
-          drawer: board.drawer && `${placed.id}:${board.drawer}`,
-        },
-        position,
-      ),
-    ),
+  return resolved.flatMap(({ placed, position, frame, boards }) =>
+    boards.map((board) => {
+      const named = {
+        ...board,
+        id: `${placed.id}:${board.id}`,
+        drawer: board.drawer && `${placed.id}:${board.drawer}`,
+      };
+      return frame ? { ...named, frame } : shift(named, position);
+    }),
   );
 }
 
-/** Pairs of boxes whose outlines take the same space. */
+/** Where a box stands on the floor plan. */
+const plan = ({ box, position, frame }: ResolvedBox) =>
+  corners(box.params.W, box.params.D, frame?.angle ?? 0).map((corner) =>
+    toWorld(corner, frame ?? { angle: 0, offset: position }),
+  );
+
+/** Pairs of boxes that take the same space. */
 export function boxOverlaps(resolved: ResolvedBox[]): [string, string][] {
   return resolved.flatMap((a, i) =>
     resolved
       .slice(i + 1)
-      .filter((b) =>
-        AXES.every(
-          (k) =>
-            Math.min(a.position[k] + a.size[k], b.position[k] + b.size[k]) -
-              Math.max(a.position[k], b.position[k]) >
-            1e-6,
-        ),
+      .filter(
+        (b) =>
+          Math.min(a.position.y + a.size.y, b.position.y + b.size.y) -
+            Math.max(a.position.y, b.position.y) >
+            1e-6 && plansOverlap(plan(a), plan(b)),
       )
       .map((b): [string, string] => [a.placed.id, b.placed.id]),
   );
+}
+
+/** Turns a box about the vertical. Its rear left corner of the room it takes stays. */
+export function setAngle(composition: Composition, id: string, angle: number): Composition {
+  return replace(composition, id, ({ angle: _, ...placed }) => {
+    const turned = normalAngle(angle);
+    return turned ? { ...placed, angle: turned } : placed;
+  });
 }
 
 /** The box and every box that follows it, directly or through others. */

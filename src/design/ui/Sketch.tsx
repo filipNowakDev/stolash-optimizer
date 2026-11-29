@@ -32,6 +32,8 @@ import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
 import { cutOut, join, joinable } from '../core/remove';
 import { addDoorBesideFixed, blindsOver } from '../core/fixedFront';
+import { bodyOf } from '../core/cabinet';
+import { legsOf } from '../core/legs';
 import { CountForm } from './CountForm';
 import { FixedFrontForm } from './FixedFrontForm';
 import { SizeForm } from './SizeForm';
@@ -125,10 +127,13 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   const { across, up, depth, flip } = VIEWS[name];
   const { boards, rects } = buildCustom(box.params, box.boards);
 
-  const width = box.params[SIZE_OF[across]];
-  const height = box.params[SIZE_OF[up]];
-  const margin = Math.max(width, height) * 0.08;
-  const view = { w: width + 2 * margin, h: height + 2 * margin };
+  const body = bodyOf(box.params);
+  const width = body[SIZE_OF[across]];
+  const height = body[SIZE_OF[up]];
+  /** Room under the box for its legs, where height is seen. */
+  const under = up === 'y' ? box.params.H - body.H : 0;
+  const margin = Math.max(width, height + under) * 0.08;
+  const view = { w: width + 2 * margin, h: height + under + 2 * margin };
   const x = (value: number) => value;
   const y = (value: number) => (flip ? height - value : value);
   // About the size of a finger tip, whatever the box measures.
@@ -404,6 +409,22 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
           strokeDasharray="6 4"
           vectorEffect="non-scaling-stroke"
         />
+        {under > 0 &&
+          legsOf(box.params)
+            // One of each that stand behind one another.
+            .filter((leg, i, all) => all.findIndex((l) => l.position[across] === leg.position[across]) === i)
+            .map((leg) => (
+              <rect
+                key={leg.id}
+                data-testid="leg"
+                x={leg.position[across]}
+                y={height}
+                width={leg.size[across]}
+                height={under}
+                fill="#9ca3af"
+                pointerEvents="none"
+              />
+            ))}
         {visible.map((board) => (
           <polygon
             key={board.id}
@@ -491,11 +512,11 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                 {mm(c.right.at - c.left.at)} × {mm(c.top.at - c.bottom.at)}
               </text>
             ))}
-            <text x={width / 2} y={height + margin * 0.7}>
+            <text x={width / 2} y={height + under + margin * 0.7}>
               {mm(width)}
             </text>
-            <text transform={`translate(${-margin * 0.35} ${height / 2}) rotate(-90)`}>
-              {mm(height)}
+            <text transform={`translate(${-margin * 0.35} ${(height + under) / 2}) rotate(-90)`}>
+              {mm(height + under)}
             </text>
             {line && (
               <line

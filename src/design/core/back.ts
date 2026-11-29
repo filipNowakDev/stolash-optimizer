@@ -3,6 +3,7 @@
 // Nothing is stored: the style is read off where the boards are, and choosing
 // another one moves them.
 import { FACTORY_CABINET, type Axis, type Board } from './cabinet';
+import { bodyOf } from './cabinet';
 import {
   atBox,
   atFace,
@@ -82,7 +83,7 @@ export function backOf(params: CustomParams, custom: CustomBoard[]): BackSpec {
 
 /** Whether the numbers make a back that can be milled and fitted. */
 export function validBack(params: CustomParams, spec: BackSpec): boolean {
-  if (spec.style === 'overlay') return spec.margin >= 0 && spec.margin < Math.min(params.W, params.H) / 2;
+  if (spec.style === 'overlay') return spec.margin >= 0 && spec.margin < Math.min(params.W, bodyOf(params).H) / 2;
   if (spec.style === 'rebate') return spec.width > 0 && spec.width < params.T;
   if (spec.style === 'groove')
     return (

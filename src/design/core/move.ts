@@ -1,5 +1,6 @@
 // Dragging a board (docs/PRD-designer.md section 8, drag editing). Pure.
 import type { Axis } from './cabinet';
+import { bodyOf } from './cabinet';
 import {
   atBox,
   atFace,
@@ -40,7 +41,7 @@ export function moveBoard(
   if (!rect || !board || step === 0) return boards;
   const [lo, hi] = rect[axis];
 
-  const size = params[SIZE_OF[axis]];
+  const size = bodyOf(params)[SIZE_OF[axis]];
   const targets: Target[] = [0, 0.5, 1].map((at) => ({ position: at * size, ref: atBox(at) }));
   for (const [other, extents] of built.rects) {
     // The faces of a tilted board are not where its rectangle says.

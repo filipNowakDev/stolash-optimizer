@@ -1,5 +1,6 @@
 // Turning a board by a quarter, and tilting it by any angle. Pure.
 import type { Axis, Face } from './cabinet';
+import { bodyOf } from './cabinet';
 import {
   atBox,
   AXES,
@@ -50,7 +51,7 @@ export function turnBoard(
     }
     const from = AXES.find((a) => turned(a) === axis)!;
     const length = rect[from][1] - rect[from][0];
-    const size = params[SIZE_OF[axis]];
+    const size = bodyOf(params)[SIZE_OF[axis]];
     let lo = Math.round(centre[axis] - length / 2);
     if (length <= size) lo = Math.min(size - length, Math.max(0, lo));
     const hi = lo + length;

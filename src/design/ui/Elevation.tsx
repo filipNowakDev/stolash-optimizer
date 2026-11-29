@@ -2,12 +2,41 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
-import type { Board } from '../core/cabinet';
+import type { Board, Vector } from '../core/cabinet';
+import { extent, type Frame } from '../core/frame';
 import { followers, type Composition, type ResolvedBox } from '../core/composition';
 import { VIEW_HEIGHT } from './viewHeight';
 
 /** Snapping distance, in screen pixels. */
 const SNAP = 12;
+
+/** The boards as rectangles from `position`, the farthest first when turned. */
+function seenFromFront(boards: Board[], position: Vector, frame: Frame | undefined) {
+  const seen = boards.map((board) => {
+    const { x, y, z } = frame
+      ? extent({ ...board, frame })
+      : extent({
+          ...board,
+          position: {
+            x: board.position.x + position.x,
+            y: board.position.y + position.y,
+            z: board.position.z,
+          },
+        });
+    return {
+      id: board.id,
+      role: board.role,
+      material: board.material,
+      hardware: board.hardware,
+      x: x[0] - position.x,
+      y: y[0] - position.y,
+      width: x[1] - x[0],
+      height: y[1] - y[0],
+      depth: z[1],
+    };
+  });
+  return frame ? seen.sort((a, b) => a.depth - b.depth) : seen;
+}
 
 interface Drag {
   id: string;
@@ -114,7 +143,7 @@ export function Elevation(props: Props) {
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
       />
-      {resolved.map(({ placed, position, size, legs, boards, valid }) => {
+      {resolved.map(({ placed, box, position, size, legs, frame, boards, valid }) => {
         const moving = moved && drag.current?.moving.has(placed.id);
         const at = {
           x: position.x + (moving ? moved.x : 0),
@@ -139,16 +168,16 @@ export function Elevation(props: Props) {
               strokeWidth={bad || placed.id === selected ? 3 : 1.5}
               vectorEffect="non-scaling-stroke"
             />
-            {boards
+            {seenFromFront(boards, position, frame)
               .filter((b) => (!b.hardware || b.role === 'leg') && !(hideFronts && b.material === 'front'))
               .filter((b) => b.material !== 'back')
               .map((b) => (
                 <rect
                   key={b.id}
-                  x={at.x + b.position.x}
-                  y={-at.y - b.position.y - b.size.y}
-                  width={b.size.x}
-                  height={b.size.y}
+                  x={at.x + b.x}
+                  y={-at.y - b.y - b.height}
+                  width={b.width}
+                  height={b.height}
                   fill={b.role === 'leg' ? '#9ca3af' : b.material === 'front' ? '#e7e0cd' : '#d9b98c'}
                   fillOpacity={b.material === 'front' ? 0.9 : 0.55}
                   stroke="#8b7355"
@@ -167,22 +196,25 @@ export function Elevation(props: Props) {
             >
               {names.get(placed.id)}
               <tspan x={at.x + size.x / 2} dy={text * 1.2}>
-                {mm(size.x)} × {mm(size.y - legs)}
+                {mm(box.params.W)} × {mm(box.params.H)}
+                {placed.angle ? `, ${mm(placed.angle)}°` : ''}
               </tspan>
             </text>
           </g>
         );
       })}
       {props.plinth
-        .filter((b) => b.thicknessAxis === 'z')
+        .map((b) => ({ id: b.id, ...extent(b) }))
+        // Boards seen edge on are left out.
+        .filter((b) => b.x[1] - b.x[0] > 50)
         .map((b) => (
           <rect
             key={b.id}
             data-testid="plinth"
-            x={b.position.x}
-            y={-b.position.y - b.size.y}
-            width={b.size.x}
-            height={b.size.y}
+            x={b.x[0]}
+            y={-b.y[1]}
+            width={b.x[1] - b.x[0]}
+            height={b.y[1] - b.y[0]}
             fill="#e7e0cd"
             stroke="#6b5636"
             vectorEffect="non-scaling-stroke"

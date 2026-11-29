@@ -4,6 +4,7 @@
 // Nothing about compartments is stored: they are the gaps between the uprights and
 // the flat boards, so any custom box has them, however it was made.
 import type { Axis, Board } from './cabinet';
+import { bodyOf } from './cabinet';
 import {
   atBox,
   atFace,
@@ -72,9 +73,9 @@ export function compartmentAt(
   x: number,
   y: number,
 ): Compartment | null {
-  if (!(x > 0 && x < params.W && y > 0 && y < params.H)) return null;
+  if (!(x > 0 && x < params.W && y > 0 && y < bodyOf(params).H)) return null;
   const across = between(boards, 'x', x, y, params.W);
-  const up = between(boards, 'y', y, x, params.H);
+  const up = between(boards, 'y', y, x, bodyOf(params).H);
   if (!across || !up) return null;
   const [left, right] = across;
   const [bottom, top] = up;
@@ -99,7 +100,7 @@ export function compartments(params: CustomParams, boards: Board[]): Compartment
 
   const found = new Map<string, Compartment>();
   for (const x of middles(lines('x', params.W)))
-    for (const y of middles(lines('y', params.H))) {
+    for (const y of middles(lines('y', bodyOf(params).H))) {
       const field = compartmentAt(params, boards, x, y);
       if (field)
         found.set(
@@ -112,7 +113,7 @@ export function compartments(params: CustomParams, boards: Board[]): Compartment
 
 /** The same place on the box as it grows: a share of its size, and the rest in mm. */
 export const placed = (params: CustomParams, axis: Axis, value: number, from: number): Ref => {
-  const size = params[SIZE_OF[axis]];
+  const size = bodyOf(params)[SIZE_OF[axis]];
   const share = Math.round((from / size) * 1000) / 1000;
   return atBox(share, Math.round((value - share * size) * 1000) / 1000);
 };
@@ -439,7 +440,7 @@ export function deleteBoard(
       if ('at' in placing) continue;
       const rest = boards.filter((b) => b.id !== id && b.id !== other.id);
       const through = start(other, cross) + other.size[cross] / 2;
-      const around = between(rest, axis, centre, through, params[SIZE_OF[axis]]);
+      const around = between(rest, axis, centre, through, bodyOf(params)[SIZE_OF[axis]]);
       if (!around) continue;
       const reach = (value: End): End => {
         if (isLength(value) || value.to !== id) return value;

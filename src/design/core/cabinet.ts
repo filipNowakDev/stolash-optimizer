@@ -8,6 +8,7 @@ export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 
   | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
 
+import type { Frame } from './frame';
 import type { Tilt } from './rotate';
 import type { Point } from './shape';
 
@@ -29,6 +30,8 @@ export interface Board {
   points?: Point[];
   /** Turned off the square, about the middle of `position` and `size`. */
   tilt?: Tilt;
+  /** In a composition, a turned box's boards stay in its own coordinates. */
+  frame?: Frame;
   /** Shared by the boards of one drawer. */
   drawer?: string;
   /** Bought, not cut: drawn, but not a part. */
@@ -90,8 +93,10 @@ export interface CarcassParams {
   /** From the outer face of the box to the free edge of the blind front. */
   blindWidth: number;
   blindMount: Choice<'blindMount'>;
-  /** Height of the adjustable legs the box stands on; 0 for none. */
+  /** Height of the adjustable legs the box stands on, part of H; 0 for none. */
   legs: number;
+  /** With legs: whether the sides end at the bottom or reach the floor. */
+  base: Base;
 }
 
 export type NumericParam = {
@@ -127,7 +132,24 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   blindWidth: 300,
   blindMount: 'flush',
   legs: 0,
+  base: 'legs',
 };
+
+export const BASES = ['legs', 'sides'] as const;
+export type Base = (typeof BASES)[number];
+
+/** Sides running down past the bottom to the floor, with the plinth between them. */
+export const sidesToFloor = (p: { legs: number; base: Base }) => p.legs > 0 && p.base === 'sides';
+
+/** As tall as the legs the plinth is made to cover. */
+export const DEFAULT_LEGS = 100;
+
+/**
+ * The box without its legs, which is what the boards are measured from: they have
+ * their origin at its underside. Harmless to apply twice.
+ */
+export const bodyOf = <P extends { H: number; legs: number }>(p: P): P =>
+  p.legs > 0 ? { ...p, H: p.H - p.legs, legs: 0 } : p;
 
 /** The side a door hangs on: as set, or outwards, so that a pair opens apart. */
 export const hingeOf = (door: Board, width: number): 'left' | 'right' =>
@@ -165,7 +187,7 @@ export function validateCabinet(p: CarcassParams): CabinetError[] {
   const insetFront = p.doorMount === 'inset' && (p.doors > 0 || p.blind !== 'none');
   const inside = insetFront ? p.Tf : blindBehind(p) ? p.T : 0;
   if (p.shelfSetback < inside) fail('shelfSetback', 'setback');
-  if (p.shelves * p.T >= p.H - 2 * p.T && p.shelves > 0) fail('shelves', 'shelves');
+  if (p.shelves * p.T >= bodyOf(p).H - 2 * p.T && p.shelves > 0) fail('shelves', 'shelves');
   if (p.topStyle === 'rails' && 2 * p.railDepth > carcassDepth(p)) fail('railDepth', 'rails');
   if (errors.length > 0) return errors;
 
@@ -193,7 +215,8 @@ export const doorFromBlind = (p: CarcassParams) =>
   blindBehind(p) ? p.blindWidth - p.T + p.reveal : p.blindWidth + p.doorGap;
 
 function boards(p: CarcassParams): Board[] {
-  const { W, H, D, T, Tf, Tb } = p;
+  const { W, D, T, Tf, Tb } = p;
+  const { H } = bodyOf(p);
   const Dc = carcassDepth(p);
   const rear = D - Dc;
   const result: Board[] = [];
@@ -219,14 +242,18 @@ function boards(p: CarcassParams): Board[] {
     });
 
   const sidesThrough = p.joint === 'sidesThrough';
-  const sideY = sidesThrough ? 0 : T;
-  const sideH = sidesThrough ? H : H - 2 * T;
+  const down = sidesToFloor(p);
+  const sideY = down ? -p.legs : sidesThrough ? 0 : T;
+  const sideH = (sidesThrough ? H : H - T) - sideY;
   add('side-left', 'side', [0, sideY, rear], [T, sideH, Dc], 'x', 'y', ['+z']);
   add('side-right', 'side', [W - T, sideY, rear], [T, sideH, Dc], 'x', 'y', ['+z']);
 
   const flatX = sidesThrough ? T : 0;
   const flatW = sidesThrough ? W - 2 * T : W;
-  add('bottom', 'bottom', [flatX, 0, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
+  // Sides that reach the floor have the bottom between them.
+  add('bottom', 'bottom', [down ? T : flatX, 0, rear], [down ? W - 2 * T : flatW, T, Dc], 'y', 'x', [
+    '+z',
+  ]);
   if (p.topStyle === 'panel') {
     add('top', 'top', [flatX, H - T, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
   } else {

@@ -15,6 +15,7 @@ import {
   removeBox,
   removeParameter,
   resolve,
+  setAngle,
   type Composition,
 } from '../core/composition';
 import { plinthBoards } from '../core/plinth';
@@ -84,18 +85,25 @@ export function CompositionView(props: Props) {
     perBox.push({ words, parts: toParts(plinth, words) });
   }
   const parts = perBox.flatMap((b) => b.parts);
+  // Counted with the boxes far apart, so that one's doors never meet another's drawers.
   const hardware = hardwareLines(
     locale,
-    placedBoards(resolved),
+    placedBoards(
+      resolved.map(({ frame: _, ...r }, i) => ({ ...r, position: { x: i * 1e6, y: 0, z: 0 } })),
+    ),
   );
 
   const duplicate = () => {
     const id = crypto.randomUUID();
     const next = addBox(composition, current!.placed.box, id, current!.placed.sourceId);
-    onChange({
-      ...next,
-      boxes: next.boxes.map((p) => (p.id === id ? { ...p, links: { ...current!.placed.links } } : p)),
-    });
+    const { links, angle = 0 } = current!.placed;
+    onChange(
+      setAngle(
+        { ...next, boxes: next.boxes.map((p) => (p.id === id ? { ...p, links: { ...links } } : p)) },
+        id,
+        angle,
+      ),
+    );
     setSelected(id);
   };
 

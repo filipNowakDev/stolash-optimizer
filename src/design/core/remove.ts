@@ -2,6 +2,7 @@
 //
 // Either a neighbour takes its space, or the box gets narrower or lower by it.
 import { deleteBoard, isShared, shelvesIn, type Compartment } from './compartments';
+import { bodyOf } from './cabinet';
 import { buildCustom, type CustomBoard, type CustomParams, type End, type Ref } from './custom';
 import { blindsOver } from './fixedFront';
 import { doorsOver, drawersIn } from './openings';
@@ -95,8 +96,10 @@ export function cutOut(
   const by = to - from;
 
   const key = SIZE_OF[axis];
-  const size = params[key];
-  const next = { ...params, [key]: Math.round((size - by) * 1000) / 1000 };
+  const size = bodyOf(params)[key];
+  // The box as typed gets smaller; places are worked out without its legs.
+  const next = { ...params, [key]: Math.round((params[key] - by) * 1000) / 1000 };
+  const room = bodyOf(next)[key];
   const joined = join(params, custom, field, side);
 
   /** Places measured from the box move up with what is beyond the cut. */
@@ -106,8 +109,8 @@ export function cutOut(
     const value = ref.at * size + ref.offset;
     const at = value >= to - 0.5 ? value - by : Math.min(value, from);
     if (ref.at === 0) return { ...ref, offset: at };
-    const share = Math.round((at / next[key]) * 1000) / 1000;
-    return { to: null, at: share, offset: Math.round((at - share * next[key]) * 1000) / 1000 };
+    const share = Math.round((at / room) * 1000) / 1000;
+    return { to: null, at: share, offset: Math.round((at - share * room) * 1000) / 1000 };
   };
   const end = (value: End): End => ('length' in value ? value : moved(value));
   const result = joined.map((b) => {
