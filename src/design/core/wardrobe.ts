@@ -3,7 +3,14 @@
 // An ordinary custom box: every board can be moved, reshaped or removed, and the
 // whole follows the box size because the boards refer to it and to each other.
 import type { CustomBox } from './box';
-import { FACTORY_CABINET, type Axis, type BoardRole, type Face, type MaterialSlot } from './cabinet';
+import {
+  FACTORY_CABINET,
+  type Axis,
+  type BoardRole,
+  type CarcassParams,
+  type Face,
+  type MaterialSlot,
+} from './cabinet';
 import { atBox, atFace, type CustomBoard, type End, type Placing, type Ref } from './custom';
 
 export interface WardrobeNames {
@@ -12,14 +19,15 @@ export interface WardrobeNames {
 }
 
 const PLINTH = 80;
-/** From the front of the box to the front of the plinth. */
-const PLINTH_SETBACK = 50;
 /** From the top of the box to the underside of the shelf over the hanging space. */
 const HAT_SHELF = 350;
-const SHELF_SETBACK = 20;
 
-export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
-  const { T, Tf, Tb, reveal, doorGap, shelfClearance } = FACTORY_CABINET;
+export function newWardrobe(
+  id: string,
+  names: WardrobeNames,
+  start: Readonly<CarcassParams> = FACTORY_CABINET,
+): CustomBox {
+  const { T, Tf, Tb, Td, reveal, doorGap, shelfClearance, shelfSetback, base, plinthSetback } = start;
   const boards: CustomBoard[] = [];
   const add = (
     boardId: string,
@@ -46,7 +54,7 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
 
   const behind = atFace('back', 'max');
   const depth = span(behind, atBox(1));
-  const shelfDepth = span(behind, atBox(1, -SHELF_SETBACK));
+  const shelfDepth = span(behind, atBox(1, -shelfSetback));
   const upright = span(atBox(0), atBox(1));
   add('side-left', 'side', 'x', 'y', ['+z'], { x: at(atBox(0)), y: upright, z: depth });
   add('side-right', 'side', 'x', 'y', ['+z'], { x: at(atBox(1), 'minus'), y: upright, z: depth });
@@ -63,7 +71,7 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
     {
       x: inside,
       y: span(atBox(0), atFace('bottom', 'min')),
-      z: at(atBox(1, -PLINTH_SETBACK), 'minus'),
+      z: at(atBox(1, -plinthSetback), 'minus'),
     },
     'carcass',
     names.plinth,
@@ -143,11 +151,11 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
       reveal,
       doorGap,
       shelfClearance,
-      shelfSetback: SHELF_SETBACK,
+      shelfSetback,
       legs: 0,
-      base: 'legs',
-      plinthSetback: PLINTH_SETBACK,
-      Td: 0,
+      base,
+      plinthSetback,
+      Td,
     },
     boards,
   };

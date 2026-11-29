@@ -1,12 +1,14 @@
 // Box library seam, apart from ProjectStore. Asynchronous so that IndexedDB or a
 // server can replace localStorage without touching the views.
 import { newBox, newCustomBox, type Box } from '../design/core/box';
+import { completeDefaults, type Defaults } from '../design/core/defaults';
 import { completeInnerFronts } from '../design/core/drawerTypes';
 import type { Composition } from '../design/core/composition';
 
 export const LIBRARY_KEYS = {
   library: 'stolash.library.v1',
   draft: 'stolash.box.v1',
+  defaults: 'stolash.defaults.v1',
   /** The single composition of earlier versions; read once, when there is no list. */
   composition: 'stolash.composition.v1',
   compositions: 'stolash.compositions.v1',
@@ -29,6 +31,9 @@ export interface LibraryStore {
   /** Read synchronously for the first render; the list may be empty. */
   loadCompositions(): Shelf;
   saveCompositions(shelf: Shelf): Promise<void>;
+  /** What new boxes start with. Read synchronously for the first render. */
+  loadDefaults(): Defaults;
+  saveDefaults(defaults: Defaults): Promise<void>;
   /** The library and the compositions as the text of a file. */
   backup(): Promise<string>;
   /**
@@ -89,6 +94,14 @@ export class LocalLibrary implements LibraryStore {
       LIBRARY_KEYS.library,
       this.stored().filter((b) => b.id !== id),
     );
+  }
+
+  loadDefaults(): Defaults {
+    return completeDefaults(this.read(LIBRARY_KEYS.defaults));
+  }
+
+  async saveDefaults(defaults: Defaults): Promise<void> {
+    this.write(LIBRARY_KEYS.defaults, defaults);
   }
 
   loadDraft(): Box | null {

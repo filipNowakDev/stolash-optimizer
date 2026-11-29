@@ -3,14 +3,11 @@ import { t, type Locale } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
 import {
-  newBox,
-  newCornerBox,
-  newCustomBox,
-  newOpenCabinet,
   sameDesign,
   type Box,
 } from '../core/box';
-import { newWardrobe } from '../core/wardrobe';
+import { FACTORY_DEFAULTS, startBox, type Start } from '../core/defaults';
+import { useDefaults } from './defaultsContext';
 import { boxBatch, type Batch } from './batch';
 import { BatchActions } from './BatchActions';
 
@@ -38,13 +35,16 @@ export function Library({ locale, library, box, valid, onChange, onOpen, onMakeM
 
   const saved = boxes.find((b) => b.id === box.id);
   const chosen = boxes.filter((b) => ticked.includes(b.id));
-  const wardrobe = (id: string) =>
-    newWardrobe(id, {
-      divider: t(locale, 'wardrobe.divider'),
-      plinth: t(locale, 'wardrobe.plinth'),
-    });
+  const defaults = useDefaults();
+  const names = { divider: t(locale, 'wardrobe.divider'), plinth: t(locale, 'wardrobe.plinth') };
+  const start = (kind: Start, id: string) => startBox(kind, id, names, defaults);
   // An untouched starting point is nothing to lose.
-  const starts = box.template === 'custom' ? [newCustomBox(box.id), newOpenCabinet(box.id), wardrobe(box.id)] : [newBox(box.id), newCornerBox(box.id)];
+  // Made with the factory values too, in case the defaults changed since.
+  const kinds: Start[] = box.template === 'custom' ? ['custom', 'open', 'wardrobe'] : ['cabinet', 'corner'];
+  const starts = kinds.flatMap((kind) => [
+    start(kind, box.id),
+    startBox(kind, box.id, names, FACTORY_DEFAULTS),
+  ]);
   const unsaved = saved ? !sameDesign(box, saved) : !starts.some((s) => sameDesign(box, s));
   const savable = valid && box.name.trim() !== '';
 
@@ -99,19 +99,19 @@ export function Library({ locale, library, box, valid, onChange, onOpen, onMakeM
         <details ref={menu} className="min-w-0 flex-1 open:basis-full">
           <summary className="btn w-full">{t(locale, 'library.start')}</summary>
           <div className="mt-2 flex flex-col gap-2">
-            <button type="button" className="btn" onClick={() => open(newBox(crypto.randomUUID()))}>
+            <button type="button" className="btn" onClick={() => open(start('cabinet', crypto.randomUUID()))}>
               {t(locale, 'library.new')}
             </button>
-            <button type="button" className="btn" onClick={() => open(newOpenCabinet(crypto.randomUUID()))}>
+            <button type="button" className="btn" onClick={() => open(start('open', crypto.randomUUID()))}>
               {t(locale, 'library.newOpen')}
             </button>
-            <button type="button" className="btn" onClick={() => open(newCustomBox(crypto.randomUUID()))}>
+            <button type="button" className="btn" onClick={() => open(start('custom', crypto.randomUUID()))}>
               {t(locale, 'library.newCustom')}
             </button>
-            <button type="button" className="btn" onClick={() => open(wardrobe(crypto.randomUUID()))}>
+            <button type="button" className="btn" onClick={() => open(start('wardrobe', crypto.randomUUID()))}>
               {t(locale, 'library.newWardrobe')}
             </button>
-            <button type="button" className="btn" onClick={() => open(newCornerBox(crypto.randomUUID()))}>
+            <button type="button" className="btn" onClick={() => open(start('corner', crypto.randomUUID()))}>
               {t(locale, 'library.newCorner')}
             </button>
           </div>

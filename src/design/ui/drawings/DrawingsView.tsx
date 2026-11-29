@@ -7,6 +7,7 @@ import type { Board } from '../../core/cabinet';
 import { drill, JOINTS, type Joint } from '../../core/drilling';
 import { elements, fixings } from '../../core/elements';
 import type { Names } from '../../core/toParts';
+import { useDefaults } from '../defaultsContext';
 import { hardwareLines } from '../names';
 import { AssemblySheet } from './AssemblySheet';
 import { PartSheet } from './PartSheet';
@@ -22,8 +23,9 @@ interface Props {
 }
 
 export default function DrawingsView({ locale, name, size, boards, names, onClose }: Props) {
-  const [joint, setJoint] = useState<Joint>('confirmat');
-  const [grid, setGrid] = useState(true);
+  const defaults = useDefaults();
+  const [joint, setJoint] = useState<Joint>(defaults.joint);
+  const [grid, setGrid] = useState(defaults.grid);
   const mm = (value: number) => formatNumber(locale, value, 1);
   const box = name.trim() || t(locale, 'sources.box');
 

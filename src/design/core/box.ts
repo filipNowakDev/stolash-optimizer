@@ -29,18 +29,18 @@ export interface CustomBox extends Common {
 
 export type Box = CarcassBox | CustomBox;
 
-export const newBox = (id: string): CarcassBox => ({
+export const newBox = (id: string, start: Readonly<CarcassParams> = FACTORY_CABINET): CarcassBox => ({
   schemaVersion: 1,
   id,
   name: '',
   template: 'carcass',
-  params: { ...FACTORY_CABINET },
+  params: { ...start },
 });
 
 /** A corner cupboard: part of the front is blind, to hide behind the neighbouring run. */
-export const newCornerBox = (id: string): CarcassBox => ({
+export const newCornerBox = (id: string, start: Readonly<CarcassParams> = FACTORY_CABINET): CarcassBox => ({
   ...newBox(id),
-  params: { ...FACTORY_CABINET, W: 1100, blind: 'left', blindWidth: 600 },
+  params: { ...start, W: 1100, blind: 'left', blindWidth: 600 },
 });
 
 const outline = (p: CarcassParams | CustomParams): CustomParams => ({
@@ -60,12 +60,12 @@ const outline = (p: CarcassParams | CustomParams): CustomParams => ({
   Td: p.Td,
 });
 
-export const newCustomBox = (id: string): CustomBox => ({
+export const newCustomBox = (id: string, start: Readonly<CarcassParams> = FACTORY_CABINET): CustomBox => ({
   schemaVersion: 1,
   id,
   name: '',
   template: 'custom',
-  params: outline(FACTORY_CABINET),
+  params: outline(start),
   boards: [],
 });
 
@@ -79,9 +79,9 @@ export const toCustom = (box: CarcassBox, id: string): CustomBox => ({
 });
 
 /** A carcass with a back and nothing in it, ready to be divided on the drawing board. */
-export const newOpenCabinet = (id: string): CustomBox => ({
-  ...newCustomBox(id),
-  boards: carcassBoards({ ...FACTORY_CABINET, shelves: 0, doors: 0 }),
+export const newOpenCabinet = (id: string, start: Readonly<CarcassParams> = FACTORY_CABINET): CustomBox => ({
+  ...newCustomBox(id, start),
+  boards: carcassBoards({ ...start, shelves: 0, doors: 0 }),
 });
 
 export function buildBox(box: Box): { boards: Board[] | null; errors: unknown[] } {

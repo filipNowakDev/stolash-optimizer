@@ -3,10 +3,13 @@ import type { Solver } from '../core/columns';
 import { calculateVersions } from '../core/job';
 import { isMapComplete, parseRows, proposeMap, type Encoding, type Table } from '../core/parse';
 import { FACTORY_SETTINGS } from '../core/settings';
-import { newBox, type Box } from '../design/core/box';
+import type { Box } from '../design/core/box';
+import { startBox, startComposition, type Defaults } from '../design/core/defaults';
+import { DefaultsDialog } from '../design/ui/DefaultsDialog';
+import { DefaultsContext } from '../design/ui/defaultsContext';
 import { DesignView } from '../design/ui/DesignView';
 import { CompositionView } from '../design/ui/CompositionView';
-import { editBox, linkedBox, newComposition, type Composition } from '../design/core/composition';
+import { editBox, linkedBox, type Composition } from '../design/core/composition';
 import type { Batch } from '../design/ui/batch';
 import { CompositionList } from '../design/ui/CompositionList';
 import type { Shelf } from '../store/LibraryStore';
@@ -64,7 +67,17 @@ export function App({ store, library: given }: Props) {
   const [tab, setTab] = useState<SetupTab>('elements');
   const [resets, setResets] = useState(0);
   const [page, setPage] = useState<'cutLists' | 'design' | 'compose'>('cutLists');
-  const [box, setBox] = useState<Box>(() => library.loadDraft() ?? newBox(crypto.randomUUID()));
+  const [defaults, setDefaults] = useState<Defaults>(() => library.loadDefaults());
+  const [choosingDefaults, setChoosingDefaults] = useState(false);
+  const changeDefaults = (next: Defaults) => {
+    setDefaults(next);
+    void library.saveDefaults(next).catch(console.error);
+  };
+  const [box, setBox] = useState<Box>(
+    () =>
+      library.loadDraft() ??
+      startBox('cabinet', crypto.randomUUID(), { divider: '', plinth: '' }, library.loadDefaults()),
+  );
   const changeBox = (next: Box) => {
     setBox(next);
     void library.saveDraft(next).catch(console.error);
@@ -72,7 +85,7 @@ export function App({ store, library: given }: Props) {
   const loadShelf = (): Shelf => {
     const stored = library.loadCompositions();
     if (stored.list.length > 0) return stored;
-    const first = newComposition(crypto.randomUUID());
+    const first = startComposition(crypto.randomUUID(), library.loadDefaults());
     return { current: first.id, list: [first] };
   };
   const [shelf, setShelf] = useState<Shelf>(loadShelf);
@@ -189,6 +202,7 @@ export function App({ store, library: given }: Props) {
       setResets((n) => n + 1);
       setEditing(null);
       setBox(library.loadDraft() ?? box);
+      setDefaults(library.loadDefaults());
       setShelf(loadShelf());
       // A plain backup has no job in it, so the one at hand stays.
       if (opened.session !== undefined) {
@@ -388,172 +402,182 @@ export function App({ store, library: given }: Props) {
   ];
 
   return (
-    <div className="min-h-screen print:min-h-0">
-      <header className="border-b border-slate-200 bg-white print:hidden">
-        <div
-          className={`mx-auto flex items-center justify-between px-4 py-3 ${page === 'cutLists' ? 'max-w-6xl' : 'max-w-[110rem]'}`}
-        >
-          <h1 className="text-xl font-semibold tracking-tight">
-            <span aria-hidden="true" className="mr-2 text-indigo-600">
-              ▤
-            </span>
-            {t(locale, 'app.title')}
-          </h1>
-          <nav className="ml-auto mr-3 flex gap-1">
-            {(['cutLists', 'design', 'compose'] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={page === id ? 'page' : undefined}
-                className="btn aria-[current=page]:border-indigo-500 aria-[current=page]:bg-indigo-50"
-                onClick={() => {
-                    setEditing(null);
-                    setPage(id);
-                  }}
-              >
-                {t(locale, `nav.${id}`)}
-              </button>
-            ))}
-          </nav>
-          <HeaderMenu
-            locale={locale}
-            onLocaleChange={(next) => {
-              setLocale(next);
-              void store.saveLocale(next);
-            }}
-            onResetPreferences={() => {
-              changeSettings({ ...FACTORY_SETTINGS });
-              setResets((n) => n + 1);
-            }}
-            onClearSession={() => changeSession(null)}
-            onSaveWorkspace={() => void saveWorkspace().catch(console.error)}
-            onOpenWorkspace={loadWorkspace}
-          />
-        </div>
-      </header>
-
-      {page === 'design' && (
-        <main className="mx-auto max-w-[110rem] p-4 print:max-w-none print:p-0">
-          <DesignView
-            key={`${locale}:${edited?.id ?? ''}`}
-            locale={locale}
-            library={library}
-            // A box of the composition is edited as it stands there, links applied.
-            box={edited ? linkedBox(composition, edited) : box}
-            onChange={
-              edited
-                ? (next) => changeComposition(editBox(composition, edited.id, next))
-                : changeBox
-            }
-            onMakeCutLists={loadDesign}
-            onMakeMany={loadBatches}
-            placed={
-              edited && {
-                onDone: () => {
-                  setEditing(null);
-                  setPage('compose');
-                },
-              }
-            }
-          />
-        </main>
-      )}
-
-      {page === 'compose' && (
-        <main className="mx-auto max-w-[110rem] p-4">
-          <CompositionView
-            locale={locale}
-            library={library}
-            composition={composition}
-            onChange={changeComposition}
-            onEdit={(id) => {
-              setEditing(id);
-              setPage('design');
-            }}
-            onMakeCutLists={loadComposition}
-            list={
-              <CompositionList
-                locale={locale}
-                shelf={shelf}
-                onChange={changeShelf}
-                onMakeCutLists={loadBatches}
-              />
-            }
-          />
-        </main>
-      )}
-
-      <main hidden={page !== 'cutLists'} className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
-        <div className="flex flex-col gap-6 print:hidden">
-          <section className="card">
-            <h2 className="step">
-              <span>1</span>
-              {t(locale, 'import.title')}
-            </h2>
-            <ImportCard locale={locale} onLoad={load} />
-            {session && (
-              <SourceList
-                locale={locale}
-                sources={session.sources}
-                parts={session.parts}
-                onRemove={(id) => changeSession(withoutSource(session, id))}
-                onClear={() => changeSession(null)}
-              />
-            )}
-          </section>
-
-          <section className="card">
-            <h2 className="step">
-              <span>2</span>
-              {t(locale, 'setup.title')}
-            </h2>
-            <Tabs tabs={setupTabs} active={tab} onChange={setTab} keepMounted />
-          </section>
-
-          <GenerateBar locale={locale} state={state} onGenerate={generate} />
-        </div>
-
-        {generated && needsSolver && !solver && !solverFailed && (
-          <p role="status" className="card print:hidden">
-            {t(locale, 'solver.loading')}
-          </p>
-        )}
-        {calculated?.fellBack && (
-          <p role="alert" className="card text-amber-800 print:hidden">
-            {t(locale, 'solver.failed')}
-          </p>
-        )}
-
-        {session && versions && result && generated && (
-          <>
-            <section ref={results} className="card print:hidden">
-              <h2 className="step">
-                <span>3</span>
-                {t(locale, 'results.title')}
-              </h2>
-              {state === 'stale' && (
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                  {t(locale, 'generate.hint.stale')}
-                </p>
-              )}
-              <Versions
-                locale={locale}
-                versions={versions}
-                selected={result.id}
-                onSelect={(version) => changeSession({ ...session, version })}
-              />
-            </section>
-            <Results
+    <DefaultsContext.Provider value={defaults}>
+      <div className="min-h-screen print:min-h-0">
+        <header className="border-b border-slate-200 bg-white print:hidden">
+          <div
+            className={`mx-auto flex items-center justify-between px-4 py-3 ${page === 'cutLists' ? 'max-w-6xl' : 'max-w-[110rem]'}`}
+          >
+            <h1 className="text-xl font-semibold tracking-tight">
+              <span aria-hidden="true" className="mr-2 text-indigo-600">
+                ▤
+              </span>
+              {t(locale, 'app.title')}
+            </h1>
+            <nav className="ml-auto mr-3 flex gap-1">
+              {(['cutLists', 'design', 'compose'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={page === id ? 'page' : undefined}
+                  className="btn aria-[current=page]:border-indigo-500 aria-[current=page]:bg-indigo-50"
+                  onClick={() => {
+                      setEditing(null);
+                      setPage(id);
+                    }}
+                >
+                  {t(locale, `nav.${id}`)}
+                </button>
+              ))}
+            </nav>
+            <HeaderMenu
               locale={locale}
-              settings={generated.settings}
-              result={result}
-              skipped={skipped}
-              doubled={session.doubledGroups}
-              onDoubledChange={(doubledGroups) => changeSession({ ...session, doubledGroups })}
+              onLocaleChange={(next) => {
+                setLocale(next);
+                void store.saveLocale(next);
+              }}
+              onResetPreferences={() => {
+                changeSettings({ ...FACTORY_SETTINGS });
+                setResets((n) => n + 1);
+              }}
+              onClearSession={() => changeSession(null)}
+              onOpenDefaults={() => setChoosingDefaults(true)}
+              onSaveWorkspace={() => void saveWorkspace().catch(console.error)}
+              onOpenWorkspace={loadWorkspace}
             />
-          </>
+          </div>
+        </header>
+        <DefaultsDialog
+          locale={locale}
+          open={choosingDefaults}
+          onOpenChange={setChoosingDefaults}
+          defaults={defaults}
+          onChange={changeDefaults}
+        />
+
+        {page === 'design' && (
+          <main className="mx-auto max-w-[110rem] p-4 print:max-w-none print:p-0">
+            <DesignView
+              key={`${locale}:${edited?.id ?? ''}`}
+              locale={locale}
+              library={library}
+              // A box of the composition is edited as it stands there, links applied.
+              box={edited ? linkedBox(composition, edited) : box}
+              onChange={
+                edited
+                  ? (next) => changeComposition(editBox(composition, edited.id, next))
+                  : changeBox
+              }
+              onMakeCutLists={loadDesign}
+              onMakeMany={loadBatches}
+              placed={
+                edited && {
+                  onDone: () => {
+                    setEditing(null);
+                    setPage('compose');
+                  },
+                }
+              }
+            />
+          </main>
         )}
-      </main>
-    </div>
+
+        {page === 'compose' && (
+          <main className="mx-auto max-w-[110rem] p-4">
+            <CompositionView
+              locale={locale}
+              library={library}
+              composition={composition}
+              onChange={changeComposition}
+              onEdit={(id) => {
+                setEditing(id);
+                setPage('design');
+              }}
+              onMakeCutLists={loadComposition}
+              list={
+                <CompositionList
+                  locale={locale}
+                  shelf={shelf}
+                  onChange={changeShelf}
+                  onMakeCutLists={loadBatches}
+                />
+              }
+            />
+          </main>
+        )}
+
+        <main hidden={page !== 'cutLists'} className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
+          <div className="flex flex-col gap-6 print:hidden">
+            <section className="card">
+              <h2 className="step">
+                <span>1</span>
+                {t(locale, 'import.title')}
+              </h2>
+              <ImportCard locale={locale} onLoad={load} />
+              {session && (
+                <SourceList
+                  locale={locale}
+                  sources={session.sources}
+                  parts={session.parts}
+                  onRemove={(id) => changeSession(withoutSource(session, id))}
+                  onClear={() => changeSession(null)}
+                />
+              )}
+            </section>
+
+            <section className="card">
+              <h2 className="step">
+                <span>2</span>
+                {t(locale, 'setup.title')}
+              </h2>
+              <Tabs tabs={setupTabs} active={tab} onChange={setTab} keepMounted />
+            </section>
+
+            <GenerateBar locale={locale} state={state} onGenerate={generate} />
+          </div>
+
+          {generated && needsSolver && !solver && !solverFailed && (
+            <p role="status" className="card print:hidden">
+              {t(locale, 'solver.loading')}
+            </p>
+          )}
+          {calculated?.fellBack && (
+            <p role="alert" className="card text-amber-800 print:hidden">
+              {t(locale, 'solver.failed')}
+            </p>
+          )}
+
+          {session && versions && result && generated && (
+            <>
+              <section ref={results} className="card print:hidden">
+                <h2 className="step">
+                  <span>3</span>
+                  {t(locale, 'results.title')}
+                </h2>
+                {state === 'stale' && (
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                    {t(locale, 'generate.hint.stale')}
+                  </p>
+                )}
+                <Versions
+                  locale={locale}
+                  versions={versions}
+                  selected={result.id}
+                  onSelect={(version) => changeSession({ ...session, version })}
+                />
+              </section>
+              <Results
+                locale={locale}
+                settings={generated.settings}
+                result={result}
+                skipped={skipped}
+                doubled={session.doubledGroups}
+                onDoubledChange={(doubledGroups) => changeSession({ ...session, doubledGroups })}
+              />
+            </>
+          )}
+        </main>
+      </div>
+    </DefaultsContext.Provider>
   );
 }

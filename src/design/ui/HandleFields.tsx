@@ -10,6 +10,7 @@ import {
   type HandlePlace,
   type HandleType,
 } from '../core/fronts';
+import { useDefaults } from './defaultsContext';
 import { NumberInput } from './NumberInput';
 
 export function HandleFields(props: {
@@ -22,6 +23,8 @@ export function HandleFields(props: {
   onChange: (handle: Handle | undefined) => void;
 }) {
   const { locale, name, value, unset, drawer, onChange } = props;
+  /** A newly chosen handle looks like the default one for its kind of front. */
+  const usual = useDefaults().handles?.[drawer ? 'drawer' : 'door'];
   const label = (key: 'type' | 'spacing' | 'name' | 'colour' | 'place') =>
     `${name}: ${t(locale, `handle.${key}`)}`;
   const change = (part: Partial<Handle>) => onChange({ ...value!, ...part });
@@ -38,7 +41,7 @@ export function HandleFields(props: {
           const type = event.target.value as HandleType | '';
           onChange(
             type
-              ? { ...PLAIN_HANDLE, ...(drawer && { fromEnd: 50 }), ...value, type }
+              ? { ...PLAIN_HANDLE, ...(drawer && { fromEnd: 50 }), ...usual, ...value, type }
               : undefined,
           );
         }}

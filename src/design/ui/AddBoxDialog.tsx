@@ -4,8 +4,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { t, type Locale } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
-import { newBox, newCornerBox, newOpenCabinet, type Box } from '../core/box';
-import { newWardrobe } from '../core/wardrobe';
+import type { Box } from '../core/box';
+import { startBox } from '../core/defaults';
+import { useDefaults } from './defaultsContext';
 
 interface Props {
   locale: Locale;
@@ -23,19 +24,19 @@ export function AddBoxDialog({ locale, library, onAdd }: Props) {
   };
 
   const named = (box: Box, name: string): Box => ({ ...box, name });
-  const starts: { label: string; make: () => Box }[] = [
-    { label: t(locale, 'library.new'), make: () => newBox('') },
-    { label: t(locale, 'library.newOpen'), make: () => newOpenCabinet('') },
-    {
-      label: t(locale, 'library.newWardrobe'),
-      make: () =>
-        newWardrobe('', {
-          divider: t(locale, 'wardrobe.divider'),
-          plinth: t(locale, 'wardrobe.plinth'),
-        }),
-    },
-    { label: t(locale, 'library.newCorner'), make: () => newCornerBox('') },
-  ];
+  const defaults = useDefaults();
+  const names = { divider: t(locale, 'wardrobe.divider'), plinth: t(locale, 'wardrobe.plinth') };
+  const starts: { label: string; make: () => Box }[] = (
+    [
+      ['cabinet', 'library.new'],
+      ['open', 'library.newOpen'],
+      ['wardrobe', 'library.newWardrobe'],
+      ['corner', 'library.newCorner'],
+    ] as const
+  ).map(([kind, label]) => ({
+    label: t(locale, label),
+    make: () => startBox(kind, '', names, defaults),
+  }));
 
   return (
     <Dialog

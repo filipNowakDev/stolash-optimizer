@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { t, type Locale } from '../../i18n';
 import type { Shelf } from '../../store/LibraryStore';
-import { newComposition } from '../core/composition';
+import { startComposition } from '../core/defaults';
+import { useDefaults } from './defaultsContext';
 import { compositionBatch, compositionName, type Batch } from './batch';
 import { BatchActions } from './BatchActions';
 
@@ -17,6 +18,7 @@ export function CompositionList(props: Props) {
   const { locale, shelf, onChange } = props;
   const [ticked, setTicked] = useState<string[]>([]);
   const { list, current } = shelf;
+  const defaults = useDefaults();
   const names = new Map(list.map((c, i) => [c.id, compositionName(locale, c, i)]));
   const chosen = list.filter((c) => ticked.includes(c.id));
 
@@ -29,7 +31,7 @@ export function CompositionList(props: Props) {
           id,
           name: t(locale, 'compose.copyOf', { name: names.get(current)! }),
         }
-      : newComposition(id);
+      : startComposition(id, defaults);
     onChange({ current: id, list: [...list, made] });
   };
 
@@ -37,7 +39,7 @@ export function CompositionList(props: Props) {
     if (!window.confirm(t(locale, 'compose.confirmDelete', { name: names.get(current)! }))) return;
     const left = list.filter((c) => c.id !== current);
     // There is always one to work on.
-    const next = left.length > 0 ? left : [newComposition(crypto.randomUUID())];
+    const next = left.length > 0 ? left : [startComposition(crypto.randomUUID(), defaults)];
     const index = Math.max(0, list.findIndex((c) => c.id === current) - 1);
     onChange({ current: next[index]!.id, list: next });
   };

@@ -1,6 +1,7 @@
 // Whether a box has a plinth under it, how high, and what the sides do there.
 import { t, type Locale } from '../../i18n';
-import { BASES, DEFAULT_LEGS, type Base } from '../core/cabinet';
+import { BASES, type Base } from '../core/cabinet';
+import { useDefaults } from './defaultsContext';
 import { NumberInput } from './NumberInput';
 
 interface Props {
@@ -12,13 +13,14 @@ interface Props {
 }
 
 export function LegsField({ locale, legs, base, setback, onChange }: Props) {
+  const usual = useDefaults().legs;
   return (
     <div className="col-span-full flex flex-col gap-2">
       <label className="check">
         <input
           type="checkbox"
           checked={legs > 0}
-          onChange={(event) => onChange({ legs: event.target.checked ? DEFAULT_LEGS : 0 })}
+          onChange={(event) => onChange({ legs: event.target.checked ? usual : 0 })}
         />
         {t(locale, 'design.onLegs')}
       </label>

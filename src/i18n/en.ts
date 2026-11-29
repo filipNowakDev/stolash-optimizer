@@ -772,6 +772,19 @@ export const en = {
   'finish.unit': 'Measured in',
   'finish.extent.width': 'Milled width, mm',
   'finish.extent.height': 'Milled height, mm',
+  'defaults.open': 'Default settings…',
+  'defaults.title': 'Default settings',
+  'defaults.hint': 'What new boxes and compositions start with. Designs already made are not changed.',
+  'defaults.boards': 'Boards and materials',
+  'defaults.gaps': 'Gaps and setbacks, mm',
+  'defaults.plinth': 'Plinth under a box',
+  'defaults.onLegs': 'New boxes have a plinth',
+  'defaults.handles': 'Handles',
+  'defaults.composition': 'Plinth along a new composition',
+  'defaults.drawings': 'Drawings',
+  'defaults.factory': 'Restore factory defaults',
+  'defaults.confirm': 'Replace your default settings with the factory ones?',
+  'defaults.close': 'Close',
 };
 
 export type MessageId = keyof typeof en;

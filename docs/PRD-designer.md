@@ -528,3 +528,9 @@ A handle's colour can be picked from common finishes (brass, gold, bronze, coppe
 The milled part along an edge is given as a share of the front (%) or in millimetres. Millimetres stay the same when the front is resized, up to the front's full width or height.
 
 Blockboard (płyta stolarska), veneered or not, is usually 19 mm and other boards 18 mm: choosing the kind moves the thickness along, unless it was set to something else by hand.
+
+### Default settings
+
+Opened from the menu: board thicknesses and materials (with front milling), back type and thickness, gaps and setbacks, the plinth under a box (whether new boxes have one, height, construction, setback), door and drawer handles with their colours, the plinth along a new composition, and the carcass joints and 32 mm grid of the drawings.
+
+They are copied into new boxes and compositions; designs already made are not changed. A handle chosen later, and a plinth ticked later, also start from them. They are stored in the browser and travel in the workspace file.

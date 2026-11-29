@@ -3,6 +3,7 @@
 //
 // It is a library backup with more in it, so that either opens the same way.
 import type { Box } from '../design/core/box';
+import { completeDefaults, type Defaults } from '../design/core/defaults';
 import type { LibraryStore } from '../store/LibraryStore';
 import type { ColumnMap, ProjectStore } from '../store/ProjectStore';
 import type { Settings } from '../core/types';
@@ -12,6 +13,7 @@ import type { Session } from './session';
 interface Workspace {
   box: Box;
   composition: string;
+  defaults?: Defaults;
   session: Session | null;
   settings: Settings;
   columnMap: ColumnMap | null;
@@ -26,6 +28,7 @@ export async function workspaceText(
   const workspace: Workspace = {
     ...now,
     composition: library.loadCompositions().current,
+    defaults: library.loadDefaults(),
     settings: store.loadSettings(),
     columnMap: store.loadColumnMap(),
   };
@@ -60,6 +63,7 @@ export async function openWorkspace(
   if (workspace.columnMap) await store.saveColumnMap(workspace.columnMap);
   if (workspace.locale === 'pl' || workspace.locale === 'en')
     await store.saveLocale(workspace.locale);
+  if (workspace.defaults) await library.saveDefaults(completeDefaults(workspace.defaults));
   if (workspace.box) await library.saveDraft(workspace.box);
   const shelf = library.loadCompositions();
   if (shelf.list.some((c) => c.id === workspace.composition))

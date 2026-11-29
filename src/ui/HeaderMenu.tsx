@@ -6,6 +6,7 @@ interface Props {
   onLocaleChange: (locale: Locale) => void;
   onResetPreferences: () => void;
   onClearSession: () => void;
+  onOpenDefaults: () => void;
   onSaveWorkspace: () => void;
   /** Resolves to what to tell the user, or null when called off. */
   onOpenWorkspace: (file: File) => Promise<string | null>;
@@ -16,6 +17,7 @@ export function HeaderMenu({
   onLocaleChange,
   onResetPreferences,
   onClearSession,
+  onOpenDefaults,
   onSaveWorkspace,
   onOpenWorkspace,
 }: Props) {
@@ -50,6 +52,9 @@ export function HeaderMenu({
               </button>
             ))}
           </fieldset>
+          <button type="button" className="btn" onClick={run(onOpenDefaults)}>
+            {t(locale, 'defaults.open')}
+          </button>
           <fieldset className="flex flex-col gap-2">
             <legend className="muted mb-1">{t(locale, 'backup.title')}</legend>
             <p className="muted">{t(locale, 'backup.hint')}</p>

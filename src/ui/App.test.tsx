@@ -696,6 +696,19 @@ describe('Design view', () => {
     expect(thickness()).toBe('22');
   });
 
+  it('starts new boxes with the default settings chosen in the menu', () => {
+    open();
+    click('Menu');
+    click('Default settings…');
+    const dialog = within(screen.getByRole('dialog', { name: 'Default settings' }));
+    fireEvent.change(dialog.getByLabelText('Body thickness, mm'), { target: { value: '25' } });
+    fireEvent.click(dialog.getByLabelText('New boxes have a plinth'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    click('New wardrobe');
+    expect(screen.getByRole('checkbox', { name: 'Plinth' })).toHaveProperty('checked', true);
+    expect(screen.getAllByRole('cell', { name: '25' }).length).toBeGreaterThan(0);
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');
