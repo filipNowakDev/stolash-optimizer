@@ -433,7 +433,6 @@ export const pl: Record<MessageId, string> = {
   'panel.hinge.right': 'prawa strona',
   'design.openDoors': 'Otwórz drzwi',
   'design.innerDrawer': 'szuflada wewnętrzna',
-  'design.innerNote': 'Szuflady wewnętrzne za drzwiami: sprawdź, czy zawiasy nie blokują wysuwu. Zwykle potrzebne są zawiasy z zerowym wystawaniem lub dystanse.',
   'fill.set': 'Ustaw',
   'fill.noFit': 'Nie mieści się',
   'fill.shelfCount': 'Liczba półek',
@@ -443,4 +442,6 @@ export const pl: Record<MessageId, string> = {
   'fill.placement': 'Położenie szuflad',
   'fill.placement.outer': 'Zewnętrzne, z frontami',
   'fill.placement.inner': 'Wewnętrzne, za drzwiami',
+  'design.zeroHinges': 'Zawiasy Blum CLIP top 155° z zerowym uskokiem, drzwi: {n}',
+  'design.zeroHingesNote': 'Drzwi przed szufladami wewnętrznymi wymagają zawiasów z zerowym uskokiem. Liczba zawiasów na drzwi nie jest wyliczana.',
 };

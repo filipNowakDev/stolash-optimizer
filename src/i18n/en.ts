@@ -431,7 +431,6 @@ export const en = {
   'panel.hinge.right': 'right',
   'design.openDoors': 'Open doors',
   'design.innerDrawer': 'inner drawer',
-  'design.innerNote': 'Inner drawers behind a door: check that the hinges let them out. They usually need zero protrusion hinges or spacers.',
   'fill.set': 'Set',
   'fill.noFit': 'Does not fit',
   'fill.shelfCount': 'Number of shelves',
@@ -441,6 +440,8 @@ export const en = {
   'fill.placement': 'Drawer placement',
   'fill.placement.outer': 'External, own fronts',
   'fill.placement.inner': 'Internal, behind a door',
+  'design.zeroHinges': 'Blum CLIP top 155° zero protrusion hinges, for doors: {n}',
+  'design.zeroHingesNote': 'Doors over internal drawers need zero protrusion hinges. How many each door takes is not worked out.',
 };
 
 export type MessageId = keyof typeof en;

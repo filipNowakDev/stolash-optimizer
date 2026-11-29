@@ -4,7 +4,7 @@ import { hingeOf } from './cabinet';
 import { addShelves, compartmentAt, compartments, deleteBoard } from './compartments';
 import { buildCustom, overlaps, type CustomBoard } from './custom';
 import { addDrawers } from './drawers';
-import { addDoorsOver, slotAt, type Slot } from './openings';
+import { addDoorsOver, doorsOverInner, slotAt, type Slot } from './openings';
 
 const open = newOpenCabinet('o');
 const { params } = open;
@@ -73,6 +73,12 @@ describe('doors over drawers', () => {
       [2, 718],
     ]);
     expect(clashes(boards)).toEqual([]);
+  });
+
+  it('asks for zero protrusion hinges only on doors with drawers behind', () => {
+    const boards = addDoorsOver(params, drawers, [slot(drawers, 100)], 2, id);
+    expect(doorsOverInner(built(boards))).toHaveLength(2);
+    expect(doorsOverInner(built(addDoorsOver(params, open.boards, [slot(open.boards, 300)], 2, id)))).toEqual([]);
   });
 
   it('can close in only the lower two', () => {

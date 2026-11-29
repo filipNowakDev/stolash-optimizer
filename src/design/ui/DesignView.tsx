@@ -13,6 +13,7 @@ import { toCustom, type Box } from '../core/box';
 import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
 import { grainLocks, toParts, type Names } from '../core/toParts';
+import { doorsOverInner } from '../core/openings';
 import { Library } from './Library';
 import { useHistory } from './useHistory';
 import { ShapeDrawings } from './ShapeDrawings';
@@ -116,7 +117,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
 
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
   const clashes = custom ? overlaps(custom.boards) : [];
-  const inner = boards.some((b) => b.inner);
+  const zeroHinged = doorsOverInner(boards).length;
   // One entry per drawer, from either of its two metal sides.
   const bought = new Map<string, number>();
   for (const item of new Map(
@@ -339,10 +340,13 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               </tbody>
             </table>
           </div>
-          {bought.size > 0 && (
+          {(bought.size > 0 || zeroHinged > 0) && (
             <p className="text-sm">
               <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
-              {[...bought].map(([item, n]) => `${n} × ${item}`).join('; ')}
+              {[
+                ...[...bought].map(([item, n]) => `${n} × ${item}`),
+                ...(zeroHinged > 0 ? [t(locale, 'design.zeroHinges', { n: zeroHinged })] : []),
+              ].join('; ')}
             </p>
           )}
           {box.template === 'carcass' && box.params.back === 'groove' && (
@@ -353,7 +357,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               })}
             </p>
           )}
-          {inner && <p className="text-sm text-amber-700">{t(locale, 'design.innerNote')}</p>}
+          {zeroHinged > 0 && <p className="muted">{t(locale, 'design.zeroHingesNote')}</p>}
           {clashes.length > 0 && (
             <p className="text-sm text-amber-700">
               {t(locale, 'custom.overlap')}{' '}

@@ -81,6 +81,24 @@ export const doorsOver = (boards: Board[], area: ReturnType<typeof around>) =>
   );
 
 /**
+ * Doors with an inner drawer behind them. They need hinges with zero protrusion
+ * (Blum CLIP top 155°), so that the opened door is out of the drawer's way.
+ */
+export const doorsOverInner = (boards: Board[]) =>
+  boards.filter(
+    (door) =>
+      door.role === 'door' &&
+      boards.some(
+        (b) =>
+          b.inner &&
+          Math.min(b.position.x + b.size.x, door.position.x + door.size.x) >
+            Math.max(b.position.x, door.position.x) &&
+          Math.min(b.position.y + b.size.y, door.position.y + door.size.y) >
+            Math.max(b.position.y, door.position.y),
+      ),
+  );
+
+/**
  * One or two doors over everything in the slots, in place of any door already
  * there. Drawers behind them lose their fronts and become inner drawers. Returns
  * the boards unchanged when one of those cannot be an inner drawer.
