@@ -10,16 +10,24 @@ import { VIEW_HEIGHT } from './viewHeight';
 /** Snapping distance, in screen pixels. */
 const SNAP = 12;
 
-/** The boards as rectangles from `position`, the farthest first when turned. */
-function seenFromFront(boards: Board[], position: Vector, frame: Frame | undefined) {
+/**
+ * The boards as rectangles measured from `position`, the corner of the room the
+ * box takes, the farthest first when turned. Square on, they stand from `origin`.
+ */
+export function seenFromFront(
+  boards: Board[],
+  position: Vector,
+  origin: Vector,
+  frame: Frame | undefined,
+) {
   const seen = boards.map((board) => {
     const { x, y, z } = frame
       ? extent({ ...board, frame })
       : extent({
           ...board,
           position: {
-            x: board.position.x + position.x,
-            y: board.position.y + position.y,
+            x: board.position.x + origin.x,
+            y: board.position.y + origin.y,
             z: board.position.z,
           },
         });
@@ -169,7 +177,7 @@ export function Elevation(props: Props) {
               strokeWidth={bad || placed.id === selected ? 3 : 1.5}
               vectorEffect="non-scaling-stroke"
             />
-            {seenFromFront(boards, origin, frame)
+            {seenFromFront(boards, position, origin, frame)
               .filter((b) => (!b.hardware || b.role === 'leg') && !(hideFronts && b.material === 'front'))
               .filter((b) => b.material !== 'back')
               .map((b) => (
