@@ -3,22 +3,36 @@ import type { ReactNode } from 'react';
 
 /** A4 landscape inside its margins. */
 export const SHEET = { width: 277, height: 190 };
+/** The same paper stood up, for what is taller than wide. */
+export const PORTRAIT = { width: 190, height: 275 };
 export const TEXT = 3;
 
 export const THIN = { stroke: '#000', strokeWidth: 0.18, fill: 'none' } as const;
 export const THICK = { stroke: '#000', strokeWidth: 0.45, fill: 'none' } as const;
 
 /** One printed page, drawn in paper millimetres. */
-export function Sheet({ label, children }: { label: string; children: ReactNode }) {
+export function Sheet({
+  label,
+  portrait,
+  children,
+}: {
+  label: string;
+  portrait?: boolean;
+  children: ReactNode;
+}) {
+  const paper = portrait ? PORTRAIT : SHEET;
   return (
-    <section className="sheet" aria-label={label}>
+    <section
+      className={portrait ? 'sheet upright mx-auto w-full max-w-3xl print:max-w-none' : 'sheet'}
+      aria-label={label}
+    >
       <svg
-        viewBox={`0 0 ${SHEET.width} ${SHEET.height}`}
+        viewBox={`0 0 ${paper.width} ${paper.height}`}
         className="w-full bg-white"
         fontFamily="sans-serif"
         fontSize={TEXT}
       >
-        <rect width={SHEET.width} height={SHEET.height} {...THIN} />
+        <rect width={paper.width} height={paper.height} {...THIN} />
         {children}
       </svg>
     </section>
@@ -26,16 +40,17 @@ export function Sheet({ label, children }: { label: string; children: ReactNode 
 }
 
 /** The name of what is drawn, in the bottom right corner. */
-export function TitleBlock({ lines }: { lines: string[] }) {
+export function TitleBlock({ lines, portrait }: { lines: string[]; portrait?: boolean }) {
+  const paper = portrait ? PORTRAIT : SHEET;
   const height = lines.length * 4.4 + 2;
   return (
     <g>
-      <rect x={SHEET.width - 92} y={SHEET.height - height} width={92} height={height} {...THIN} />
+      <rect x={paper.width - 92} y={paper.height - height} width={92} height={height} {...THIN} />
       {lines.map((line, i) => (
         <text
           key={i}
-          x={SHEET.width - 90}
-          y={SHEET.height - height + 4.6 + i * 4.4}
+          x={paper.width - 90}
+          y={paper.height - height + 4.6 + i * 4.4}
           fontWeight={i === 0 ? 'bold' : undefined}
         >
           {line}

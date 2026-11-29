@@ -673,7 +673,6 @@ export const pl: Record<MessageId, string> = {
   'drawings.counts': 'konfirmaty {confirmats}, kołki {dowels}, podpórki półek {pins}, zawiasy {hinges}',
   'drawings.unplaced': 'Prowadniki drzwi na ślepym froncie nie są rozmieszczone: wg producenta zawiasów.',
   'drawings.through': 'przelot',
-  'drawings.more': 'Pozostałe otwory ({n}) na następnym arkuszu',
   'drawings.runner': 'Prowadnica',
   'drawings.fromFront': 'wkręty {list} od frontu',
   'drawings.legend': 'Linia ciągła: od tej strony. Okrąg przerywany: od drugiej strony. Prostokąt przerywany: w krawędź. Gruba krawędź: oklejana.',
@@ -787,4 +786,9 @@ export const pl: Record<MessageId, string> = {
   'defaults.factory': 'Przywróć fabryczne',
   'defaults.confirm': 'Zastąpić własne ustawienia domyślne fabrycznymi?',
   'defaults.close': 'Zamknij',
+  'drawings.guides': 'Szare linie prowadzą od wymiaru do otworów, których dotyczy.',
+  'drawings.stretched': 'nie w skali: szerokość powiększona',
+  'drawings.holes': 'Otwory',
+  'drawings.groove.first': 'pierwszy frez {mm} mm od brzegu',
+  'drawings.groove.frame': 'ramka {mm} mm od brzegów pola',
 };

@@ -30,6 +30,8 @@ export interface Element {
   banded: ('left' | 'right' | 'bottom' | 'top')[];
   /** The side of the box the drawn face looks to. */
   seen: Face;
+  /** Lying, an upright board is measured from its top end. */
+  fromTop?: boolean;
   holes: PartHole[];
   /** Runner lines: height on the part and distances from the front edge. */
   marks: { at: number; fromFront: number[]; vertical: boolean }[];
@@ -45,6 +47,8 @@ export interface Element {
     along: boolean;
     /** Whether the milled face is the one drawn. */
     seen: boolean;
+    /** Groove offsets count from the far side of the area. */
+    fromFar?: boolean;
   };
   boardIds: string[];
 }
@@ -81,7 +85,7 @@ function layout(board: Board, seen: Face) {
     [`-${v}`]: 'bottom',
     [`+${v}`]: 'top',
   } as Record<Face, 'left' | 'right' | 'bottom' | 'top'>;
-  return { t, u, v, x, y, sides };
+  return { t, u, v, x, y, sides, fromTop: u === 'y' && flip };
 }
 
 /** The face worth drawing: the one most is drilled into. */
@@ -101,7 +105,7 @@ export function elements(boards: Board[], drilling: Drilling, names: Names): Ele
     if (board.hardware) continue;
     const own = drilling.holes.filter((h) => h.board === board.id);
     const seen = drawnFace(board, own);
-    const { t, u, v, x, y, sides } = layout(board, seen);
+    const { t, u, v, x, y, sides, fromTop } = layout(board, seen);
     const holes = own
       .map((hole): PartHole => {
         const where =
@@ -169,7 +173,14 @@ export function elements(boards: Board[], drilling: Drilling, names: Names): Ele
       same.quantity++;
       same.boardIds.push(board.id);
     } else
-      found.set(key, { ...shape, number: found.size + 1, quantity: 1, seen, boardIds: [board.id] });
+      found.set(key, {
+        ...shape,
+        ...(fromTop && { fromTop }),
+        number: found.size + 1,
+        quantity: 1,
+        seen,
+        boardIds: [board.id],
+      });
 
     // A glued-on panel is cut and numbered too, with nothing drilled in it.
     const panel = names.panel?.(board);
@@ -190,6 +201,51 @@ export function elements(boards: Board[], drilling: Drilling, names: Names): Ele
     else found.set(panelKey, { ...extra, number: found.size + 1, quantity: 1, seen: `+${t}` as Face, boardIds: [] });
   }
   return [...found.values()];
+}
+
+const ANTICLOCKWISE = { left: 'bottom', right: 'top', bottom: 'right', top: 'left' } as const;
+const CLOCKWISE = { left: 'top', right: 'bottom', bottom: 'left', top: 'right' } as const;
+
+/**
+ * A long part stood on end: what ran along it runs up, and everything is measured
+ * from the new lower left corner. It is turned whichever way keeps its top on
+ * top. `length` and `width` keep naming the same sides. A part that is not longer
+ * than wide is left as it was.
+ */
+export function upright(element: Element): Element {
+  const { length, width, holes, marks, banded, milled, fromTop } = element;
+  if (width >= length) return element;
+  const turned = fromTop ? CLOCKWISE : ANTICLOCKWISE;
+  /** Where a point of the lying part is on the standing one. */
+  const place = (x: number, y: number) =>
+    fromTop ? { x: y, y: round(length - x) } : { x: round(width - y), y: x };
+  return {
+    ...element,
+    banded: banded.map((side) => turned[side]),
+    holes: holes.map((h) => ({
+      ...h,
+      ...place(h.x, h.y),
+      where: h.where === 'face' || h.where === 'back' ? h.where : turned[h.where],
+    })),
+    marks: marks.map((m) => ({
+      ...m,
+      at: m.vertical ? place(m.at, 0).y : place(0, m.at).x,
+      vertical: !m.vertical,
+    })),
+    ...(milled && {
+      milled: {
+        ...milled,
+        // The corner of the area that ends up lower left.
+        ...(fromTop
+          ? place(milled.x + milled.length, milled.y)
+          : place(milled.x, milled.y + milled.width)),
+        length: milled.width,
+        width: milled.length,
+        along: !milled.along,
+        fromFar: fromTop ? !milled.along : milled.along,
+      },
+    }),
+  };
 }
 
 /** What the drilling takes: screws, dowels, pins and hinges. */

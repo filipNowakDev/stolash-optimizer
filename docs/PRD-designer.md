@@ -534,3 +534,7 @@ Blockboard (płyta stolarska), veneered or not, is usually 19 mm and other board
 Opened from the menu: board thicknesses and materials (with front milling), back type and thickness, gaps and setbacks, the plinth under a box (whether new boxes have one, height, construction, setback), door and drawer handles with their colours, the plinth along a new composition, and the carcass joints and 32 mm grid of the drawings.
 
 They are copied into new boxes and compositions; designs already made are not changed. A handle chosen later, and a plinth ticked later, also start from them. They are stored in the browser and travel in the workspace file.
+
+### Reading the drawings
+
+Assembly views give the overall height with the legs counted once, and beside it the leg height and the height of the carcass over them. Fronts carry their size, the width or height of a part-milled area with what stays flat, and the groove spacing. A tall box and every element are drawn on A4 portrait: a long element stands on end, measured from its lower left corner, with its width drawn larger than scale where that helps, grey lines from each dimension to its holes, and the table of holes on the following sheet.

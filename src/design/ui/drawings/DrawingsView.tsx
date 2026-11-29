@@ -52,7 +52,9 @@ export default function DrawingsView({ locale, name, size, boards, names, onClos
       aria-label={t(locale, 'drawings.title')}
       className="drawings fixed inset-0 z-50 overflow-auto bg-slate-200 p-4"
     >
-      <style>{'@page { size: A4 landscape; margin: 10mm; }'}</style>
+      <style>
+        {'@page { size: A4 landscape; margin: 10mm; } @page upright { size: A4 portrait; margin: 10mm; }'}
+      </style>
       <div className="mx-auto mb-4 flex max-w-6xl flex-wrap items-center gap-3 print:hidden">
         <label className="flex items-center gap-2 text-sm font-semibold">
           {t(locale, 'drawings.joint')}

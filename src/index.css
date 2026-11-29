@@ -121,4 +121,7 @@
   .drawings .sheet {
     break-after: page;
   }
+  .drawings .sheet.upright {
+    page: upright;
+  }
 }

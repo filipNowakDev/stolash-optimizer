@@ -5,8 +5,8 @@ import { t, type Locale } from '../../../i18n';
 import { formatNumber } from '../../../ui/format';
 import { hingeOf, type Board } from '../../core/cabinet';
 import type { Element } from '../../core/elements';
-import { millingLines } from '../../core/finish';
-import { Across, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
+import { milledArea, millingLines } from '../../core/finish';
+import { Across, PORTRAIT, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
 
 interface Props {
   locale: Locale;
@@ -19,6 +19,14 @@ interface Props {
   fronts: boolean;
 }
 
+/** Written over the drawing, with the paper showing round the letters. */
+const LABEL = {
+  textAnchor: 'middle',
+  stroke: '#fff',
+  strokeWidth: 1.2,
+  paintOrder: 'stroke',
+} as const;
+
 const unique = (values: number[]) =>
   [...values].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.5);
 
@@ -27,13 +35,19 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
   const drawn = boards.filter(
     (b) => b.role !== 'back' && (fronts || (b.material !== 'front' && !b.drawer)),
   );
+  // The box's height counts its legs, which reach below nought.
   const low = Math.min(0, ...boards.map((b) => b.position.y));
-  const tall = size.H - low;
-  // The front view beside the side view, both to one scale.
-  const scale = Math.min(150 / size.W, 140 / tall, 80 / size.D);
-  const left = 24;
+  const tall = size.H;
+  const top = low + tall;
+  // The front view beside the side view, both to one scale; a tall box on paper stood up.
+  const portrait = tall > 1.4 * size.W;
+  const paper = portrait ? PORTRAIT : SHEET;
+  const scale = portrait
+    ? Math.min(122 / (size.W + size.D), 220 / tall)
+    : Math.min(135 / size.W, 140 / tall, 70 / size.D);
+  const left = 32;
   const base = 14 + tall * scale;
-  const side = left + size.W * scale + 34;
+  const side = left + size.W * scale + (portrait ? 24 : 34);
   const x = (value: number) => left + value * scale;
   const y = (value: number) => base - (value - low) * scale;
   const z = (value: number) => side + value * scale;
@@ -71,7 +85,7 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
     values.slice(1).map((to, i) => [values[i]!, to] as const).filter(([a, b]) => b - a > 25);
 
   return (
-    <Sheet label={title}>
+    <Sheet label={title} portrait={portrait}>
       <text x={x(size.W / 2)} y={8} textAnchor="middle" fontWeight="bold">
         {t(locale, 'sketch.front')}
       </text>
@@ -115,8 +129,48 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
             a && <line key={`handle-${b.id}`} x1={x(a.x)} y1={y(a.y)} x2={x(c!.x)} y2={y(c!.y)} {...THICK} />
           );
         })}
+      {fronts &&
+        faces.map((board) => {
+          const { position: p, size: s } = board;
+          const area = board.milled && milledArea(board, board.milled);
+          const milled = board.milled;
+          // Low in the front for a width, near its left for a height.
+          const [across, up] = [y(p.y + s.y * 0.2), x(p.x + s.x * 0.25)];
+          const parts = (from: number, to: number, a: number, b: number) =>
+            chain(unique([from, a, b, to]));
+          return (
+            <g key={`face-${board.id}`}>
+              <text x={x(p.x + s.x / 2)} y={y(p.y + s.y * 0.8)} {...LABEL}>
+                {mm(s.x)} × {mm(s.y)}
+              </text>
+              {milled && area && (
+                <>
+                  {(milled.side === 'left' || milled.side === 'right') &&
+                    parts(p.x, p.x + s.x, area.x0, area.x1).map(([a, b]) => (
+                      <Across key={a} x1={x(a)} x2={x(b)} at={across} from={across} text={mm(b - a)} />
+                    ))}
+                  {(milled.side === 'top' || milled.side === 'bottom') &&
+                    parts(p.y, p.y + s.y, area.y0, area.y1).map(([a, b]) => (
+                      <Up key={a} y1={y(b)} y2={y(a)} at={up} from={up} text={mm(b - a)} />
+                    ))}
+                  {milled.pattern !== 'frame' && (
+                    <text x={x(p.x + s.x / 2)} y={y(p.y + s.y * 0.8) + TEXT + 1} {...LABEL}>
+                      {t(locale, 'finish.every', { pitch: milled.pitch })}
+                    </text>
+                  )}
+                </>
+              )}
+            </g>
+          );
+        })}
       <Across x1={x(0)} x2={x(size.W)} at={base + 16} from={base} text={mm(size.W)} />
-      <Up y1={y(low + tall)} y2={base} at={left - 14} from={left} text={mm(tall)} />
+      {low < 0 && (
+        <>
+          <Up y1={y(0)} y2={base} at={left - 13} from={left} text={mm(-low)} />
+          <Up y1={y(top)} y2={y(0)} at={left - 13} from={left} text={mm(top)} />
+        </>
+      )}
+      <Up y1={y(top)} y2={base} at={left - (low < 0 ? 22 : 14)} from={left} text={mm(tall)} />
       {chain(columns).map(([a, b]) => (
         <Across key={`c-${a}`} x1={x(a)} x2={x(b)} at={base + 7} from={base} text={mm(b - a)} />
       ))}
@@ -152,13 +206,14 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
         </g>
       ))}
       <TitleBlock
+        portrait={portrait}
         lines={[
           title,
           box,
           `${mm(size.W)} × ${mm(size.H)} × ${mm(size.D)} mm · ${t(locale, 'drawings.scale', { n: formatNumber(locale, 1 / scale, 1) })}`,
         ]}
       />
-      <text x={8} y={SHEET.height - 7}>
+      <text x={8} y={paper.height - 22}>
         {t(locale, fronts ? 'drawings.withFronts' : 'drawings.carcass')}
       </text>
     </Sheet>

@@ -671,7 +671,6 @@ export const en = {
   'drawings.counts': 'confirmats {confirmats}, dowels {dowels}, shelf pins {pins}, hinges {hinges}',
   'drawings.unplaced': 'Mounting plates for doors on a fixed front are not placed: follow the hinge maker.',
   'drawings.through': 'through',
-  'drawings.more': '{n} more holes on the next sheet',
   'drawings.runner': 'Runner',
   'drawings.fromFront': 'screws {list} from the front',
   'drawings.legend': 'Solid: drilled from this face. Dashed circle: from the other face. Dashed box: into an edge. Thick edge: banded.',
@@ -785,6 +784,11 @@ export const en = {
   'defaults.factory': 'Restore factory defaults',
   'defaults.confirm': 'Replace your default settings with the factory ones?',
   'defaults.close': 'Close',
+  'drawings.guides': 'Grey lines lead from each dimension to the holes it places.',
+  'drawings.stretched': 'not to scale: width drawn larger',
+  'drawings.holes': 'Holes',
+  'drawings.groove.first': 'first groove {mm} mm in',
+  'drawings.groove.frame': 'frame {mm} mm in from the edges of the area',
 };
 
 export type MessageId = keyof typeof en;

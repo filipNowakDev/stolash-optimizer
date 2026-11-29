@@ -1,3 +1,4 @@
+import { upright, type Element } from './elements';
 import { describe, expect, it } from 'vitest';
 import { namesFor } from '../ui/names';
 import { newBox, newOpenCabinet } from './box';
@@ -145,5 +146,41 @@ describe('drilling a cabinet', () => {
         expect(hole.y).toBeGreaterThanOrEqual(0);
         expect(hole.y).toBeLessThanOrEqual(element.width);
       }
+  });
+});
+
+describe('a part stood on end', () => {
+  const lying = {
+    length: 2000,
+    width: 600,
+    banded: ['top'],
+    holes: [
+      { where: 'face', x: 100, y: 50, d: 5, depth: 12, kind: 'pin' },
+      { where: 'left', x: 0, y: 300, d: 5, depth: 40, kind: 'pilot' },
+    ],
+    marks: [{ at: 200, fromFront: [37], vertical: false }],
+    milled: { x: 0, y: 400, length: 2000, width: 200, pitch: 30, pattern: 'ribbed', along: true, seen: true },
+  } as unknown as Element;
+
+  it('measures everything from the new lower left corner', () => {
+    const stood = upright(lying);
+    expect(stood.holes[0]).toMatchObject({ x: 550, y: 100, where: 'face' });
+    expect(stood.holes[1]).toMatchObject({ x: 300, y: 0, where: 'bottom' });
+    expect(stood.banded).toEqual(['left']);
+    expect(stood.marks[0]).toMatchObject({ at: 400, vertical: true });
+    expect(stood.milled).toMatchObject({ x: 0, y: 0, length: 200, width: 2000, along: false, fromFar: true });
+  });
+
+  it('turns the other way a part measured from its top, to keep the top up', () => {
+    const stood = upright({ ...lying, fromTop: true });
+    expect(stood.holes[0]).toMatchObject({ x: 50, y: 1900 });
+    expect(stood.holes[1]).toMatchObject({ x: 300, y: 2000, where: 'top' });
+    expect(stood.banded).toEqual(['right']);
+    expect(stood.milled).toMatchObject({ x: 400, y: 0, length: 200, width: 2000 });
+  });
+
+  it('leaves a part that is not longer than wide', () => {
+    const square = { ...lying, length: 500 };
+    expect(upright(square)).toBe(square);
   });
 });
