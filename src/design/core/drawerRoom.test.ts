@@ -74,7 +74,8 @@ describe('room inside drawers', () => {
     expect(caps('merivobox-E', false)).toEqual([]);
     expect(caps('merivobox-M', true)).toEqual([]);
     const [cap] = caps('merivobox-E', true);
-    expect(cap!.size.z).toBe(550);
+    // Set back from the door, 550 no longer fits in this depth.
+    expect(cap!.size.z).toBe(500);
     // The side now reaches 204 above the floor of the space: 168 above the base.
     expect(drawerRooms(made('merivobox-E', true))[0]!.sides).toBe(168);
   });

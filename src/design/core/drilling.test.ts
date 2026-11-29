@@ -6,7 +6,8 @@ import { buildCabinet } from './cabinet';
 import { compartmentAt } from './compartments';
 import { buildCustom } from './custom';
 import { addDrawers } from './drawers';
-import { alongJoint, drill, hingeCount } from './drilling';
+import { alongJoint, drill } from './drilling';
+import { hingeCount } from './hinges';
 import { elements, fixings } from './elements';
 
 const cabinet = buildCabinet(newBox('b').params).boards!;

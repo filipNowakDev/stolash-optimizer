@@ -80,7 +80,7 @@ export interface CustomBoard {
 /** The size of a box, its board thicknesses and the gaps its fillings leave. */
 export type CustomParams = Pick<
   CarcassParams,
-  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'legs' | 'base' | 'plinthSetback' | 'Td'
+  'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'innerSetback' | 'legs' | 'base' | 'plinthSetback' | 'Td'
 >;
 
 export const AXES: Axis[] = ['x', 'y', 'z'];
@@ -271,7 +271,14 @@ export function buildCustom(
     }
   }
   if (params.legs > 0) onPlinth(boards, params);
-  return { boards, errors, rects };
+  // A drawer behind a door stands back from it, whole.
+  const back = params.innerSetback ?? 0;
+  const placed = boards.map((board) =>
+    board.inner && board.drawer && back > 0
+      ? { ...board, position: { ...board.position, z: board.position.z - back } }
+      : board,
+  );
+  return { boards: placed, errors, rects };
 }
 
 export { overlaps };

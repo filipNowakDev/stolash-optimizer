@@ -27,7 +27,7 @@ export function newWardrobe(
   names: WardrobeNames,
   start: Readonly<CarcassParams> = FACTORY_CABINET,
 ): CustomBox {
-  const { T, Tf, Tb, Td, reveal, doorGap, shelfClearance, shelfSetback, base, plinthSetback } = start;
+  const { T, Tf, Tb, Td, reveal, doorGap, shelfClearance, shelfSetback, innerSetback, base, plinthSetback } = start;
   const boards: CustomBoard[] = [];
   const add = (
     boardId: string,
@@ -153,6 +153,7 @@ export function newWardrobe(
       doorGap,
       shelfClearance,
       shelfSetback,
+      innerSetback,
       legs: 0,
       base,
       plinthSetback,

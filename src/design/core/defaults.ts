@@ -24,6 +24,7 @@ export interface Defaults {
   doorGap: number;
   shelfClearance: number;
   shelfSetback: number;
+  innerSetback: number;
   /** Whether new boxes stand on a plinth; the rest below applies once one does. */
   onLegs: boolean;
   legs: number;
@@ -50,6 +51,7 @@ export const FACTORY_DEFAULTS: Readonly<Defaults> = {
   doorGap: FACTORY_CABINET.doorGap,
   shelfClearance: FACTORY_CABINET.shelfClearance,
   shelfSetback: FACTORY_CABINET.shelfSetback,
+  innerSetback: FACTORY_CABINET.innerSetback,
   onLegs: false,
   legs: DEFAULT_LEGS,
   base: FACTORY_CABINET.base,
@@ -83,6 +85,7 @@ function cabinet(d: Defaults): CarcassParams {
     doorGap: d.doorGap,
     shelfClearance: d.shelfClearance,
     shelfSetback: d.shelfSetback,
+    innerSetback: d.innerSetback,
     legs: d.onLegs ? d.legs : 0,
     base: d.base,
     plinthSetback: d.plinthSetback,

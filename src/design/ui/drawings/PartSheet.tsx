@@ -1,5 +1,5 @@
-// One element with its holes: stood on end, dimensioned from the lower left
-// corner, with the table of holes on the sheet after.
+// One element with its holes: stood on end, dimensioned from the nearer lower
+// corner, with the table of holes (from the lower left one) on the sheet after.
 import { t, type Locale } from '../../../i18n';
 import { formatNumber } from '../../../ui/format';
 import { upright, type Element, type PartHole } from '../../core/elements';
@@ -70,6 +70,27 @@ function Milled({ area, x, y }: Omit<Scale, 'mm'> & { area: NonNullable<Element[
   );
 }
 
+/**
+ * A running dimension: from a ring at the 0 it is measured from, with an arrow
+ * at each position pointing away from that 0.
+ */
+function Running({ from, to, at, up }: { from: number; to: number[]; at: number; up?: boolean }) {
+  if (to.length === 0) return null;
+  const point = (along: number) => (up ? `${at} ${along}` : `${along} ${at}`);
+  const end = to.reduce((far, p) => (Math.abs(p - from) > Math.abs(far - from) ? p : far), from);
+  return (
+    <g>
+      <path d={`M${point(from)}L${point(end)}`} {...THIN} />
+      <circle cx={up ? at : from} cy={up ? from : at} r={0.7} {...THIN} fill="#fff" />
+      {to.map((tip) => {
+        const back = tip - Math.sign(tip - from) * 1.5;
+        const wing = (side: number) => (up ? `${at + side} ${back}` : `${back} ${at + side}`);
+        return <path key={tip} d={`M${point(tip)}L${wing(0.55)}L${wing(-0.55)}Z`} fill="#000" />;
+      })}
+    </g>
+  );
+}
+
 interface Props {
   locale: Locale;
   element: Element;
@@ -112,8 +133,23 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
       return free;
     });
   };
-  const acrossLabels = spread(across.map(x), 1);
-  const upLabels = spread(up.map(y), -1);
+  // Positions past the middle are set out from the right edge.
+  const farX = (value: number) => value > wide / 2 + 0.05;
+  const fromLeft = across.filter((value) => !farX(value));
+  const fromRight = across.filter(farX).reverse();
+  const leftLabels = spread(fromLeft.map(x), 1);
+  const rightLabels = spread(fromRight.map(x), -1);
+  // A height is written on the right when nothing at it is nearer the left edge.
+  const farY = (value: number) => {
+    const at = atY.filter((h) => h.y === value);
+    return at.length > 0 && at.every((h) => farX(h.x)) && !marks.some((m) => !m.vertical && m.at === value);
+  };
+  const upLeft = up.filter((value) => !farY(value));
+  const upRight = up.filter(farY);
+  const upLeftLabels = spread(upLeft.map(y), -1);
+  const upRightLabels = spread(upRight.map(y), -1);
+  /** Room the positions on the right take from the dimensions there. */
+  const aside = upRight.length > 0 ? 15 : 0;
 
   const edge = (side: 'left' | 'right' | 'bottom' | 'top') => {
     const [x1, y1, x2, y2] = {
@@ -206,7 +242,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
 
   return (
     <>
-      <Sheet label={title} portrait>
+      <Sheet label={title}>
         <text x={x(wide / 2)} y={7} textAnchor="middle" fontWeight="bold">
           {title}
         </text>
@@ -219,8 +255,9 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
           return <line key={`gx-${value}`} x1={x(value)} x2={x(value)} y1={bottom} y2={y(reach)} {...GUIDE} />;
         })}
         {up.map((value) => {
-          const reach = Math.max(0, ...atY.filter((h) => h.y === value).map((h) => h.x));
-          return <line key={`gy-${value}`} y1={y(value)} y2={y(value)} x1={x(0)} x2={x(reach)} {...GUIDE} />;
+          const places = atY.filter((h) => h.y === value).map((h) => h.x);
+          const [from, to] = farY(value) ? [wide, Math.min(...places)] : [0, Math.max(0, ...places)];
+          return <line key={`gy-${value}`} y1={y(value)} y2={y(value)} x1={x(from)} x2={x(to)} {...GUIDE} />;
         })}
         {holes.map(draw)}
         {marks.map((mark, i) => {
@@ -262,27 +299,53 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
         {milled &&
           milledUp.length > 1 &&
           milledUp.map(([a, b]) => (
-            <Up key={`my-${a}`} y1={y(b)} y2={y(a)} at={x(wide) + 7} from={x(wide)} text={mm(b - a)} />
+            <Up key={`my-${a}`} y1={y(b)} y2={y(a)} at={x(wide) + aside + 7} from={x(wide)} text={mm(b - a)} />
           ))}
-        <Up y1={y(high)} y2={bottom} at={x(wide) + (milledUp.length > 1 ? 15 : 7)} from={x(wide)} text={mm(high)} />
+        <Up
+          y1={y(high)}
+          y2={bottom}
+          at={x(wide) + aside + (milledUp.length > 1 ? 13 : 7)}
+          from={x(wide)}
+          text={mm(high)}
+        />
 
-        {(across.length > 0 || up.length > 0) && (
-          <text x={x(0) - 1.5} y={bottom + 3.5} textAnchor="end" fontWeight="bold">
+        {(fromLeft.length > 0 || upLeft.length > 0) && (
+          <text x={x(0) - 3} y={bottom + 4.2} textAnchor="end" fontWeight="bold">
             0
           </text>
         )}
-        {across.map((value, i) => (
+        {(fromRight.length > 0 || upRight.length > 0) && (
+          <text x={x(wide) + 3} y={bottom + 4.2} fontWeight="bold">
+            0
+          </text>
+        )}
+        <Running from={x(0)} to={fromLeft.map(x)} at={bottom + 2} />
+        <Running from={x(wide)} to={fromRight.map(x)} at={bottom + 2} />
+        <Running up from={bottom} to={upLeft.map(y)} at={x(0) - 2} />
+        <Running up from={bottom} to={upRight.map(y)} at={x(wide) + 2} />
+        {[
+          ...fromLeft.map((value, i) => ({ value, label: leftLabels[i]!, text: mm(value) })),
+          ...fromRight.map((value, i) => ({ value, label: rightLabels[i]!, text: mm(wide - value) })),
+        ].map(({ value, label, text }) => (
           <g key={`x-${value}`}>
-            <path d={`M${x(value)} ${bottom}v3L${acrossLabels[i]} ${bottom + 8}v2`} {...THIN} />
-            <text transform={`translate(${acrossLabels[i]! + 1} ${bottom + 11}) rotate(-90)`} textAnchor="end">
+            <path d={`M${x(value)} ${bottom}v3L${label} ${bottom + 8}v2`} {...THIN} />
+            <text transform={`translate(${label + 1} ${bottom + 11}) rotate(-90)`} textAnchor="end">
+              {text}
+            </text>
+          </g>
+        ))}
+        {upLeft.map((value, i) => (
+          <g key={`y-${value}`}>
+            <path d={`M${x(0)} ${y(value)}h-3L${x(0) - 9} ${upLeftLabels[i]}h-2`} {...THIN} />
+            <text x={x(0) - 12} y={upLeftLabels[i]! + 1} textAnchor="end">
               {mm(value)}
             </text>
           </g>
         ))}
-        {up.map((value, i) => (
+        {upRight.map((value, i) => (
           <g key={`y-${value}`}>
-            <path d={`M${x(0)} ${y(value)}h-3L${x(0) - 9} ${upLabels[i]}h-2`} {...THIN} />
-            <text x={x(0) - 12} y={upLabels[i]! + 1} textAnchor="end">
+            <path d={`M${x(wide)} ${y(value)}h3L${x(wide) + 9} ${upRightLabels[i]}h2`} {...THIN} />
+            <text x={x(wide) + 12} y={upRightLabels[i]! + 1}>
               {mm(value)}
             </text>
           </g>
@@ -291,7 +354,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
         <g transform={`translate(8 ${PORTRAIT.height - (milling ? 39 : 36)})`}>
           {[
             ...(milling ? [milling] : []),
-            t(locale, 'drawings.seen', { face: t(locale, `drawings.face.${element.seen}`) }),
+            t(locale, fromRight.length > 0 ? 'drawings.seenBoth' : 'drawings.seen', { face: t(locale, `drawings.face.${element.seen}`) }),
             ...(holes.length > 0 ? [t(locale, 'drawings.guides')] : []),
             ...t(locale, 'drawings.legend').split(/(?<=\.) (?=\S)/).reduce<string[]>(
               // Two sentences to a line.
@@ -305,7 +368,6 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
           ))}
         </g>
         <TitleBlock
-          portrait
           lines={[
             `${title} · ${mm(element.length)} × ${mm(element.width)} × ${mm(element.thickness)} mm, ${t(locale, 'role.quantity')}: ${element.quantity}`,
             `${element.material} · ${scales}`,
@@ -317,7 +379,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
       {holeLists.map((list, page) => {
         const label = `${title} (${page + 2})`;
         return (
-          <Sheet key={label} label={label} portrait>
+          <Sheet key={label} label={label}>
             <text x={8} y={8} fontWeight="bold">
               {title}: {t(locale, 'drawings.holes')}
             </text>
@@ -325,7 +387,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
               const part = list.slice(i * ROWS, (i + 1) * ROWS);
               return part.length > 0 ? table(part, 8 + i * 92) : null;
             })}
-            <TitleBlock portrait lines={[label, `${whose} · ${sheet(page + 1)}`]} />
+            <TitleBlock lines={[label, `${whose} · ${sheet(page + 1)}`]} />
           </Sheet>
         );
       })}

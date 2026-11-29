@@ -1,11 +1,14 @@
 // The saved compositions: which one is edited, and which are ticked to go together.
-import { useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { t, type Locale } from '../../i18n';
 import type { Shelf } from '../../store/LibraryStore';
 import { startComposition } from '../core/defaults';
 import { useDefaults } from './defaultsContext';
 import { compositionBatch, compositionName, type Batch } from './batch';
 import { BatchActions } from './BatchActions';
+
+// Loaded when asked for: only printing needs it.
+const CompositionDrawings = lazy(() => import('./drawings/CompositionDrawings'));
 
 interface Props {
   locale: Locale;
@@ -19,6 +22,8 @@ export function CompositionList(props: Props) {
   const [ticked, setTicked] = useState<string[]>([]);
   const { list, current } = shelf;
   const defaults = useDefaults();
+  const [drawing, setDrawing] = useState(false);
+  const closeDrawings = useCallback(() => setDrawing(false), []);
   const names = new Map(list.map((c, i) => [c.id, compositionName(locale, c, i)]));
   const chosen = list.filter((c) => ticked.includes(c.id));
 
@@ -83,11 +88,33 @@ export function CompositionList(props: Props) {
         </button>
       </div>
       {chosen.length > 0 ? (
+        <>
         <BatchActions
           locale={locale}
           batches={chosen.map((c) => compositionBatch(locale, c, names.get(c.id)!))}
           onMakeCutLists={props.onMakeCutLists}
         />
+        <button
+          type="button"
+          className="btn"
+          // A composition with nothing in it has nothing to draw.
+          disabled={chosen.every((c) => c.boxes.length === 0)}
+          onClick={() => setDrawing(true)}
+        >
+          {t(locale, 'drawings.ticked')}
+        </button>
+        {drawing && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <CompositionDrawings
+              locale={locale}
+              compositions={chosen
+                .filter((c) => c.boxes.length > 0)
+                .map((c) => ({ composition: c, title: names.get(c.id)! }))}
+              onClose={closeDrawings}
+            />
+          </Suspense>
+        )}
+        </>
       ) : (
         <p className="muted">{t(locale, 'compose.tickHint')}</p>
       )}

@@ -7,6 +7,7 @@ import { outfitted } from '../core/panels';
 import { PanelSettings } from './PanelSettings';
 import { FrontSettings } from './FrontSettings';
 import { surfacesOf } from './batch';
+import { tooDeep } from '../core/tooDeep';
 import { drawerRooms } from '../core/drawerRoom';
 import { paint } from '../core/finish';
 import { FinishSettings } from './FinishSettings';
@@ -22,7 +23,11 @@ import { BoxSettings } from './BoxSettings';
 import { ElementInspector } from './ElementInspector';
 import { ElementList } from './ElementList';
 import { boardLabels } from './labels';
-import { hardwareLines, namesFor } from './names';
+import { useDefaults } from './defaultsContext';
+import { CutPlanTable } from './CutPlanTable';
+import { frontCuts, hardwareRows, withStock } from './hardware';
+import { HardwareTable } from './HardwareTable';
+import { namesFor } from './names';
 import { toCustom, type Box } from '../core/box';
 import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
@@ -51,6 +56,7 @@ interface Props {
 
 export function DesignView({ locale, library, box, onChange, onMakeCutLists, onMakeMany, placed }: Props) {
   const [drafts, setDrafts] = useState<Drafts>({});
+  const defaults = useDefaults();
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
   const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
   const [hideFronts, setHideFronts] = useState(false);
@@ -112,7 +118,13 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
   const rooms = drawerRooms(boards);
-  const hardware = hardwareLines(locale, [...boards, ...legs]);
+  const made = paint([...boards, ...legs], box.finish);
+  const shopping = withStock(
+    locale,
+    hardwareRows(locale, made, boxWidth, defaults.joint),
+    frontCuts(locale, made, box.name.trim() || t(locale, 'sources.box')),
+  );
+  const hardware = shopping.rows;
   const milling =
     box.template === 'custom'
       ? backOf(box.params, box.boards)
@@ -366,10 +378,11 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             </table>
           </div>
           {hardware.length > 0 && (
-            <p className="text-sm">
-              <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
-              {hardware.join('; ')}
-            </p>
+            <>
+              <h3 className="font-semibold">{t(locale, 'design.hardware')}</h3>
+              <HardwareTable locale={locale} rows={hardware} />
+              <CutPlanTable locale={locale} plan={shopping.plan} />
+            </>
           )}
           {rooms.length > 0 && (
             <div className="text-sm">
@@ -407,6 +420,11 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
             </p>
           )}
           {zeroHinged > 0 && <p className="muted">{t(locale, 'design.zeroHingesNote')}</p>}
+          {tooDeep(boards).length > 0 && (
+            <p role="alert" className="text-sm text-red-700">
+              {t(locale, 'design.tooDeep', { n: tooDeep(boards).length })}
+            </p>
+          )}
           {clashes.length > 0 && (
             <p className="text-sm text-amber-700">
               {t(locale, 'custom.overlap')}{' '}

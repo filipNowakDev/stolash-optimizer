@@ -66,6 +66,15 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
               }
             />
           ))}
+          <NumberInput
+            key={`${box.id}:innerSetback`}
+            locale={locale}
+            label={t(locale, 'gap.innerSetback')}
+            value={params.innerSetback}
+            onChange={(value) =>
+              value >= 0 && value <= 100 && onChange({ ...box, params: { ...params, innerSetback: value } })
+            }
+          />
         </div>
       </details>
     </>

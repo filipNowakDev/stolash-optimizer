@@ -54,6 +54,49 @@ describe('Composition', () => {
     expect(screen.getByRole('button', { name: 'Box 2' })).toBeTruthy();
   });
 
+  it('prints the whole composition, drawing alike boxes once', async () => {
+    open();
+    add('New box');
+    add('New box');
+    click('Drawings for printing');
+    const set = await screen.findByRole('dialog', { name: 'Printable drawings' }, { timeout: 5000 });
+    for (const name of ['Composition from the front', 'Composition from above', 'Boxes of the composition'])
+      expect(within(set).getByRole('region', { name })).toBeTruthy();
+    // Two boxes of one design: one set of sheets, saying where both stand.
+    expect(within(set).getAllByRole('region', { name: 'Assembly: carcass' })).toHaveLength(1);
+    expect(set.textContent).toContain('in the composition: 1, 2, copies: 2');
+    const total = set.querySelectorAll('.sheet').length;
+    expect(set.textContent).toContain(`sheet 1 of ${total}`);
+    expect(set.textContent).toContain(`sheet ${total} of ${total}`);
+  });
+
+  it('prints several compositions at once and lists hinges in a table', async () => {
+    open();
+    add('New box');
+    const hardware = () => screen.getByRole('table', { name: 'Hardware to buy' });
+    expect(within(hardware()).getByRole('cell', { name: /CLIP top BLUMOTION hinge/ })).toBeTruthy();
+    expect(within(hardware()).getByRole('cell', { name: 'confirmat screw' })).toBeTruthy();
+
+    click('Copy composition');
+    for (const box of screen.getAllByRole('checkbox', { name: /^Tick/ })) fireEvent.click(box);
+    click('Drawings for the ticked');
+    const set = await screen.findByRole('dialog', { name: 'Printable drawings' }, { timeout: 5000 });
+    expect(within(set).getAllByRole('region', { name: 'Composition from the front' })).toHaveLength(2);
+    const total = set.querySelectorAll('.sheet').length;
+    expect(set.textContent).toContain(`sheet ${total} of ${total}`);
+    // One list of everything to buy opens the set, summed over both.
+    const first = set.querySelector('.sheet') as HTMLElement;
+    expect(first.getAttribute('aria-label')).toBe('To buy, all together');
+    const row = within(first).getByRole('cell', { name: 'confirmat screw' }).closest('tr')!;
+    const own = within(set).getAllByRole('region', { name: 'Boxes of the composition' });
+    const each = own.map((section) =>
+      Number(within(section).getByRole('cell', { name: 'confirmat screw' }).closest('tr')!.lastElementChild!.textContent),
+    );
+    expect(Number(row.lastElementChild!.textContent)).toBe(each[0]! + each[1]!);
+    // Each keeps its own name, so there is no field to rename them all by.
+    expect(within(set).queryByLabelText('Project')).toBeNull();
+  });
+
   it('gives the plinth a material of its own', () => {
     open();
     add('New box');
@@ -69,7 +112,7 @@ describe('Composition', () => {
     open();
     click('Design');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Plinth' }));
-    expect(screen.getByText(/4 × adjustable leg, 100 mm/)).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'adjustable leg, 100 mm' }).closest('tr')!.textContent).toContain('4');
     click('Composition');
     add('New box');
     add('New box');

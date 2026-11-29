@@ -89,6 +89,11 @@ export function DefaultsDialog({ locale, open, onOpenChange, defaults, onChange 
                 {number(t(locale, `gap.${field}`), defaults[field], gap, (n) => change({ [field]: n }))}
               </div>
             ))}
+            <div>
+              {number(t(locale, 'gap.innerSetback'), defaults.innerSetback, (n) => n >= 0 && n <= 100, (innerSetback) =>
+                change({ innerSetback }),
+              )}
+            </div>
           </section>
 
           <section className="grid grid-cols-2 items-end gap-3">

@@ -189,6 +189,10 @@ export function paint(boards: Board[], finish: Finish | undefined): Board[] {
           : undefined;
     const milled = millingOf(board, finish);
     if (!surface && !milled) return board;
-    return { ...board, ...(surface && { colour: surface.colour }), ...(milled && { milled }) };
+    return {
+      ...board,
+      ...(surface && { colour: surface.colour, boardKind: surface.kind }),
+      ...(milled && { milled }),
+    };
   });
 }

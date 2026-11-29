@@ -95,7 +95,8 @@ describe('the front of an internal MERIVOBOX drawer', () => {
   it('lists the BOXCAP pair once for each high drawer, by length', () => {
     const boards = built(inner('E', 'rail'));
     expect(hardwareLines('en', boards)).toContain(
-      '1 × Blum BOXCAP pair for high drawers, NL 550 (ZL4.550S.E)',
+      // 500, not 550: the drawer stands back from the door.
+      '1 × Blum BOXCAP pair for high drawers, NL 500 (ZL4.500S.E)',
     );
   });
 

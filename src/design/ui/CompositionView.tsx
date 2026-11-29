@@ -1,7 +1,7 @@
 // The second design step: boxes put side by side and on top of each other.
 import { handleBoards } from '../core/fronts';
 import { surfacesOf } from './batch';
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Part } from '../../core/types';
 import { t, type Locale, type MessageId } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
@@ -28,13 +28,20 @@ import { AddBoxDialog } from './AddBoxDialog';
 import { SCROLLS_WIDE } from './columnClasses';
 import { Elevation } from './Elevation';
 import type { History } from './useHistory';
-import { hardwareLines, namesFor } from './names';
+import { useDefaults } from './defaultsContext';
+import { CutPlanTable } from './CutPlanTable';
+import { frontCuts, hardwareRows, withStock } from './hardware';
+import { HardwareTable } from './HardwareTable';
+import { namesFor } from './names';
 import { NumberInput } from './NumberInput';
 import { PlanView } from './PlanView';
 import { PlacedBoxPanel } from './PlacedBoxPanel';
 import { PlinthSettings } from './PlinthSettings';
 import { VIEW_HEIGHT } from './viewHeight';
 import { Viewer3D } from './Viewer3D';
+
+// Loaded when asked for: only printing needs it.
+const CompositionDrawings = lazy(() => import('./drawings/CompositionDrawings'));
 
 interface Props {
   locale: Locale;
@@ -55,6 +62,9 @@ export function CompositionView(props: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [hideFronts, setHideFronts] = useState(false);
   const [from, setFrom] = useState<'front' | 'top'>('front');
+  const [drawing, setDrawing] = useState(false);
+  const defaults = useDefaults();
+  const closeDrawings = useCallback(() => setDrawing(false), []);
 
   const resolved = useMemo(() => resolve(composition), [composition]);
   // A box without a name goes by its number.
@@ -104,13 +114,13 @@ export function CompositionView(props: Props) {
     perBox.push({ words, parts: toParts(plinth, words) });
   }
   const parts = perBox.flatMap((b) => b.parts);
-  // Counted with the boxes far apart, so that one's doors never meet another's drawers.
-  const hardware = hardwareLines(
+  // Box by box, so that one's doors never meet another's drawers.
+  const shopping = withStock(
     locale,
-    placedBoards(
-      resolved.map(({ frame: _, ...r }, i) => ({ ...r, position: { x: i * 1e6, y: 0, z: 0 } })),
-    ),
+    resolved.flatMap((r) => hardwareRows(locale, r.boards, r.box.params.W, defaults.joint)),
+    resolved.flatMap((r) => frontCuts(locale, r.boards, names.get(r.placed.id)!)),
   );
+  const hardware = shopping.rows;
 
   const duplicate = () => {
     const id = crypto.randomUUID();
@@ -368,10 +378,11 @@ export function CompositionView(props: Props) {
             </table>
           </div>
           {hardware.length > 0 && (
-            <p className="text-sm">
-              <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
-              {hardware.join('; ')}
-            </p>
+            <>
+              <h3 className="font-semibold">{t(locale, 'design.hardware')}</h3>
+              <HardwareTable locale={locale} rows={hardware} />
+              <CutPlanTable locale={locale} plan={shopping.plan} />
+            </>
           )}
           <button
             type="button"
@@ -386,6 +397,25 @@ export function CompositionView(props: Props) {
           >
             {t(locale, 'design.make')}
           </button>
+          <button
+            type="button"
+            className="btn self-start"
+            disabled={parts.length === 0 || invalid.length > 0}
+            onClick={() => setDrawing(true)}
+          >
+            {t(locale, 'drawings.open')}
+          </button>
+          {drawing && (
+            <Suspense fallback={<p className="muted">…</p>}>
+              <CompositionDrawings
+                locale={locale}
+                compositions={[
+                  { composition, title: composition.name.trim() || t(locale, 'nav.compose') },
+                ]}
+                onClose={closeDrawings}
+              />
+            </Suspense>
+          )}
         </section>
       </div>
 

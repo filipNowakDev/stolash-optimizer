@@ -1,9 +1,7 @@
 // Sheets and dimension lines. Everything is in millimetres of paper.
 import type { ReactNode } from 'react';
 
-/** A4 landscape inside its margins. */
-export const SHEET = { width: 277, height: 190 };
-/** The same paper stood up, for what is taller than wide. */
+/** A4 stood up, inside its margins: every sheet is printed so. */
 export const PORTRAIT = { width: 190, height: 275 };
 export const TEXT = 3;
 
@@ -11,48 +9,33 @@ export const THIN = { stroke: '#000', strokeWidth: 0.18, fill: 'none' } as const
 export const THICK = { stroke: '#000', strokeWidth: 0.45, fill: 'none' } as const;
 
 /** One printed page, drawn in paper millimetres. */
-export function Sheet({
-  label,
-  portrait,
-  children,
-}: {
-  label: string;
-  portrait?: boolean;
-  children: ReactNode;
-}) {
-  const paper = portrait ? PORTRAIT : SHEET;
+export function Sheet({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section
-      className={portrait ? 'sheet upright mx-auto w-full max-w-3xl print:max-w-none' : 'sheet'}
-      aria-label={label}
-    >
+    <section className="sheet mx-auto w-full max-w-3xl print:max-w-none" aria-label={label}>
       <svg
-        viewBox={`0 0 ${paper.width} ${paper.height}`}
+        viewBox={`0 0 ${PORTRAIT.width} ${PORTRAIT.height}`}
         className="w-full bg-white"
         fontFamily="sans-serif"
         fontSize={TEXT}
       >
-        <rect width={paper.width} height={paper.height} {...THIN} />
+        <rect width={PORTRAIT.width} height={PORTRAIT.height} {...THIN} />
         {children}
       </svg>
     </section>
   );
 }
 
-/** The name of what is drawn, in the bottom right corner. */
-export function TitleBlock({ lines, portrait }: { lines: string[]; portrait?: boolean }) {
-  const paper = portrait ? PORTRAIT : SHEET;
+/** The name of what is drawn, across the foot of the sheet. */
+export function TitleBlock({ lines }: { lines: string[] }) {
   const height = lines.length * 4.4 + 2;
-  // Across the whole foot of a standing sheet, where there is no room beside it.
-  const wide = portrait ? paper.width : 130;
   return (
     <g>
-      <rect x={paper.width - wide} y={paper.height - height} width={wide} height={height} {...THIN} />
+      <rect x={0} y={PORTRAIT.height - height} width={PORTRAIT.width} height={height} {...THIN} />
       {lines.map((line, i) => (
         <text
           key={i}
-          x={paper.width - wide + 2}
-          y={paper.height - height + 4.6 + i * 4.4}
+          x={2}
+          y={PORTRAIT.height - height + 4.6 + i * 4.4}
           fontWeight={i === 0 ? 'bold' : undefined}
         >
           {line}

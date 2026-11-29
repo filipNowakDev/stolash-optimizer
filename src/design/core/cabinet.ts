@@ -34,6 +34,8 @@ export interface Board {
   milling?: Milling;
   /** A front's own material, in place of the box's. */
   surface?: Surface;
+  /** What board it is, where chosen: its weight goes by it. */
+  boardKind?: Surface['kind'];
   handle?: Handle;
   /** For a handle: the front it opens with. */
   leaf?: Board;
@@ -97,6 +99,8 @@ export interface CarcassParams {
   shelfType: Choice<'shelfType'>;
   shelfClearance: number;
   shelfSetback: number;
+  /** How far behind the front a drawer behind a door stands, clear of the door. */
+  innerSetback: number;
   doors: number;
   doorMount: Choice<'doorMount'>;
   reveal: number;
@@ -141,6 +145,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   shelfType: 'adjustable',
   shelfClearance: 1,
   shelfSetback: 20,
+  innerSetback: 10,
   doors: 1,
   doorMount: 'overlay',
   reveal: 2,
