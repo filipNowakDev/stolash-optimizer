@@ -34,11 +34,18 @@ export interface DrawerSize {
   type: string;
 }
 
-/** Where the outermost fronts of a compartment start and stop, as for a door. */
-function frontEdges(params: CustomParams, boards: Board[], field: Compartment) {
-  const refs = (['left', 'right', 'bottom', 'top'] as const).map((side) =>
-    doorEdge(params, boards, field, side),
-  ) as [Ref, Ref, Ref, Ref];
+/**
+ * Where the drawers' shares start and stop. Outer fronts lap over the boards
+ * round the compartment as a door does; behind a door there are only the drawers,
+ * which share the clear space inside.
+ */
+function shareEdges(params: CustomParams, boards: Board[], field: Compartment, inside: boolean) {
+  const refs = (['left', 'right', 'bottom', 'top'] as const).map((side) => {
+    if (!inside) return doorEdge(params, boards, field, side);
+    const { board } = field[side];
+    const low = side === 'left' || side === 'bottom';
+    return board ? atFace(board.id, low ? 'max' : 'min') : atBox(low ? 0 : 1);
+  }) as [Ref, Ref, Ref, Ref];
   const value = (ref: Ref, axis: Axis) => {
     const size = axis === 'x' ? params.W : bodyOf(params).H;
     if (ref.to === null) return ref.at * size + ref.offset;
@@ -65,7 +72,6 @@ export function drawerLayout(
   field: Compartment,
 ): { height: number; drawers: Drawer[] } {
   const { boards } = buildCustom(params, custom);
-  const { low, high } = frontEdges(params, boards, field);
   const found = drawersIn(boards, field)
     .map((id) => {
       const own = boards.filter((b) => b.drawer === id);
@@ -78,6 +84,8 @@ export function drawerLayout(
       };
     })
     .sort((a, b) => a.under - b.under);
+  const behindDoor = found.length > 0 && found.every((f) => !f.front);
+  const { low, high } = shareEdges(params, boards, field, behindDoor);
   /** Without a front of its own, where a drawer's share starts is told by the drawer. */
   const start = (i: number) =>
     i === 0 ? low : found[i]!.under - drawerType(found[i]!.type).below;
@@ -149,7 +157,7 @@ export function addDrawers(
   const inField = { left: field.left.at, right: field.right.at, bottom: field.bottom.at, top: field.top.at };
   if (blindsOver(boards, inField).length > 0) return custom;
 
-  const { refs, low: edge, high: end } = frontEdges(params, boards, field);
+  const { refs, low: edge, high: end } = shareEdges(params, boards, field, hidden);
   const [left, right, bottom, top] = refs;
   let spaces = sizes?.map((size) => size.height) ?? Array<number | null>(count).fill(null);
   if (!spaces.includes(null)) {

@@ -495,3 +495,5 @@ Chosen per box in its settings, for body and fronts separately: a decor (presets
 ### Room inside drawers
 
 Under the part list, for every drawer: usable height (from the drawer's bottom to whatever hangs over it), height of its sides, inner width and depth. Computed from the modelled boards; for bought systems the sides and runners are approximate, so a few millimetres should be spared. Drawers are numbered from the top, as in the element list and the size form (drawers made before this keep their old order in the list).
+
+Internal drawers share the clear height inside their compartment; external ones share the height of their fronts, which lap over the boards round it. (Sharing the front height behind a door left the lowest and top internal drawers short by the board thickness less the reveal.) Drawers saved earlier, or made internal by adding a door over external ones, keep their positions until set again.
