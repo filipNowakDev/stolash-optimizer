@@ -193,6 +193,14 @@ export function DefaultsDialog({ locale, open, onOpenChange, defaults, onChange 
               />
               {t(locale, 'drawings.grid')}
             </label>
+            <label className="check col-span-full">
+              <input
+                type="checkbox"
+                checked={defaults.pinAdjust}
+                onChange={(event) => change({ pinAdjust: event.target.checked })}
+              />
+              {t(locale, 'drawings.adjust')}
+            </label>
           </section>
         </div>
 

@@ -837,4 +837,6 @@ export const pl: Record<MessageId, string> = {
   'report.chooseHint': 'Odznacz płyty, które kupujesz w całości i tniesz sam. Ich pasy i elementy znikną z zamówienia.',
   'legend.self': 'Tniemy sami',
   'who.boughtWhole': 'Kup całe płyty',
+  'drawings.adjust': 'Dodatkowe otwory pod półki 32 mm wyżej i niżej',
+  'drawings.clash': 'Nie ma wolnego miejsca na wszystkie zawiasy: {doors}. Sprawdź je przed wierceniem.',
 };

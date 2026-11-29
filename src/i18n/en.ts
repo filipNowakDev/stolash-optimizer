@@ -835,6 +835,8 @@ export const en = {
   'report.chooseHint': 'Untick boards you buy whole and cut yourself. Their strips and elements leave the order.',
   'legend.self': 'We cut these ourselves',
   'who.boughtWhole': 'Buy whole boards',
+  'drawings.adjust': 'Spare shelf holes 32 mm above and below',
+  'drawings.clash': 'No clear height for every hinge on: {doors}. Check these before drilling.',
 };
 
 export type MessageId = keyof typeof en;

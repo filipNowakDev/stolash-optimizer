@@ -29,6 +29,7 @@ export default function DrawingsView({ locale, name, project: given, size, board
   const defaults = useDefaults();
   const [joint, setJoint] = useState<Joint>(defaults.joint);
   const [grid, setGrid] = useState(defaults.grid);
+  const [adjust, setAdjust] = useState(defaults.pinAdjust);
   const mm = (value: number) => formatNumber(locale, value, 1);
   const box = name.trim() || t(locale, 'sources.box');
   const [project, setProject] = useState(given);
@@ -44,7 +45,7 @@ export default function DrawingsView({ locale, name, project: given, size, board
     };
   }, [onClose]);
 
-  const drilling = drill(boards, size.W, joint, grid);
+  const drilling = drill(boards, size.W, joint, grid, adjust);
   // The box is named in the title of every sheet, not in each part.
   const found = elements(boards, drilling, { ...names, prefix: '' });
   const counts = fixings(drilling);
@@ -89,6 +90,10 @@ export default function DrawingsView({ locale, name, project: given, size, board
         <label className="check">
           <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
           {t(locale, 'drawings.grid')}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
+          {t(locale, 'drawings.adjust')}
         </label>
         <label className="flex items-center gap-2 text-sm font-semibold">
           {t(locale, 'drawings.project')}
@@ -165,6 +170,13 @@ export default function DrawingsView({ locale, name, project: given, size, board
             </p>
           )}
           {drilling.unplaced.length > 0 && <p>{t(locale, 'drawings.unplaced')}</p>}
+          {drilling.clashes.length > 0 && (
+            <p className="font-semibold">
+              {t(locale, 'drawings.clash', {
+                doors: drilling.clashes.map((id) => labels.get(id) ?? id).join(', '),
+              })}
+            </p>
+          )}
         </section>
 
         {found.map((element, i) => (

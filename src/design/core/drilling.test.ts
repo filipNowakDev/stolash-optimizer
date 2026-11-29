@@ -73,7 +73,11 @@ describe('drilling a cabinet', () => {
   it('drills shelf pins 37 from the edges of the shelf, not screws', () => {
     const pins = on('side-left', 'pin');
     const shelf = cabinet.find((b) => b.role === 'shelf')!;
-    expect(pins).toHaveLength(6);
+    // Front and rear, and no more unless spare ones are asked for.
+    expect(pins).toHaveLength(2);
+    const spare = drill(cabinet, 600, 'confirmat', false, true);
+    expect(spare.holes.filter((h) => h.board === 'side-left' && h.kind === 'pin')).toHaveLength(6);
+    expect([found().pins, spare.pins]).toEqual([4, 4]);
     expect([...new Set(pins.map((h) => h.at.z))].sort((a, b) => a - b)).toEqual([
       shelf.position.z + 37,
       shelf.position.z + shelf.size.z - 37,
@@ -92,6 +96,34 @@ describe('drilling a cabinet', () => {
     expect(plates).toHaveLength(4);
     expect(plates[0]).toMatchObject({ face: '+x', d: 5 });
     expect(plates[0]!.at.z).toBe(560 - 37);
+  });
+
+  it('moves a hinge off a shelf standing where it would go', () => {
+    // The lower hinge would be at 102.
+    const boards = cabinet.map((b) =>
+      b.role === 'shelf' ? { ...b, position: { ...b.position, y: 95 } } : b,
+    );
+    const drilled = drill(boards, 600, 'confirmat');
+    const cups = drilled.holes.filter((h) => h.kind === 'cup').map((h) => h.at.y);
+    expect(cups[0]! <= 95 - 25 || cups[0]! >= 95 + 18 + 25).toBe(true);
+    expect(cups[1]).toBe(618);
+    expect(drilled.clashes).toEqual([]);
+  });
+
+  it('keeps hinges clear of the runners of drawers behind the door', () => {
+    const open = newOpenCabinet('o');
+    const field = compartmentAt(open.params, buildCustom(open.params, open.boards).boards, 300, 300)!;
+    let n = 0;
+    const filled = addDrawers(open.params, open.boards, field, 3, () => `n${++n}`, 'merivobox-M', true);
+    const door = cabinet.find((b) => b.role === 'door')!;
+    const drilled = drill([...buildCustom(open.params, filled).boards, door], 600, 'confirmat');
+    const side = (kind: string) =>
+      drilled.holes.filter((h) => h.board === 'side-left' && h.kind === kind).map((h) => h.at.y);
+    expect(side('runner').length).toBeGreaterThan(0);
+    expect(side('plate')).toHaveLength(4);
+    for (const plate of side('plate'))
+      for (const runner of side('runner')) expect(Math.abs(plate - runner)).toBeGreaterThanOrEqual(24);
+    expect(drilled.clashes).toEqual([]);
   });
 
   it('marks runners and drills MERIVOBOX fronts and backs', () => {

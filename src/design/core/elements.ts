@@ -255,8 +255,7 @@ export function fixings(drilling: Drilling) {
     confirmats: count('confirmat'),
     // One dowel to a hole in a face and one in an end.
     dowels: count('dowel') / 2,
-    // Six holes a shelf side to adjust it, but a pin only at each corner.
-    pins: (count('pin') / 6) * 2,
+    pins: drilling.pins,
     hinges: count('cup'),
   };
 }

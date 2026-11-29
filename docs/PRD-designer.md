@@ -553,3 +553,9 @@ Every printed sheet names the project (typed in the drawings toolbar, the compos
 - **Undo:** compositions have undo and redo (buttons, Ctrl+Z and Ctrl+Y). All changes made on one visit to a placed box's design are one step. Adding, removing and renaming compositions is not undone.
 
 The composition's plinth is banded only on short ends left in sight: where it stops at an outer corner with no board or panel across it. Long edges, ends butting into another board or a box, and joints of a long run are left bare; so is a box's own plinth between its sides.
+
+### Hinges against what is inside, and shelf holes
+
+Hinges start evenly spaced and each moves to the nearest height that is clear: 40 mm from a drawer runner's screws, 25 mm past a shelf's faces, 12 mm from plate screws to other holes at that depth, 100 mm from each other and 60 mm from the door's ends. A door with a hinge that has no such height keeps the even one and is named on the list sheet. These are working allowances, not catalogue figures, and the drawer's own body is not checked.
+
+A shelf gets one hole front and rear in each side. Spare holes 32 mm above and below are an option of the drawings and of the default settings, off to begin with.

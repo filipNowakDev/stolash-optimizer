@@ -26,6 +26,12 @@ export const DRILLING = {
   joint: { inset: 50, third: 400, beside: 32 },
   /** System 32 shelf pins: from the front and rear of the shelf; rows either side. */
   pin: { d: 5, depth: 12, inset: 37, step: 32 },
+  /**
+   * Room a hinge keeps, from its centre: to a drawer runner's screws, past a
+   * shelf's faces, and from its plate screws to other holes at that depth. A
+   * working allowance, not a figure from a catalogue.
+   */
+  clear: { runner: 40, shelf: 25, hole: 12, apart: 100, end: 60, reach: 300 },
   /** Blum CLIP top: cup centre from the door edge, screws beside it. */
   hinge: { cup: 35, cupDepth: 13, fromEdge: 22.5, screw: 2.5, screwAside: 22.5, screwIn: 9.5, fromEnd: 100 },
   /** Cross mounting plate: from the front of the side, two holes 32 apart. */
@@ -93,6 +99,10 @@ export interface Drilling {
   marks: Mark[];
   /** Doors hung on a fixed front, whose plates are not worked out. */
   unplaced: string[];
+  /** Doors with a hinge no height could be found for clear of what is inside. */
+  clashes: string[];
+  /** Shelf pins to buy. */
+  pins: number;
 }
 
 const AXES: Axis[] = ['x', 'y', 'z'];
@@ -222,8 +232,10 @@ function joints(boards: Board[], joint: Joint, grid: boolean): Hole[] {
   return holes;
 }
 
-function shelfPins(boards: Board[], grid: boolean): Hole[] {
+/** Holes where each shelf stands, and with `adjust` one either side of them. */
+function shelfPins(boards: Board[], grid: boolean, adjust: boolean) {
   const holes: Hole[] = [];
+  let pins = 0;
   const { pin } = DRILLING;
   const uprights = boards.filter((b) => plain(b) && !b.drawer && b.thicknessAxis === 'x');
   for (const shelf of boards.filter((b) => plain(b) && b.removable && b.thicknessAxis === 'y')) {
@@ -242,9 +254,10 @@ function shelfPins(boards: Board[], grid: boolean): Hole[] {
       const rear = low(shelf, 'z') + pin.inset;
       const { pitch } = DRILLING.system32;
       for (const z of [front, grid ? front - pitch * Math.floor((front - rear) / pitch) : rear])
-        for (const row of [-1, 0, 1]) {
+        for (const row of adjust ? [-1, 0, 1] : [0]) {
           const y = under + row * pin.step;
           if (y <= low(side, 'y') || y >= high(side, 'y')) continue;
+          if (row === 0) pins++;
           holes.push({
             board: side.id,
             face: face('x', sign),
@@ -256,15 +269,54 @@ function shelfPins(boards: Board[], grid: boolean): Hole[] {
         }
     }
   }
-  return holes;
+  return { holes, pins };
 }
 
 export const hingeCount = (height: number) =>
   height <= 900 ? 2 : height <= 1600 ? 3 : height <= 2000 ? 4 : 5;
 
-function hinges(boards: Board[], width: number, unplaced: string[]): Hole[] {
+/**
+ * Whether a hinge centred at `y` on this face of a side is clear of drawer
+ * runners, shelves and holes already there. `z` is where the plate screws go.
+ */
+function hingeFits(
+  boards: Board[],
+  found: Drilling,
+  side: Board,
+  inward: 1 | -1,
+  z: number,
+  y: number,
+) {
+  const { clear, plate } = DRILLING;
+  const here = face('x', inward);
+  const inner = inward > 0 ? high(side, 'x') : low(side, 'x');
+  const onSide = found.holes.filter((h) => h.board === side.id);
+  const runners = [
+    ...onSide.filter((h) => h.kind === 'runner' && h.face === here).map((h) => h.at.y),
+    ...found.marks.filter((m) => m.board === side.id && m.face === here).map((m) => m.y),
+  ];
+  if (runners.some((at) => Math.abs(y - at) < clear.runner)) return false;
+  const shelves = boards.filter(
+    (b) =>
+      plain(b) &&
+      !b.drawer &&
+      b.thicknessAxis === 'y' &&
+      Math.abs((inward > 0 ? low(b, 'x') : high(b, 'x')) - inner) <= 3 &&
+      high(b, 'z') > z - clear.hole,
+  );
+  if (shelves.some((b) => y > low(b, 'y') - clear.shelf && y < high(b, 'y') + clear.shelf))
+    return false;
+  // Either face: a hole from behind a divider would meet this one.
+  return onSide
+    .filter((h) => h.depth !== null && Math.abs(h.at.z - z) < clear.hole)
+    .every((h) =>
+      [-plate.apart / 2, plate.apart / 2].every((half) => Math.abs(y + half - h.at.y) >= clear.hole),
+    );
+}
+
+function hinges(boards: Board[], width: number, found: Drilling): Hole[] {
   const holes: Hole[] = [];
-  const { hinge, plate } = DRILLING;
+  const { hinge, plate, clear } = DRILLING;
   const sides = boards.filter(
     (b) => plain(b) && !b.drawer && b.thicknessAxis === 'x' && b.material === 'carcass',
   );
@@ -275,9 +327,42 @@ function hinges(boards: Board[], width: number, unplaced: string[]): Hole[] {
     const n = hingeCount(door.size.y);
     const first = low(door, 'y') + hinge.fromEnd;
     const step = (door.size.y - 2 * hinge.fromEnd) / (n - 1);
+    const rear = low(door, 'z');
+    const inner = (side: Board) => (left ? high(side, 'x') : low(side, 'x'));
+    const placed: number[] = [];
     for (let i = 0; i < n; i++) {
-      const y = first + i * step;
-      const rear = low(door, 'z');
+      const ideal = first + i * step;
+      // The upright whose inner face is nearest the hinged edge.
+      const side = door.onFixed
+        ? undefined
+        : sides
+            .filter(
+              (s) =>
+                low(s, 'y') < ideal &&
+                high(s, 'y') > ideal &&
+                Math.abs(inner(s) - edge) <= s.size.x + 8,
+            )
+            .sort((p, q) => Math.abs(inner(p) - edge) - Math.abs(inner(q) - edge))[0];
+      // A door inside the carcass moves the plate back by its own thickness.
+      const inset = side && high(door, 'z') <= high(side, 'z') + CLOSE ? door.size.z : 0;
+      const z = side ? high(side, 'z') - plate.fromFront - inset : 0;
+
+      // The nearest height to the even one that is clear of everything inside.
+      let y = ideal;
+      if (side) {
+        const free = (at: number) =>
+          at >= low(door, 'y') + clear.end &&
+          at <= high(door, 'y') - clear.end &&
+          placed.every((other) => Math.abs(at - other) >= clear.apart) &&
+          hingeFits(boards, found, side, inward as 1 | -1, z, at);
+        const offsets = Array.from({ length: clear.reach }, (_, k) => k + 1).flatMap((k) => [k, -k]);
+        const move = [0, ...offsets].find((k) => free(ideal + k));
+        if (move === undefined) {
+          if (!found.clashes.includes(door.id)) found.clashes.push(door.id);
+        } else y = ideal + move;
+      }
+      placed.push(y);
+
       const cup = edge + inward * hinge.fromEdge;
       const drill = (x: number, at: number, d: number, depth: number, kind: HoleKind) =>
         holes.push({ board: door.id, face: '-z', at: point({ x, y: at, z: rear }), d, depth, kind });
@@ -285,31 +370,18 @@ function hinges(boards: Board[], width: number, unplaced: string[]): Hole[] {
       for (const aside of [-hinge.screwAside, hinge.screwAside])
         drill(cup + inward * hinge.screwIn, y + aside, hinge.screw, hinge.cupDepth, 'cupScrew');
 
-      if (door.onFixed) continue;
-      // The upright whose inner face is nearest the hinged edge.
-      const inner = (side: Board) => (left ? high(side, 'x') : low(side, 'x'));
-      const side = sides
-        .filter(
-          (s) =>
-            low(s, 'y') < y &&
-            high(s, 'y') > y &&
-            Math.abs(inner(s) - edge) <= s.size.x + 8,
-        )
-        .sort((p, q) => Math.abs(inner(p) - edge) - Math.abs(inner(q) - edge))[0];
       if (!side) continue;
-      // A door inside the carcass moves the plate back by its own thickness.
-      const inset = high(door, 'z') <= high(side, 'z') + CLOSE ? door.size.z : 0;
       for (const half of [-plate.apart / 2, plate.apart / 2])
         holes.push({
           board: side.id,
           face: face('x', inward as 1 | -1),
-          at: point({ x: inner(side), y: y + half, z: high(side, 'z') - plate.fromFront - inset }),
+          at: point({ x: inner(side), y: y + half, z }),
           d: plate.d,
           depth: plate.depth,
           kind: 'plate',
         });
     }
-    if (door.onFixed) unplaced.push(door.id);
+    if (door.onFixed) found.unplaced.push(door.id);
   }
   return holes;
 }
@@ -411,14 +483,20 @@ function drawers(boards: Board[], found: Drilling) {
 }
 
 /** Everything to drill in a box of this width, joined as chosen. */
-export function drill(boards: Board[], width: number, joint: Joint, grid = false): Drilling {
-  const found: Drilling = { holes: [], marks: [], unplaced: [] };
-  found.holes.push(
-    ...joints(boards, joint, grid),
-    ...shelfPins(boards, grid),
-    ...hinges(boards, width, found.unplaced),
-  );
+export function drill(
+  boards: Board[],
+  width: number,
+  joint: Joint,
+  grid = false,
+  /** Shelf holes above and below as well, to move shelves later. */
+  adjust = false,
+): Drilling {
+  const shelves = shelfPins(boards, grid, adjust);
+  const found: Drilling = { holes: [], marks: [], unplaced: [], clashes: [], pins: shelves.pins };
+  found.holes.push(...joints(boards, joint, grid), ...shelves.holes);
+  // Runners go in before hinges, which then keep clear of them.
   drawers(boards, found);
+  found.holes.push(...hinges(boards, width, found));
   for (const front of boards)
     for (const hole of handleHoles(front, width))
       found.holes.push({

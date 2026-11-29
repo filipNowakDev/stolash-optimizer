@@ -36,6 +36,8 @@ export interface Defaults {
   /** For the printed drawings. */
   joint: Joint;
   grid: boolean;
+  /** Spare shelf holes above and below, to move shelves later. */
+  pinAdjust: boolean;
 }
 
 export const FACTORY_DEFAULTS: Readonly<Defaults> = {
@@ -55,6 +57,7 @@ export const FACTORY_DEFAULTS: Readonly<Defaults> = {
   plinth: NO_PLINTH,
   joint: 'confirmat',
   grid: true,
+  pinAdjust: false,
 };
 
 /** Fills in what a stored or opened set of defaults lacks. */
