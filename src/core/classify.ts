@@ -26,7 +26,7 @@ function classifyUnbanded(part: Part, settings: Settings): Candidate | ReasonId 
   };
 }
 
-/** A long part with ends narrower than this, mm, is not turned for their banding. */
+/** A long part with ends narrower than this, mm, is not worth a strip for their banding. */
 const NARROW_END = 200;
 
 function classifyPart(part: Part, settings: Settings, grainLock: boolean): Candidate | ReasonId {
@@ -45,13 +45,11 @@ function classifyPart(part: Part, settings: Settings, grainLock: boolean): Candi
     return 'mixedEdgeProducts';
   }
 
-  // A long narrow part banded only on its ends, as a plinth, lies along an
-  // ordinary strip: turned for its banding it would need a strip as wide as it is
-  // long, nearly all waste. Banding follows cutting, so the ends can wait.
-  if (alongGrain === 0 && part.width < NARROW_END && part.length >= 3 * part.width) {
-    const plain = classifyUnbanded(part, settings);
-    return typeof plain === 'string' ? plain : { ...plain, after: part.edges };
-  }
+  // A long narrow part banded only on its ends, as a plinth: a strip for it would
+  // be as wide as the part is long, nearly all waste, and ends cut in the shop
+  // would miss the wholesaler's banding. So it is ordered cut to size.
+  if (alongGrain === 0 && part.width < NARROW_END && part.length >= 3 * part.width)
+    return 'narrowEnds';
 
   // Banding on the width turns the part, so its width lies along the strip.
   const turned = alongGrain === 0;

@@ -224,7 +224,7 @@ export function Elevation(props: Props) {
         );
       })}
       {props.plinth
-        .map((b) => ({ id: b.id, ...extent(b) }))
+        .map((b) => ({ id: b.id, colour: b.colour, ...extent(b) }))
         // Boards seen edge on are left out.
         .filter((b) => b.x[1] - b.x[0] > 50)
         .map((b) => (
@@ -235,7 +235,7 @@ export function Elevation(props: Props) {
             y={-b.y[1]}
             width={b.x[1] - b.x[0]}
             height={b.y[1] - b.y[0]}
-            fill="#e7e0cd"
+            fill={b.colour ?? '#e7e0cd'}
             stroke="#6b5636"
             vectorEffect="non-scaling-stroke"
             pointerEvents="none"

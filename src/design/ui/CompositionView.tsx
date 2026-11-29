@@ -99,7 +99,8 @@ export function CompositionView(props: Props) {
   });
   // The plinth belongs to the composition, not to any one box.
   if (plinth.length > 0) {
-    const words = namesFor(locale, composition.name, plinthFinish(resolved));
+    const own = composition.plinth?.surface;
+    const words = namesFor(locale, composition.name, plinthFinish(resolved), own ? [own] : []);
     perBox.push({ words, parts: toParts(plinth, words) });
   }
   const parts = perBox.flatMap((b) => b.parts);
@@ -293,7 +294,7 @@ export function CompositionView(props: Props) {
               selected={selected}
               clashing={clashing}
               hideFronts={hideFronts}
-              plinth={composition.plinth?.sides.includes('front') ? plinth : []}
+              plinth={composition.plinth?.sides.includes('front') ? paint(plinth, plinthFinish(resolved)) : []}
               onSelect={setSelected}
               onDrop={(id, x, y, snap) => onChange(drop(composition, id, x, y, snap))}
             />
@@ -305,7 +306,7 @@ export function CompositionView(props: Props) {
               names={names}
               selected={selected}
               clashing={clashing}
-              plinth={plinth}
+              plinth={paint(plinth, plinthFinish(resolved))}
               onSelect={setSelected}
               onDrop={(id, x, z, snap) => onChange(dropOnPlan(composition, id, x, z, snap))}
             />

@@ -11,7 +11,8 @@ export type ReasonId =
   | 'longerThanBoard'
   | 'adjacentEdges'
   | 'finishedPart'
-  | 'mixedEdgeProducts';
+  | 'mixedEdgeProducts'
+  | 'narrowEnds';
 
 export type StripFlag = 'short' | 'narrow' | 'doubled' | 'acrossGrain' | 'trimTight';
 
@@ -79,8 +80,6 @@ export interface Candidate {
   edgeL2: EdgeLabel | undefined;
   edgeThickness: number;
   /** Ripped across the board to keep the grain, so no longer than the board is wide. */
-  /** Edges to band once the piece is cut, instead of along the strip. */
-  after?: Edges;
   crossCut: boolean;
 }
 
@@ -94,8 +93,6 @@ export interface StripPiece {
   length: number;
   /** Board width of the part. Less than the strip width means the shop rips it. */
   width: number;
-  /** Edges the strip cannot carry: banded on the piece once it is cut. */
-  after?: Edges;
 }
 
 export interface Strip {

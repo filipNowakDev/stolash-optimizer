@@ -201,6 +201,7 @@ export const pl: Record<MessageId, string> = {
   'reason.adjacentEdges': 'dwie sąsiednie krawędzie',
   'reason.finishedPart': 'zamówić jako gotową formatkę',
   'reason.mixedEdgeProducts': 'różne okleiny',
+  'reason.narrowEnds': 'wąski, oklejany na końcach',
   'flag.short': 'krótki pas',
   'flag.narrow': 'wąski pas',
   'flag.doubled': 'pas podwójny',
@@ -818,7 +819,6 @@ export const pl: Record<MessageId, string> = {
   'legend.own': 'Nie ciąć: tniemy sami',
   'legend.banding': 'Krawędź do oklejenia',
   'legend.waste': 'Odpad',
-  'who.after': 'Okleić po pocięciu',
   'tab.report': 'Zamówienie wg płyt',
   'report.boards': 'płyty: {n}',
   'report.count': '{n} szt.',
@@ -859,4 +859,5 @@ export const pl: Record<MessageId, string> = {
   'wholesaler.strip': 'pas',
   'wholesaler.double': 'pas podwójny',
   'wholesaler.rest': 'Reszta płyty',
+  'plinth.material': 'Materiał cokołu',
 };

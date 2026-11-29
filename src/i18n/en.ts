@@ -199,6 +199,7 @@ export const en = {
   'reason.adjacentEdges': 'two adjacent edges',
   'reason.finishedPart': 'order as a finished part',
   'reason.mixedEdgeProducts': 'different edge products',
+  'reason.narrowEnds': 'narrow, banded on the ends only',
   'flag.short': 'short strip',
   'flag.narrow': 'narrow strip',
   'flag.doubled': 'double strip',
@@ -816,7 +817,6 @@ export const en = {
   'legend.own': 'Do not cut: we cut here ourselves',
   'legend.banding': 'Edge to band',
   'legend.waste': 'Waste',
-  'who.after': 'Band after cutting',
   'tab.report': 'Order by board',
   'report.boards': 'boards: {n}',
   'report.count': '{n} pcs',
@@ -857,6 +857,7 @@ export const en = {
   'wholesaler.strip': 'strip',
   'wholesaler.double': 'double strip',
   'wholesaler.rest': 'Remainder',
+  'plinth.material': 'Plinth material',
 };
 
 export type MessageId = keyof typeof en;

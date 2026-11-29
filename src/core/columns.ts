@@ -7,7 +7,7 @@
 import { measure } from './fill';
 import { groupKey, pack, type PackResult } from './pack';
 import { boardSize } from './settings';
-import type { Candidate, Settings, Strip, StripFlag, StripPiece } from './types';
+import type { Candidate, Settings, Strip, StripFlag } from './types';
 
 /** The part of HiGHS used here, so the core does not depend on the library. */
 export interface Solver {
@@ -27,8 +27,7 @@ interface Item {
   size: number;
   width: number;
   demand: number;
-  /** One for each piece asked for: what it is called and what waits for the cut. */
-  places: Pick<StripPiece, 'name' | 'after'>[];
+  names: string[];
 }
 
 interface Pattern {
@@ -189,11 +188,10 @@ export function packColumns(
         size: um(c.pieceLength) + um(settings.sawKerf),
         width: c.boardWidth,
         demand: 0,
-        places: [],
+        names: [],
       };
       item.demand += c.part.quantity;
-      const place = { name: c.part.name, ...(c.after && { after: c.after }) };
-      item.places.push(...new Array<typeof place>(c.part.quantity).fill(place));
+      item.names.push(...new Array<string>(c.part.quantity).fill(c.part.name));
       byShape.set(shape, item);
     }
     const items = [...byShape.values()];
@@ -212,13 +210,13 @@ export function packColumns(
         ? null
         : result.areaBound + bound * boardLength;
 
-    const waiting = items.map((item) => item.places.slice());
+    const waiting = items.map((item) => item.names.slice());
     patterns.forEach((pattern, j) => {
       for (let n = 0; n < uses[j]!; n++) {
         // Patterns may cover more than is needed; surplus places stay empty.
         const pieces = pattern.counts.flatMap((count, i) =>
-          waiting[i]!.splice(0, count).map((place) => ({
-            ...place,
+          waiting[i]!.splice(0, count).map((name) => ({
+            name,
             length: items[i]!.candidate.pieceLength,
             width: items[i]!.width,
           })),

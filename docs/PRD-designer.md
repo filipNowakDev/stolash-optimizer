@@ -565,3 +565,5 @@ A veneered, plywood, solid or blockboard surface, and a decor named after a wood
 ### Shelf depth
 
 A shelf that divides (fixed) runs from the back, or from the back of the box where there is none, to the front edges of the sides. Only removable shelves stand back from the front by the setback, and only they follow when it is changed. Making a shelf removable or fixed moves its front accordingly. In a template with an inset door or blind front, fixed shelves keep the setback, to stay behind it. Boards of designs already saved are left as they are.
+
+The composition's plinth may have a material of its own (decor, kind, name, colour); unset, it takes the front finish of the first box it covers that has one.

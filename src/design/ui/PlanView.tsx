@@ -197,7 +197,7 @@ export function PlanView(props: Props) {
           key={board.id}
           data-testid="plinth"
           points={points(boardPlan(board))}
-          fill="#c7b999"
+          fill={board.colour ?? '#c7b999'}
           stroke="#6b5636"
           vectorEffect="non-scaling-stroke"
           pointerEvents="none"

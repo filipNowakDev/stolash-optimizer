@@ -130,7 +130,7 @@ Number format on screen, in print, and in the clipboard:
 
 CSV is UTF-8 with BOM in both locales, so Excel keeps Polish characters in imported names. Internal math stays in millimeters as JS numbers. Locale affects display and export text only.
 
-Stable reason ids (translated at render time): `badDimension`, `badQuantity`, `unknownEdge`, `nonPositiveWidth`, `widthExceedsBoard`, `longerThanBoard`, `adjacentEdges`, `finishedPart`, `mixedEdgeProducts`, `shortStrip`, `narrowStrip`, `doubledStrip`, `acrossGrain`, `trimTight`.
+Stable reason ids (translated at render time): `badDimension`, `badQuantity`, `unknownEdge`, `nonPositiveWidth`, `widthExceedsBoard`, `longerThanBoard`, `adjacentEdges`, `finishedPart`, `mixedEdgeProducts`, `narrowEnds`, `shortStrip`, `narrowStrip`, `doubledStrip`, `acrossGrain`, `trimTight`.
 
 ## 8. Preferences
 
@@ -679,7 +679,7 @@ On the Materials tab every element of one material can be swapped for another al
 
 Every printed cut map has its own legend, worded for the wholesaler: which outline they cut, which dashed lines they must not, the banded edges and the waste.
 
-Banding follows cutting, so a part banded only on its ends, narrower than 200 mm and at least three times as long as wide (a plinth), is not turned: it lies along an ordinary unbanded strip of its own width. Its ends are marked on the drawings and listed under "Band after cutting".
+A part banded only on its ends, narrower than 200 mm and at least three times as long as wide (a plinth), is delivered cut to size and banded (`narrowEnds`), laid on its board like other whole elements: a strip for it would be nearly all waste, and ends cut in the shop would miss the wholesaler's banding.
 
 A banded strip is banded along its whole length, so drawings mark the banding from end to end of the strip, over its offcut too, not only along the parts.
 

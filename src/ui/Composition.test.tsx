@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newBox } from '../design/core/box';
 import { newComposition } from '../design/core/composition';
@@ -52,6 +52,17 @@ describe('Composition', () => {
     open();
     expect(screen.getByRole('button', { name: 'Base' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Box 2' })).toBeTruthy();
+  });
+
+  it('gives the plinth a material of its own', () => {
+    open();
+    add('New box');
+    const settings = () => within(screen.getByRole('region', { name: 'Plinth' }));
+    fireEvent.click(settings().getByRole('checkbox', { name: 'Front' }));
+    fireEvent.change(settings().getByRole('combobox', { name: 'Plinth: decor' }), {
+      target: { value: 'graphite' },
+    });
+    expect(settings().getByRole('combobox', { name: 'Plinth: board' })).toBeTruthy();
   });
 
   it('puts a plinth over the legs of the boxes standing together', () => {

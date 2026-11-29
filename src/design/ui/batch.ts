@@ -56,7 +56,8 @@ export function compositionBatch(locale: Locale, composition: Composition, name:
   });
   const plinth = plinthBoards(composition, resolved);
   if (plinth.length > 0) {
-    const words = namesFor(locale, composition.name, plinthFinish(resolved));
+    const own = composition.plinth?.surface;
+    const words = namesFor(locale, composition.name, plinthFinish(resolved), own ? [own] : []);
     groups.push({ words, parts: toParts(plinth, words) });
   }
   return {

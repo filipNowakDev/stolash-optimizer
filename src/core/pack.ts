@@ -62,7 +62,6 @@ export function pack(
         name: c.part.name,
         length: c.pieceLength,
         width: c.boardWidth,
-        ...(c.after && { after: c.after }),
       })),
     );
     // Stable sort: equal length and name keep their input order.

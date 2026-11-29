@@ -68,17 +68,6 @@ export function reportSections(
         );
       }
     }
-    // Ends and the like, banded once the pieces are cut.
-    const later = new Map<string, number>();
-    for (const piece of type.strips.flatMap(({ strip }) => strip.pieces)) {
-      if (!piece.after) continue;
-      const edges = (Object.keys(piece.after) as (keyof typeof piece.after)[])
-        .map((edge) => t(locale, `edge.${edge}`))
-        .join(', ');
-      const line = `${t(locale, 'who.after')}: ${piece.name} ${mm(piece.length)} × ${mm(piece.width)}, ${edges}`;
-      later.set(line, (later.get(line) ?? 0) + 1);
-    }
-    for (const [line, n] of later) lines.push(count(line, n));
     for (const { part, reason } of type.uncovered)
       lines.push(
         count(

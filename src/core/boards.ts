@@ -7,7 +7,12 @@
 import type { Part, ReasonId, Settings, Strip } from './types';
 
 /** Why a part is delivered cut to size instead of as part of a strip. */
-export const WHOLE: ReasonId[] = ['finishedPart', 'adjacentEdges', 'mixedEdgeProducts'];
+export const WHOLE: ReasonId[] = [
+  'finishedPart',
+  'adjacentEdges',
+  'mixedEdgeProducts',
+  'narrowEnds',
+];
 
 /** One part delivered cut to size; it takes its place on a board like the strips. */
 export interface Whole {

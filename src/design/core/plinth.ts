@@ -2,6 +2,7 @@
 //
 // It follows the outline of all those boxes taken together, seen from above, so
 // nothing ends up inside, and corners come out clean whichever way boxes face.
+import type { Surface } from './finish';
 import { PANEL_SIDES, sidePanels } from './panels';
 import { sidesToFloor, type Board, type Vector } from './cabinet';
 import type { Composition, ResolvedBox } from './composition';
@@ -16,6 +17,8 @@ export interface Plinth {
   setback: number;
   /** Longer runs are cut into equal pieces that fit a sheet. */
   maxLength: number;
+  /** Absent: as the fronts of the boxes it covers. */
+  surface?: Surface;
 }
 
 export const NO_PLINTH: Readonly<Plinth> = { sides: [], setback: 50, maxLength: 2750 };
@@ -403,6 +406,7 @@ export function plinthBoards(composition: Composition, resolved: ResolvedBox[]):
           ...(angle && { frame: { angle, offset: { x: 0, y: 0, z: 0 } } }),
           role: 'plinth',
           material: 'front',
+          ...(plinth.surface && { surface: plinth.surface }),
           position,
           size,
           thicknessAxis: across,

@@ -118,8 +118,8 @@ export function Piece({ x, y = 0, length, height, name, lengthText, widthText, b
         stroke="#111827"
         strokeWidth="5"
       />
-      {bottom && !(carried && !edges) && <Banding length={length} y={height - 14} />}
-      {top && !(carried && !edges) && <Banding length={length} y={14} />}
+      {bottom && !carried && <Banding length={length} y={height - 14} />}
+      {top && !carried && <Banding length={length} y={14} />}
       {[start && 18, end && length - 18].map(
         (at) =>
           at !== false && (
