@@ -336,12 +336,13 @@ Drawers (**construction not yet confirmed by a workshop**):
 - A drawer is deleted as one. Its boards are not compartment walls.
 - Runners, handles and drilling of the board box are not listed.
 
-**Blum MERIVOBOX** (standard cabinet, heights N, M, K and E) is the other drawer type. Numbers are from the Blum Catalogue and technical manual 2024/2025, pages 254 to 265; base and back sizes agree with Blum assembly document MD-053/5, page 4. Height F (back 248) is not offered yet:
+**Blum MERIVOBOX** (standard cabinet, heights N, M, K and E) is the other drawer type. Numbers are from the Blum Catalogue and technical manual 2024/2025, pages 254 to 273 (checked against the Polish edition); base and back sizes agree with Blum assembly document MD-053/5, page 4. Height F (back 248) is not offered yet:
 
 - Base and back are 16 mm chipboard, both inside width − 51 wide. Base depth is NL − 26. Back height is 60.5 (N), 83 (M), 121 (K) or 184 (E).
 - NL is the longest for that height with NL + 3 inside the cabinet depth. A drawer needs 85.5 (N), 108 (M), 146 (K) or 209 (E) of height.
 - Only the base, back and front are parts. Each drawer is listed as hardware to buy by height and NL; order numbers, load class (40 or 70 kg), colour, front fixings and drilling are not listed.
-- The metal sides, and the height at which base and back are drawn, are for the picture only. No Blum CAD models are included.
+- From the planning drawings: the base's underside is **20 mm** above the floor of the drawer's space, so the base top is at 36 and the wooden back ends at 20 + its height (80.5, 103, 141, 204); the metal side runs from 12 up; its inner face is 28 mm from the cabinet side (2.5 over the base). Behind a door the space needed is **106 (M), 144 (K), 207 (E)** against 108, 146, 209 outside; an M with a catch set needs 111, not offered. Add 1 mm if runners are fitted before the carcass is assembled (not applied). The catalogue's internal E drawers (pages 270-273) include BOXCAP side panels, which are not listed.
+- The metal parts are drawn simplified. No Blum CAD models are included.
 
 ### Design screen layout
 

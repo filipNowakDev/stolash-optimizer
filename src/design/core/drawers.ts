@@ -48,9 +48,6 @@ function frontEdges(params: CustomParams, boards: Board[], field: Compartment) {
   return { refs, low: value(refs[2], 'y'), high: value(refs[3], 'y') };
 }
 
-/** From the bottom of a drawer's share to the lowest point of the drawer. */
-const BELOW = 15;
-
 /** A drawer as it stands: `height` as measured, `held` when it was set by hand. */
 export interface Drawer {
   type: string;
@@ -74,14 +71,16 @@ export function drawerLayout(
       const own = boards.filter((b) => b.drawer === id);
       return {
         type: typeOfDrawer(custom, id).id,
-        under: Math.min(...own.filter((b) => !b.item).map((b) => b.position.y)),
+        // The base is the lowest board; metal sides reach under it.
+        under: Math.min(...own.filter((b) => !b.item && !b.hardware).map((b) => b.position.y)),
         front: own.find((b) => b.role === 'drawerFront'),
         stack: stackIn(custom.filter((b) => b.drawer === id)),
       };
     })
     .sort((a, b) => a.under - b.under);
   /** Without a front of its own, where a drawer's share starts is told by the drawer. */
-  const start = (i: number) => (i === 0 ? low : found[i]!.under - BELOW);
+  const start = (i: number) =>
+    i === 0 ? low : found[i]!.under - drawerType(found[i]!.type).below;
   const drawers = found.map(({ type, front, stack }, i) => {
     const held = stack?.spaces[stack.index] ?? null;
     // Boxes saved before drawers were stacked only have what can be measured.
@@ -165,9 +164,9 @@ export function addDrawers(
     // The drawer keeps to its front and to the compartment.
     const floor = Math.max(start, field.bottom.at);
     const ceiling = Math.min(to, field.top.at);
-    // A board box starts a little above whichever is higher.
-    const under = Math.ceil(floor + BELOW);
-    return { from: start, to, under, room: types[i]!.room(floor, ceiling, under, params) };
+    // The drawer starts a little above whichever is higher.
+    const under = Math.ceil(floor + types[i]!.below);
+    return { from: start, to, under, room: types[i]!.room(floor, ceiling, under, params, hidden) };
   });
   // Equal drawers are all alike, as high as the tightest of them allows.
   const tightest = Math.min(...fronts.map((f) => f.room));

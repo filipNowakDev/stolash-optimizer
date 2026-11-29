@@ -65,14 +65,16 @@ export function withInnerFront(
   };
 
   const side = MERIVOBOX.heights[height].side;
+  // Measured from the base: the front goes with the metal sides, which start under it.
+  const low = MERIVOBOX.sideAbove - MERIVOBOX.baseAbove;
   const pieces =
     height !== 'E'
-      ? [piece('frontPiece', 0, side, 12)]
+      ? [piece('frontPiece', low, side, 12)]
       : kind === 'rail'
-        ? [piece('frontPiece', 0, side, 12), piece('gallery', 170, 12, 12)]
+        ? [piece('frontPiece', low, side, 12), piece('gallery', 172, 12, 12)]
         : [
-            piece('frontPieceGroove', 0, side, 12),
-            piece('glass', side - 20, GLASS_HEIGHT, 8),
+            piece('frontPieceGroove', low, side, 12),
+            piece('glass', low + side - 20, GLASS_HEIGHT, 8),
           ];
   return [...custom, ...pieces];
 }

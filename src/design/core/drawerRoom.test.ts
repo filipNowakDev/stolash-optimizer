@@ -52,6 +52,30 @@ describe('room inside drawers', () => {
     }
   });
 
+  // Catalogue 2024/2025: the base 16 thick, 20 above the floor; the side or back
+  // ending 20 plus the back's height above it (80.5, 103, 141, 204).
+  it.each([
+    ['N', 44.5],
+    ['M', 67],
+    ['K', 105],
+    ['E', 67],
+  ])('gives MERIVOBOX %s the catalogue sizes inside', (height, sides) => {
+    const [room] = rooms(`merivobox-${height}`).slice(-1);
+    // 564 inside the cabinet, less 28 each side; the base is NL - 26 long, NL 550 in this cabinet.
+    expect([room!.width, room!.depth, room!.sides]).toEqual([508, 524, sides]);
+  });
+
+  it('puts a bought drawer 20 above the floor of its space', () => {
+    const boards = buildCustom(
+      params,
+      addDrawers(params, open.boards, field, 1, id, 'merivobox-M'),
+    ).boards;
+    const base = boards.find((b) => b.role === 'drawerBottom')!;
+    expect(base.position.y - field.bottom.at).toBe(20);
+    // Under the cabinet top: 684 clear, less the 36 the base takes.
+    expect(drawerRooms(boards)[0]!.clear).toBe(648);
+  });
+
   it('has nothing to say without drawers', () => {
     expect(drawerRooms(buildCustom(params, open.boards).boards)).toEqual([]);
   });

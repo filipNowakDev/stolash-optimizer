@@ -1,4 +1,5 @@
 // The room there is inside each drawer, to see what will fit. Pure.
+import { MERIVOBOX } from './blum';
 import type { Board } from './cabinet';
 
 export interface DrawerRoom {
@@ -56,7 +57,8 @@ export function drawerRooms(boards: Board[]): DrawerRoom[] {
     return [
       {
         drawer,
-        width: round(x1 - x0),
+        // Metal sides stand a little in over the base.
+        width: round(x1 - x0 - (left.hardware ? 2 * MERIVOBOX.lip : 0)),
         depth: round(z1 - z0),
         sides: round(Math.min(left.position.y + left.size.y, right.position.y + right.size.y) - floor),
         clear: above.length > 0 ? round(Math.min(...above.map((b) => b.position.y)) - floor) : null,

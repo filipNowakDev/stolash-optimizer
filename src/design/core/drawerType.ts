@@ -43,6 +43,8 @@ export interface DrawerType {
   lengths: number[];
   /** Depth needed behind the nominal length. */
   behind: number;
+  /** From the floor of its space up to the lowest board of the drawer, mm. */
+  below: number;
   /** The width left for the narrowest board in a compartment this wide. */
   narrowest: (opening: number, params: CustomParams) => number;
   /**
@@ -50,7 +52,13 @@ export interface DrawerType {
    * height of its walls, for a bought system the slack over its needs. All
    * drawers of a filling get the smallest.
    */
-  room: (floor: number, ceiling: number, under: number, params: CustomParams) => number;
+  room: (
+    floor: number,
+    ceiling: number,
+    under: number,
+    params: CustomParams,
+    internal: boolean,
+  ) => number;
   /** The least `room` that will do. */
   minRoom: number;
   /** Whether it can go behind a door. */

@@ -28,6 +28,7 @@ const boardBox: DrawerType = {
   name: null,
   lengths: BOARD_BOX.lengths,
   behind: BOARD_BOX.behind,
+  below: BOARD_BOX.below,
   narrowest: (opening, { T }) => opening - 2 * BOARD_BOX.runner - 2 * T,
   room: (_floor, ceiling, under, { Tb }) => ceiling - BOARD_BOX.above - under - Tb,
   minRoom: BOARD_BOX.minHeight,
@@ -61,15 +62,17 @@ const boardBox: DrawerType = {
 
 /** Blum MERIVOBOX: bought metal sides, a wooden base and back. Numbers in blum.ts. */
 const merivobox = (height: MerivoboxHeight): DrawerType => {
-  const { back: backHeight, side: sideHeight, space, lengths } = MERIVOBOX.heights[height];
-  const { thickness, widthLess, baseLess, depthMore } = MERIVOBOX;
+  const { back: backHeight, side: sideHeight, space, innerSpace, lengths } = MERIVOBOX.heights[height];
+  const { thickness, widthLess, baseLess, depthMore, baseAbove, sideAbove } = MERIVOBOX;
   return {
     id: `merivobox-${height}`,
     name: `MERIVOBOX ${height}`,
     lengths: [...lengths],
     behind: depthMore,
+    below: baseAbove,
     narrowest: (opening) => opening - widthLess,
-    room: (floor, ceiling) => ceiling - floor - space,
+    room: (floor, ceiling, _under, _params, internal) =>
+      ceiling - floor - (internal ? innerSpace : space),
     minRoom: 0,
     // Blum has no internal drawer of height N.
     internal: height !== 'N',
@@ -81,7 +84,7 @@ const merivobox = (height: MerivoboxHeight): DrawerType => {
         from: side('left', widthLess / 2),
         to: side('right', widthLess / 2),
       };
-      // Where they sit is for the picture only; the sizes are what gets cut.
+      // As the catalogue's planning drawings have it; the sizes are what gets cut.
       const base = lower(under);
       const high = (by: number): Placing => ({ from: base, to: { length: by } });
       const own = { thickness };
@@ -112,7 +115,8 @@ const merivobox = (height: MerivoboxHeight): DrawerType => {
           [],
           {
             x: at(side(hand, widthLess / 2 - 12), hand === 'left' ? 'plus' : 'minus'),
-            y: high(sideHeight),
+            // Its lower edge is below the base.
+            y: { from: lower(under - (baseAbove - sideAbove)), to: { length: sideHeight } },
             z: { from: { length }, to: atBox(1) },
           },
           'carcass',

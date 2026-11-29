@@ -1,6 +1,7 @@
 // Blum MERIVOBOX, standard cabinet, from the Blum "Catalogue and technical
-// manual 2024/2025", pages 254-265 (publications.blum.com). Only the numbers
-// needed to cut the wooden parts and to check that a drawer fits. Pure.
+// manual 2024/2025", pages 254-273 (publications.blum.com). Only the numbers
+// needed to cut the wooden parts, to check that a drawer fits and to say what
+// goes into it. Pure.
 //
 // The base and back sizes agree with Blum assembly document MD-053/5 (06.22),
 // page 4. It also lists a height F (back 248), left out until its space
@@ -17,12 +18,18 @@ export const MERIVOBOX = {
   baseLess: 26,
   /** Inside cabinet depth needed beyond the nominal length. */
   depthMore: 3,
+  /** From the floor of a drawer's space up to the underside of its base. */
+  baseAbove: 20,
+  /** From the same floor up to the lower edge of the metal side. */
+  sideAbove: 12,
+  /** Each metal side covers this much of the base inside: 28 from the wall, not 25.5. */
+  lip: 2.5,
   heights: {
-    N: { back: 60.5, space: 85.5, side: 68.5, lengths: [400, 450, 500, 550] },
-    M: { back: 83, space: 108, side: 91, lengths: [270, 300, 350, 400, 450, 500, 550, 600] },
-    K: { back: 121, space: 146, side: 129, lengths: [300, 350, 400, 450, 500, 550, 600] },
+    N: { back: 60.5, space: 85.5, innerSpace: 85.5, side: 68.5, lengths: [400, 450, 500, 550] },
+    M: { back: 83, space: 108, innerSpace: 106, side: 91, lengths: [270, 300, 350, 400, 450, 500, 550, 600] },
+    K: { back: 121, space: 146, innerSpace: 144, side: 129, lengths: [300, 350, 400, 450, 500, 550, 600] },
     // High fronted pull-out with gallery: M sides with a rail above.
-    E: { back: 184, space: 209, side: 91, lengths: [270, 300, 350, 400, 450, 500, 550, 600] },
+    E: { back: 184, space: 209, innerSpace: 207, side: 91, lengths: [270, 300, 350, 400, 450, 500, 550, 600] },
   },
 } as const;
 
