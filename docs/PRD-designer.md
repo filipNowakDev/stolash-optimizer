@@ -595,3 +595,5 @@ A drawer behind a door stands back from the front of the box, whole, with its in
 All printed sheets and tables are A4 portrait. An assembly sheet puts the side view beside the front view, or under it where both can then be drawn larger.
 
 On an element sheet, positions past the middle of the part are dimensioned from the right edge, with a second 0 at the lower right corner; a height at which all holes are on that side is written on the right. The hole table still counts from the lower left corner.
+
+Positions on an element sheet are running dimensions: a line from a ring at the 0 they are measured from, with an arrow at each position pointing away from it.

@@ -70,6 +70,27 @@ function Milled({ area, x, y }: Omit<Scale, 'mm'> & { area: NonNullable<Element[
   );
 }
 
+/**
+ * A running dimension: from a ring at the 0 it is measured from, with an arrow
+ * at each position pointing away from that 0.
+ */
+function Running({ from, to, at, up }: { from: number; to: number[]; at: number; up?: boolean }) {
+  if (to.length === 0) return null;
+  const point = (along: number) => (up ? `${at} ${along}` : `${along} ${at}`);
+  const end = to.reduce((far, p) => (Math.abs(p - from) > Math.abs(far - from) ? p : far), from);
+  return (
+    <g>
+      <path d={`M${point(from)}L${point(end)}`} {...THIN} />
+      <circle cx={up ? at : from} cy={up ? from : at} r={0.7} {...THIN} fill="#fff" />
+      {to.map((tip) => {
+        const back = tip - Math.sign(tip - from) * 1.5;
+        const wing = (side: number) => (up ? `${at + side} ${back}` : `${back} ${at + side}`);
+        return <path key={tip} d={`M${point(tip)}L${wing(0.55)}L${wing(-0.55)}Z`} fill="#000" />;
+      })}
+    </g>
+  );
+}
+
 interface Props {
   locale: Locale;
   element: Element;
@@ -289,15 +310,19 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
         />
 
         {(fromLeft.length > 0 || upLeft.length > 0) && (
-          <text x={x(0) - 1.5} y={bottom + 3.5} textAnchor="end" fontWeight="bold">
+          <text x={x(0) - 3} y={bottom + 4.2} textAnchor="end" fontWeight="bold">
             0
           </text>
         )}
         {(fromRight.length > 0 || upRight.length > 0) && (
-          <text x={x(wide) + 1.5} y={bottom + 3.5} fontWeight="bold">
+          <text x={x(wide) + 3} y={bottom + 4.2} fontWeight="bold">
             0
           </text>
         )}
+        <Running from={x(0)} to={fromLeft.map(x)} at={bottom + 2} />
+        <Running from={x(wide)} to={fromRight.map(x)} at={bottom + 2} />
+        <Running up from={bottom} to={upLeft.map(y)} at={x(0) - 2} />
+        <Running up from={bottom} to={upRight.map(y)} at={x(wide) + 2} />
         {[
           ...fromLeft.map((value, i) => ({ value, label: leftLabels[i]!, text: mm(value) })),
           ...fromRight.map((value, i) => ({ value, label: rightLabels[i]!, text: mm(wide - value) })),

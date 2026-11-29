@@ -788,7 +788,7 @@ export const en = {
   'defaults.factory': 'Restore factory defaults',
   'defaults.confirm': 'Replace your default settings with the factory ones?',
   'defaults.close': 'Close',
-  'drawings.guides': 'Grey lines lead from each dimension to the holes it places.',
+  'drawings.guides': 'Grey lines lead from a dimension to its holes. Arrows point away from the 0 measured from.',
   'drawings.stretched': 'not to scale: width drawn larger',
   'drawings.holes': 'Holes',
   'drawings.groove.first': 'first groove {mm} mm in',

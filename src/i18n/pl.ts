@@ -790,7 +790,7 @@ export const pl: Record<MessageId, string> = {
   'defaults.factory': 'Przywróć fabryczne',
   'defaults.confirm': 'Zastąpić własne ustawienia domyślne fabrycznymi?',
   'defaults.close': 'Zamknij',
-  'drawings.guides': 'Szare linie prowadzą od wymiaru do otworów, których dotyczy.',
+  'drawings.guides': 'Szare linie prowadzą od wymiaru do otworów. Strzałki: kierunek mierzenia od 0.',
   'drawings.stretched': 'nie w skali: szerokość powiększona',
   'drawings.holes': 'Otwory',
   'drawings.groove.first': 'pierwszy frez {mm} mm od brzegu',
