@@ -909,6 +909,40 @@ describe('changing the material of listed elements', () => {
     expect(notice().textContent).toBe('');
   });
 
+  it('shows and prints for the wholesaler only what they cut and band', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.settings,
+      JSON.stringify({ ...FACTORY_SETTINGS, algorithm: 'optimized' }),
+    );
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: {
+        value:
+          'name;material;length;width;quantity;left;right;top;bottom\nShelf;Oak;700;300;2;PCV;;;\nDoor;Oak;600;400;1;PCV;PCV;PCV;PCV\n',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate cut lists' }));
+    const sheet = () => screen.getByTestId('print-sheet');
+    expect(sheet().textContent).toContain('Shelf');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'For the wholesaler' }));
+    const view = within(screen.getByTestId('results-panel')).getByTestId('wholesaler');
+    expect(within(view).getByRole('region', { name: 'Strips to cut and band' })).toBeTruthy();
+    expect(within(view).getByRole('region', { name: 'Elements to cut to size and band' })).toBeTruthy();
+    // The door comes cut; the shelves are only a strip, with none of them drawn.
+    expect(view.textContent).toContain('Door');
+    expect(view.textContent).not.toContain('Shelf');
+    expect(view.querySelector('.own-cut')).toBeNull();
+
+    // The view sets the print mode, which swaps every page.
+    expect((screen.getByRole('radio', { name: 'Print for the wholesaler' }) as HTMLInputElement).checked).toBe(true);
+    expect(sheet().textContent).toContain('Order for the wholesaler');
+    expect(sheet().textContent).not.toContain('Shelf');
+    fireEvent.click(screen.getByRole('radio', { name: 'Print for me' }));
+    expect(sheet().textContent).toContain('Shelf');
+  });
+
   it('changes one element, or all of a material', () => {
     render(<App store={new LocalStore(localStorage)} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {

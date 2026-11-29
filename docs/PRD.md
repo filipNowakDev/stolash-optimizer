@@ -694,3 +694,7 @@ Adding to and removing from the job is confirmed by a message at the top of the 
 While lists are being worked out the Generate button turns into a spinner with the words for it, repeated in a floating sign, and cannot be pressed again.
 
 The strip order is one table, under headings: banded on one side, banded on two sides, without banding; within each by material, thickness and width. The report lists each board type's strips in the same order. There is no separate tab, print section or export of unbanded parts.
+
+### For the wholesaler
+
+A results tab and a print mode show only the wholesaler's part: the strip order table, the table of elements cut to size, the boards wanted whole, and maps of the boards they cut, showing each strip and element with its size and banded edges. The parts inside the strips, the shop's cuts, banding that follows the shop's cuts and the boards bought whole are not drawn. Opening the tab selects the print mode.

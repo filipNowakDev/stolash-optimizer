@@ -14,10 +14,11 @@ import { PrintPanel, PrintSheet, PRINT_SECTIONS, type PrintSection } from './Pri
 import { StripView } from './StripView';
 import { Tabs } from './Tabs';
 import { WhoDoesWhat } from './WhoDoesWhat';
+import { WholesalerSheet } from './Wholesaler';
 import { buildTable, type TableId } from './tables';
 
-type Tab = TableId | 'map' | 'strips' | 'report';
-const TABS: Tab[] = ['order', 'finished', 'map', 'strips', 'report'];
+type Tab = TableId | 'map' | 'strips' | 'report' | 'wholesaler';
+const TABS: Tab[] = ['order', 'finished', 'map', 'strips', 'report', 'wholesaler'];
 
 interface Props {
   locale: Locale;
@@ -32,6 +33,7 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
   const [tab, setTab] = useState<Tab>('order');
   const [printed, setPrinted] = useState<PrintSection[]>([...PRINT_SECTIONS]);
   const [mono, setMono] = useState(false);
+  const [forWholesaler, setForWholesaler] = useState(false);
   /** Board types bought whole and cut in the shop. */
   const [selfCut, setSelfCut] = useState<string[]>([]);
   const types = boardTypes(result);
@@ -51,6 +53,15 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
 
   const who = () => (
     <WhoDoesWhat locale={locale} settings={settings} result={ordered} types={types} selfCut={selfCut} />
+  );
+  const wholesaler = () => (
+    <WholesalerSheet
+      locale={locale}
+      settings={settings}
+      result={ordered}
+      types={types}
+      selfCut={selfCut}
+    />
   );
   const sections = reportSections(locale, settings, types, selfCut);
   const report = (copyable?: boolean) => (
@@ -252,12 +263,18 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
           onChange={setPrinted}
           mono={mono}
           onMonoChange={setMono}
+          wholesaler={forWholesaler}
+          onWholesalerChange={setForWholesaler}
         />
 
         <Tabs
           testId="results-panel"
           active={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            setTab(next);
+            // Printing from the wholesaler's view prints the wholesaler's pages.
+            setForWholesaler(next === 'wholesaler');
+          }}
           tabs={TABS.map((id) => ({
             id,
             label: t(locale, `tab.${id}`),
@@ -271,6 +288,8 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
                 strips()
               ) : id === 'report' ? (
                 report(true)
+              ) : id === 'wholesaler' ? (
+                wholesaler()
               ) : (
                 <TableTab key={id} id={id} locale={locale} settings={settings} result={ordered} />
               ),
@@ -288,6 +307,7 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
         who={who}
         boards={boards}
         strips={strips}
+        wholesaler={forWholesaler ? wholesaler() : null}
       />
     </>
   );

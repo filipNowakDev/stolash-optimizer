@@ -846,6 +846,17 @@ export const en = {
   'group.banded1': 'Strips banded on one side',
   'group.banded2': 'Strips banded on two sides',
   'group.banded0': 'Strips without banding',
+  'tab.wholesaler': 'For the wholesaler',
+  'print.forShop': 'Print for me',
+  'print.forWholesaler': 'Print for the wholesaler',
+  'wholesaler.title': 'Order for the wholesaler',
+  'wholesaler.strips': 'Strips to cut and band',
+  'wholesaler.elements': 'Elements to cut to size and band',
+  'wholesaler.whole': 'Whole boards, uncut',
+  'wholesaler.cuts': 'Cuts',
+  'wholesaler.strip': 'strip',
+  'wholesaler.double': 'double strip',
+  'wholesaler.rest': 'Remainder',
 };
 
 export type MessageId = keyof typeof en;

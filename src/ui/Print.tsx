@@ -23,21 +23,40 @@ export function PrintPanel({
   onChange,
   mono,
   onMonoChange,
+  wholesaler,
+  onWholesalerChange,
 }: {
   locale: Locale;
   selected: PrintSection[];
   onChange: (selected: PrintSection[]) => void;
   mono: boolean;
   onMonoChange: (mono: boolean) => void;
+  /** Print the wholesaler's pages instead of the shop's. */
+  wholesaler: boolean;
+  onWholesalerChange: (wholesaler: boolean) => void;
 }) {
   return (
     <fieldset className="flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 p-3">
       <legend className="sr-only">{t(locale, 'print.title')}</legend>
+      <div className="flex w-full flex-wrap gap-4 font-medium">
+        {([false, true] as const).map((value) => (
+          <label key={String(value)} className="check">
+            <input
+              type="radio"
+              name="print-for"
+              checked={wholesaler === value}
+              onChange={() => onWholesalerChange(value)}
+            />
+            {t(locale, value ? 'print.forWholesaler' : 'print.forShop')}
+          </label>
+        ))}
+      </div>
       {PRINT_SECTIONS.map((id) => (
         <label key={id} className="check">
           <input
             type="checkbox"
             checked={selected.includes(id)}
+            disabled={wholesaler}
             onChange={(event) =>
               onChange(
                 PRINT_SECTIONS.filter((s) =>
@@ -60,7 +79,7 @@ export function PrintPanel({
       <button
         type="button"
         className="btn btn-primary ml-auto"
-        disabled={selected.length === 0}
+        disabled={!wholesaler && selected.length === 0}
         onClick={() => window.print()}
       >
         {t(locale, 'action.print')}
@@ -80,6 +99,7 @@ export function PrintSheet({
   boards,
   strips,
   report,
+  wholesaler,
 }: {
   locale: Locale;
   settings: Settings;
@@ -90,6 +110,8 @@ export function PrintSheet({
   boards: (heading: ReactNode) => ReactNode;
   strips: (heading: ReactNode) => ReactNode;
   report: () => ReactNode;
+  /** When given, this is printed and none of the sections. */
+  wholesaler: ReactNode | null;
 }) {
   return (
     <div
@@ -97,7 +119,8 @@ export function PrintSheet({
       aria-hidden="true"
       data-testid="print-sheet"
     >
-      {selected.map((id) => {
+      {wholesaler}
+      {(wholesaler ? [] : selected).map((id) => {
         const heading = <h2 className="text-lg font-semibold">{t(locale, LABELS[id])}</h2>;
         // Drawing sections span pages; they keep their heading with the first drawing.
         if (id === 'boards' || id === 'strips') {
