@@ -220,6 +220,12 @@ function around(feet: Foot[], plinth: Plinth): Piece[] {
 /** A point of the composition as a group turned by `angle` sees it. */
 const seenAt = (point: Vector, angle: number) => turn(point, -angle);
 
+/** The finish the plinth takes: that of the first box it covers which has one. */
+export const plinthFinish = (resolved: ResolvedBox[]) => {
+  const front = onLegs(resolved).find((r) => r.box.finish?.front)?.box.finish?.front;
+  return front ? { front: { ...front, pattern: 'smooth' as const } } : undefined;
+};
+
 /** The outline's pieces, by the angle of the group they go round. */
 function piecesOf(plinth: Plinth, resolved: ResolvedBox[]): Map<number, Piece[]> {
   if (plinth.sides.length === 0) return new Map();

@@ -486,3 +486,7 @@ Shelves one over another in a space, and drawers in a compartment, behave alike 
 - Deleting a shelf joins the spaces round it. Setting the number of shelves or drawers starts again with equal ones.
 - A typed height of a drawer is cleared by emptying its field. Shelf heights have no such reset other than setting the number again or splitting afresh.
 - Boxes saved before this keep scaling as they did until their shelves or drawers are set again.
+
+### Materials and finish
+
+Chosen per box in its settings, for body and fronts separately: a decor (presets or own name and colour), the board (laminated chipboard, blockboard, MDF), whether it has a grain direction, and for fronts that are not chipboard a milled pattern (frame, ribbed, horizontal lines). The part list names the material by board and decor and marks milled fronts in the part name; lacquered MDF fronts get no edge banding (an assumption). Drawings and the 3D view use the colour; patterns are drawn as lines on doors, drawer fronts and fixed fronts, for the picture only: no milling dimensions are produced. The composition's plinth takes the fronts' board of the first box on legs that has one. The back is not chosen here.

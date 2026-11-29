@@ -28,6 +28,7 @@ function seenFromFront(boards: Board[], position: Vector, frame: Frame | undefin
       role: board.role,
       material: board.material,
       hardware: board.hardware,
+      colour: board.colour,
       x: x[0] - position.x,
       y: y[0] - position.y,
       width: x[1] - x[0],
@@ -178,7 +179,11 @@ export function Elevation(props: Props) {
                   y={-at.y - b.y - b.height}
                   width={b.width}
                   height={b.height}
-                  fill={b.role === 'leg' ? '#9ca3af' : b.material === 'front' ? '#e7e0cd' : '#d9b98c'}
+                  fill={
+                    b.role === 'leg'
+                      ? '#9ca3af'
+                      : (b.colour ?? (b.material === 'front' ? '#e7e0cd' : '#d9b98c'))
+                  }
                   fillOpacity={b.material === 'front' ? 0.9 : 0.55}
                   stroke="#8b7355"
                   vectorEffect="non-scaling-stroke"

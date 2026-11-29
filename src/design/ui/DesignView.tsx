@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
+import { paint } from '../core/finish';
+import { FinishSettings } from './FinishSettings';
 import type { Part } from '../../core/types';
 import { t, type Locale, type MessageId } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
@@ -60,7 +62,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   // A carcass field holding text that is not a number blocks the cut lists too.
   const unread = !!carcass && Object.values(drafts).some((text) => parseInput(text) === null);
   const valid = (custom ? custom.errors.length === 0 : !!carcass?.boards) && !unread;
-  const names = namesFor(locale, box.name);
+  const names = namesFor(locale, box.name, box.finish);
   const parts = toParts(boards, names);
   const selectedKey = (
     (selectedRow !== null && parts[selectedRow]?.boardIds) ||
@@ -78,13 +80,13 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   );
   const shown = useMemo(
     () =>
-      [...boards, ...legs]
+      paint([...boards, ...legs], box.finish)
         // A blind front is fixed: it stays when the doors are out of the way.
         .filter((board) => !(hideFronts && board.material === 'front' && board.role !== 'blind'))
         .map((board) =>
           board.role === 'door' ? { ...board, hinge: hingeOf(board, boxWidth) } : board,
         ),
-    [boards, legs, hideFronts, boxWidth],
+    [boards, legs, hideFronts, boxWidth, box.finish],
   );
 
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
@@ -197,6 +199,15 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
               <BackSettings key={`back:${box.id}`} locale={locale} box={box} onChange={edit} />
             </>
           )}
+          <FinishSettings
+            key={`finish:${box.id}`}
+            locale={locale}
+            finish={box.finish}
+            onChange={(finish) => {
+              const { finish: _, ...plain } = box;
+              edit(finish ? { ...plain, finish } : plain);
+            }}
+          />
         </section>
         {box.template === 'custom' && (
           <section className="card" aria-label={t(locale, 'panel.elements')}>

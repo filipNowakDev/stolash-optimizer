@@ -3,7 +3,7 @@ import type { Part } from '../../core/types';
 import { t, type Locale } from '../../i18n';
 import { buildBox, type Box } from '../core/box';
 import { resolve, type Composition } from '../core/composition';
-import { plinthBoards } from '../core/plinth';
+import { plinthBoards, plinthFinish } from '../core/plinth';
 import { grainLocks, toParts } from '../core/toParts';
 import { namesFor } from './names';
 
@@ -21,7 +21,7 @@ const plain = (parts: ReturnType<typeof toParts>): Part[] =>
   parts.map(({ boardIds: _, shape: __, ...part }) => part);
 
 export function boxBatch(locale: Locale, box: Box): Batch {
-  const words = namesFor(locale, box.name);
+  const words = namesFor(locale, box.name, box.finish);
   const built = buildBox(box);
   return {
     id: `design:${box.id}`,
@@ -39,12 +39,16 @@ export const compositionName = (locale: Locale, composition: Composition, index:
 export function compositionBatch(locale: Locale, composition: Composition, name: string): Batch {
   const resolved = resolve(composition);
   const groups = resolved.map((r, i) => {
-    const words = namesFor(locale, r.box.name.trim() || t(locale, 'compose.box', { n: i + 1 }));
+    const words = namesFor(
+      locale,
+      r.box.name.trim() || t(locale, 'compose.box', { n: i + 1 }),
+      r.box.finish,
+    );
     return { words, parts: toParts(r.boards, words) };
   });
   const plinth = plinthBoards(composition, resolved);
   if (plinth.length > 0) {
-    const words = namesFor(locale, composition.name);
+    const words = namesFor(locale, composition.name, plinthFinish(resolved));
     groups.push({ words, parts: toParts(plinth, words) });
   }
   return {

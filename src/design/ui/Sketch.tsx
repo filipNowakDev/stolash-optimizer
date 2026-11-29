@@ -433,7 +433,17 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
             data-testid={`sketch-${board.id}`}
             aria-label={labels.get(board.id)}
             points={shape(board)}
-            fill={board.id === selected ? '#c7d2fe' : board.hardware ? '#9ca3af' : '#e7d3b1'}
+            fill={
+              board.id === selected
+                ? '#c7d2fe'
+                : board.hardware
+                  ? '#9ca3af'
+                  : ((board.material === 'front'
+                      ? box.finish?.front?.colour
+                      : board.material === 'carcass'
+                        ? box.finish?.body?.colour
+                        : undefined) ?? '#e7d3b1')
+            }
             // A board seen face on is see-through, so that what is behind still shows.
             fillOpacity={board.thicknessAxis === depth ? 0.35 : 0.9}
             stroke={board.id === selected ? '#4f46e5' : '#6b5636'}

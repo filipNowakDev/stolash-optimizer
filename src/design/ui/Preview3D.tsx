@@ -85,6 +85,33 @@ function drawerPull(boards: Board[]) {
   return new Map([...depths].map(([drawer, [rear, front]]) => [drawer, (front - rear) * 0.7]));
 }
 
+/** The milled lines on the face of a front, as pairs of points. */
+function milling({ pattern, position: p, size: s }: Board) {
+  const z = p.z + s.z + 0.6;
+  const points: THREE.Vector3[] = [];
+  const line = (x0: number, y0: number, x1: number, y1: number) =>
+    points.push(new THREE.Vector3(x0, y0, z), new THREE.Vector3(x1, y1, z));
+  const rectangle = (inset: number) => {
+    const [x0, x1] = [p.x + inset, p.x + s.x - inset];
+    const [y0, y1] = [p.y + inset, p.y + s.y - inset];
+    line(x0, y0, x1, y0);
+    line(x1, y0, x1, y1);
+    line(x1, y1, x0, y1);
+    line(x0, y1, x0, y0);
+  };
+  if (pattern === 'frame') {
+    // Narrower where the front is too small for a full frame.
+    const inset = Math.min(70, Math.min(s.x, s.y) / 4);
+    rectangle(inset);
+    rectangle(inset + 8);
+  }
+  if (pattern === 'ribbed')
+    for (let x = p.x + 30; x < p.x + s.x - 10; x += 30) line(x, p.y, x, p.y + s.y);
+  if (pattern === 'lines')
+    for (let y = p.y + 100; y < p.y + s.y - 20; y += 100) line(p.x, y, p.x + s.x, y);
+  return points;
+}
+
 interface Stage {
   group: THREE.Group;
   camera: THREE.PerspectiveCamera;
@@ -177,25 +204,34 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
             p.y + s.y / 2,
             p.z + s.z / 2,
           );
-      if (board.tilt) tilt(geometry, board);
-      if (open && board.role === 'door' && board.hinge) swing(geometry, board);
-      if (open && board.drawer) geometry.translate(0, 0, pull.get(board.drawer)!);
-      // Last, so that doors and drawers open the way the box faces.
-      if (board.frame) {
-        const { angle, offset } = board.frame;
-        geometry.rotateY(THREE.MathUtils.degToRad(angle)).translate(offset.x, offset.y, offset.z);
-      }
+      /** Puts something drawn on the board where the board goes. */
+      const move = (shape: THREE.BufferGeometry) => {
+        if (board.tilt) tilt(shape, board);
+        if (open && board.role === 'door' && board.hinge) swing(shape, board);
+        if (open && board.drawer) shape.translate(0, 0, pull.get(board.drawer)!);
+        // Last, so that doors and drawers open the way the box faces.
+        if (board.frame) {
+          const { angle, offset } = board.frame;
+          shape.rotateY(THREE.MathUtils.degToRad(angle)).translate(offset.x, offset.y, offset.z);
+        }
+      };
+      move(geometry);
       const color = selected.includes(board.id)
         ? SELECTED
         : board.hardware
           ? METAL
-          : COLORS[board.material];
+          : (board.colour ?? COLORS[board.material]);
       const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
       const outline = new THREE.LineSegments(
         new THREE.EdgesGeometry(geometry),
         new THREE.LineBasicMaterial({ color: 0x4a3b28 }),
       );
       mesh.add(outline);
+      if (board.pattern) {
+        const lines = new THREE.BufferGeometry().setFromPoints(milling(board));
+        move(lines);
+        mesh.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: 0x6b6258 })));
+      }
       current.group.add(mesh);
     }
     current.render();

@@ -2,6 +2,7 @@
 //
 // A composition holds its own copies of boxes. A box stands free or is attached
 // to a face of another, and then follows it when sizes change.
+import { paint } from './finish';
 import type { Box } from './box';
 import { buildBox } from './box';
 import { corners, normalAngle, plansOverlap, standing, toWorld, type Frame } from './frame';
@@ -153,7 +154,9 @@ export function resolve(composition: Composition): ResolvedBox[] {
     const result = built.get(placed.id)!;
     const { W, legs } = box.params;
     const depth = reach(placed.id);
-    const stands = result.boards ? [...result.boards, ...legsOf(box.params)] : [];
+    const stands = result.boards
+      ? paint([...result.boards, ...legsOf(box.params)], box.finish)
+      : [];
     const at = position(placed, new Set([placed.id]));
     const turned = placed.angle ? standing(W, depth, placed.angle, at).frame : undefined;
     return {

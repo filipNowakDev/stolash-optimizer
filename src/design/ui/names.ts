@@ -1,13 +1,25 @@
 // Words the core needs to name parts and hardware, in the interface language.
+import { patternOf, type Finish, type Surface } from '../core/finish';
 import { t, type Locale, type MessageId } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import type { Board } from '../core/cabinet';
 import { doorsOverInner } from '../core/openings';
 import type { Names } from '../core/toParts';
 
-export const namesFor = (locale: Locale, boxName: string): Names => {
+export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Names => {
   const name = (id: MessageId) => t(locale, id);
+  /** A chosen board is named by what is ordered; an open choice by its use. */
+  const board = (surface: Surface | undefined, use: string) =>
+    surface ? `${name(`finish.kind.${surface.kind}`)} ${surface.decor.trim()}`.trim() : use;
+  const pattern = patternOf(finish?.front);
   return {
+    ...(pattern !== 'smooth' && { pattern: name(`finish.mark.${pattern}`) }),
+    // Lacquered MDF fronts are finished all round, without banding.
+    ...(finish?.front?.kind === 'mdf' && { unbanded: ['front' as const] }),
+    grain: {
+      ...(finish?.body && { carcass: finish.body.grain }),
+      ...(finish?.front && { front: finish.front.grain }),
+    },
     prefix: boxName.trim() && `${boxName.trim()} – `,
     shaped: name('shape.mark'),
     roles: {
@@ -29,8 +41,8 @@ export const namesFor = (locale: Locale, boxName: string): Names => {
       plinth: name('design.role.plinth'),
     },
     materials: {
-      carcass: name('design.material.carcass'),
-      front: name('design.material.front'),
+      carcass: board(finish?.body, name('design.material.carcass')),
+      front: board(finish?.front, name('design.material.front')),
       back: name('design.material.back'),
     },
   };

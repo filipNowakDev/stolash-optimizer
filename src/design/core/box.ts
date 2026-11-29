@@ -1,4 +1,5 @@
 // A saved box (docs/PRD-designer.md section 8). Pure.
+import type { Finish } from './finish';
 import { buildCabinet, FACTORY_CABINET, type Board, type CarcassParams } from './cabinet';
 import { buildCustom, carcassBoards, type CustomBoard, type CustomParams } from './custom';
 
@@ -7,6 +8,8 @@ interface Common {
   id: string;
   /** Prefixes the part names. Needed to save. */
   name: string;
+  /** What it is made of; absent, not decided. */
+  finish?: Finish;
 }
 
 export interface CarcassBox extends Common {

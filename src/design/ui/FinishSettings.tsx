@@ -1,0 +1,138 @@
+// What the body and the fronts of a box are made of.
+import { t, type Locale } from '../../i18n';
+import {
+  DECORS,
+  KINDS,
+  PATTERNS,
+  type Finish,
+  type FrontSurface,
+  type Kind,
+  type Pattern,
+  type Surface,
+} from '../core/finish';
+
+interface Props {
+  locale: Locale;
+  finish: Finish | undefined;
+  onChange: (finish: Finish | undefined) => void;
+}
+
+export function FinishSettings({ locale, finish, onChange }: Props) {
+  const set = (slot: keyof Finish, surface: Surface | FrontSurface | undefined) => {
+    const next = { ...finish, [slot]: surface };
+    if (!surface) delete next[slot];
+    onChange(Object.keys(next).length > 0 ? next : undefined);
+  };
+
+  const fields = (slot: keyof Finish) => {
+    const surface = finish?.[slot];
+    const name = t(locale, `finish.${slot}`);
+    const label = (key: 'decor' | 'kind' | 'name' | 'colour' | 'pattern') =>
+      `${name}: ${t(locale, `finish.${key}`)}`;
+    const change = (part: Partial<FrontSurface>) => set(slot, { ...surface!, ...part });
+    const preset = DECORS.find(
+      (d) => d.colour === surface?.colour && t(locale, `decor.${d.id}`) === surface.decor,
+    );
+    return (
+      <fieldset key={slot} className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-semibold">{name}</legend>
+        <select
+          className="input w-full"
+          aria-label={label('decor')}
+          value={surface ? (preset?.id ?? 'own') : ''}
+          onChange={(event) => {
+            const decor = DECORS.find((d) => d.id === event.target.value);
+            if (event.target.value === '') return set(slot, undefined);
+            const next: Surface = {
+              kind: surface?.kind ?? 'chipboard',
+              decor: decor ? t(locale, `decor.${decor.id}`) : (surface?.decor ?? ''),
+              colour: decor?.colour ?? surface?.colour ?? '#cccccc',
+              grain: decor?.grain ?? surface?.grain ?? false,
+            };
+            set(
+              slot,
+              slot === 'front'
+                ? { ...next, pattern: finish?.front?.pattern ?? 'smooth' }
+                : next,
+            );
+          }}
+        >
+          <option value="">{t(locale, 'finish.unset')}</option>
+          {DECORS.map((d) => (
+            <option key={d.id} value={d.id}>
+              {t(locale, `decor.${d.id}`)}
+            </option>
+          ))}
+          <option value="own">{t(locale, 'finish.own')}</option>
+        </select>
+        {surface && (
+          <>
+            <select
+              className="input w-full"
+              aria-label={label('kind')}
+              value={surface.kind}
+              onChange={(event) => change({ kind: event.target.value as Kind })}
+            >
+              {KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t(locale, `finish.kind.${kind}`)}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center gap-2">
+              <input
+                className="input min-w-0 flex-1"
+                aria-label={label('name')}
+                placeholder={t(locale, 'finish.name')}
+                value={surface.decor}
+                onChange={(event) => change({ decor: event.target.value })}
+              />
+              <input
+                type="color"
+                className="h-9 w-12 cursor-pointer rounded border border-slate-300"
+                aria-label={label('colour')}
+                value={surface.colour}
+                onChange={(event) => change({ colour: event.target.value })}
+              />
+            </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={surface.grain}
+                onChange={(event) => change({ grain: event.target.checked })}
+              />
+              {t(locale, 'finish.grain')}
+            </label>
+            {slot === 'front' && surface.kind !== 'chipboard' && (
+              <label className="field">
+                {t(locale, 'finish.pattern')}
+                <select
+                  className="input w-full"
+                  aria-label={label('pattern')}
+                  value={(surface as FrontSurface).pattern}
+                  onChange={(event) => change({ pattern: event.target.value as Pattern })}
+                >
+                  {PATTERNS.map((pattern) => (
+                    <option key={pattern} value={pattern}>
+                      {t(locale, `finish.pattern.${pattern}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
+        )}
+      </fieldset>
+    );
+  };
+
+  return (
+    <details open={!!finish}>
+      <summary className="cursor-pointer text-sm font-semibold">{t(locale, 'finish.title')}</summary>
+      <div className="mt-2 flex flex-col gap-4">
+        {fields('body')}
+        {fields('front')}
+      </div>
+    </details>
+  );
+}

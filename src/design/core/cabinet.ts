@@ -8,6 +8,7 @@ export type BoardRole = 'side' | 'top' | 'bottom' | 'rail' | 'shelf' | 'back' | 
   | 'drawerFront' | 'drawerSide' | 'drawerEnd' | 'drawerBottom' | 'drawerBack' | 'leg' | 'plinth';
 export type MaterialSlot = 'carcass' | 'front' | 'back';
 
+import type { Pattern } from './finish';
 import type { Frame } from './frame';
 import type { Tilt } from './rotate';
 import type { Point } from './shape';
@@ -24,6 +25,10 @@ export interface Board {
   size: Vector;
   thicknessAxis: Axis;
   grainAxis: Axis;
+  /** To draw it with; absent, its material slot says. */
+  colour?: string;
+  /** Milled into its face. */
+  pattern?: Pattern;
   /** Narrow faces only. */
   banded: Face[];
   /** Set when the board is not a rectangle: its points, in box coordinates. */

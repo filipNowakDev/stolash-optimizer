@@ -19,7 +19,8 @@ import {
   setAngle,
   type Composition,
 } from '../core/composition';
-import { plinthBoards, tuckLegs } from '../core/plinth';
+import { paint } from '../core/finish';
+import { plinthBoards, plinthFinish, tuckLegs } from '../core/plinth';
 import { grainLocks, toParts } from '../core/toParts';
 import { AddBoxDialog } from './AddBoxDialog';
 import { Elevation } from './Elevation';
@@ -73,9 +74,9 @@ export function CompositionView(props: Props) {
             .map((b) => (b.role === 'door' ? { ...b, hinge: hingeOf(b, r.size.x) } : b)),
         })),
       ),
-      ...plinth,
+      ...paint(plinth, plinthFinish(resolved)),
     ],
-    [drawn, hideFronts, plinth],
+    [drawn, hideFronts, plinth, resolved],
   );
   const highlighted = useMemo(
     () => (selected ? shown.filter((b) => b.id.startsWith(`${selected}:`)).map((b) => b.id) : []),
@@ -83,12 +84,12 @@ export function CompositionView(props: Props) {
   );
 
   const perBox = resolved.map((r) => {
-    const words = namesFor(locale, names.get(r.placed.id)!);
+    const words = namesFor(locale, names.get(r.placed.id)!, r.box.finish);
     return { words, parts: toParts(r.boards, words) };
   });
   // The plinth belongs to the composition, not to any one box.
   if (plinth.length > 0) {
-    const words = namesFor(locale, composition.name);
+    const words = namesFor(locale, composition.name, plinthFinish(resolved));
     perBox.push({ words, parts: toParts(plinth, words) });
   }
   const parts = perBox.flatMap((b) => b.parts);

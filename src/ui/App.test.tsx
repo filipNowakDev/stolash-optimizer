@@ -597,6 +597,19 @@ describe('Design view', () => {
       expect(screen.getAllByRole('cell', { name: width }).length).toBeGreaterThan(0);
   });
 
+  it('chooses what the body and fronts are made of', () => {
+    open();
+    click('New cabinet to divide');
+    const pick = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    pick('Body: decor', 'white');
+    pick('Fronts: decor', 'sonoma');
+    pick('Fronts: board', 'blockboard');
+    pick('Fronts: Milled pattern', 'frame');
+    expect(screen.getByRole('combobox', { name: 'Fronts: Milled pattern' })).toBeTruthy();
+    expect(screen.getAllByRole('cell', { name: 'Laminated chipboard White' }).length).toBeGreaterThan(0);
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

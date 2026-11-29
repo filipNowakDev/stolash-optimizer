@@ -1,4 +1,5 @@
 // Board to part (docs/PRD-designer.md section 5). Pure.
+import { isFace } from './finish';
 import { round } from '../../core/numbers';
 import type { Edge, Edges, Part } from '../../core/types';
 import { HAS_GRAIN, type Axis, type Board, type BoardRole, type Face, type MaterialSlot } from './cabinet';
@@ -10,6 +11,12 @@ export interface Names {
   shaped?: string;
   roles: Record<BoardRole, string>;
   materials: Record<MaterialSlot, string>;
+  /** Added to the names of fronts that are milled. */
+  pattern?: string;
+  /** Materials that take no edge banding, as lacquered MDF. */
+  unbanded?: MaterialSlot[];
+  /** Where a chosen decor says otherwise than the slot. */
+  grain?: Partial<Record<MaterialSlot, boolean>>;
 }
 
 export interface DesignedPart extends Part {
@@ -40,10 +47,14 @@ function toPart(board: Board, names: Names): Part {
   const edges: Edges = {};
   for (const [edge, face] of faces) {
     // null: the workshop's edge label and thickness apply.
-    if (board.banded.includes(face)) edges[edge] = { label: null, thickness: null };
+    if (board.banded.includes(face) && !names.unbanded?.includes(board.material))
+      edges[edge] = { label: null, thickness: null };
   }
   return {
-    name: (names.prefix ?? '') + (board.name?.trim() || names.roles[board.role]),
+    name:
+      (names.prefix ?? '') +
+      (board.name?.trim() || names.roles[board.role]) +
+      (names.pattern && isFace(board) ? ` (${names.pattern})` : ''),
     material: names.materials[board.material],
     thickness: board.size[board.thicknessAxis],
     length: round(board.size[board.grainAxis], DECIMALS),
@@ -91,5 +102,8 @@ export function toParts(boards: Board[], names: Names): DesignedPart[] {
 
 export const grainLocks = (names: Names): Record<string, boolean> =>
   Object.fromEntries(
-    (Object.keys(HAS_GRAIN) as MaterialSlot[]).map((slot) => [names.materials[slot], HAS_GRAIN[slot]]),
+    (Object.keys(HAS_GRAIN) as MaterialSlot[]).map((slot) => [
+      names.materials[slot],
+      names.grain?.[slot] ?? HAS_GRAIN[slot],
+    ]),
   );
