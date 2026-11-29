@@ -886,6 +886,11 @@ export const en = {
   'hw.pins': 'shelf support',
   'drawings.ticked': 'Drawings for the ticked',
   'drawings.shopping': 'To buy, all together',
+  'hw.group.drawers': 'Drawers',
+  'hw.group.hinges': 'Hinges',
+  'hw.group.handles': 'Handles and TIP-ON',
+  'hw.group.legs': 'Legs',
+  'hw.group.fixings': 'Fixings',
 };
 
 export type MessageId = keyof typeof en;

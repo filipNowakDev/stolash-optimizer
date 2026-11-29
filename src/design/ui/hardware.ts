@@ -4,18 +4,26 @@ import type { Board } from '../core/cabinet';
 import { drill, type Joint } from '../core/drilling';
 import { fixings } from '../core/elements';
 import { doorsOverInner } from '../core/openings';
-import { hardwareLines } from './names';
+import { HARDWARE_GROUPS, hardwareItems, type HardwareGroup } from './names';
 
 export interface HardwareRow {
   name: string;
   quantity: number;
+  group: HardwareGroup;
 }
 
-/** Rows of one name made one. */
+/** Rows of one name made one, kind by kind and by name within it. */
 export function mergeRows(rows: HardwareRow[]): HardwareRow[] {
-  const found = new Map<string, number>();
-  for (const { name, quantity } of rows) found.set(name, (found.get(name) ?? 0) + quantity);
-  return [...found].map(([name, quantity]) => ({ name, quantity }));
+  const found = new Map<string, HardwareRow>();
+  for (const row of rows) {
+    const known = found.get(row.name);
+    found.set(row.name, known ? { ...known, quantity: known.quantity + row.quantity } : row);
+  }
+  const rank = (row: HardwareRow) => HARDWARE_GROUPS.indexOf(row.group);
+  return [...found.values()].sort(
+    // By the numbers in a name as numbers, so that 128 comes before 1000.
+    (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { numeric: true }),
+  );
 }
 
 /** Hinges, door by door, by the kind each door needs. */
@@ -31,7 +39,7 @@ function hinges(locale: Locale, boards: Board[], cups: Map<string, number>): Har
           : door.handle?.type === 'tipon'
             ? 'free'
             : 'clip';
-      return { name: t(locale, `hw.hinge.${kind}`), quantity: cups.get(door.id)! };
+      return { name: t(locale, `hw.hinge.${kind}`), quantity: cups.get(door.id)!, group: 'hinges' as const };
     });
 }
 
@@ -43,7 +51,8 @@ function runners(locale: Locale, boards: Board[]): HardwareRow[] {
     if (own.some((b) => b.hardware && b.role === 'drawerSide')) return [];
     const side = own.find((b) => b.role === 'drawerSide');
     if (!side) return [];
-    return [{ name: t(locale, 'hw.runners', { mm: String(Math.round(side.size.z)) }), quantity: 1 }];
+    const name = t(locale, 'hw.runners', { mm: String(Math.round(side.size.z)) });
+    return [{ name, quantity: 1, group: 'drawers' as const }];
   });
 }
 
@@ -64,20 +73,10 @@ export function hardwareRows(
   const fixing = (id: 'confirmats' | 'dowels' | 'pins' | 'plates', quantity: number) => ({
     name: t(locale, `hw.${id}`),
     quantity,
-  });
-  // The lines counted already, but for the hinge notes, which the hinges replace.
-  const notes = new Set(
-    [t(locale, 'design.cornerHinges', { n: 0 }), t(locale, 'design.zeroHinges', { n: 0 })].map((note) =>
-      note.slice(0, note.indexOf(':')),
-    ),
-  );
-  const listed = hardwareLines(locale, boards).flatMap((line) => {
-    if ([...notes].some((note) => line.startsWith(note))) return [];
-    const [, quantity, name] = /^(\d+) × (.*)$/.exec(line)!;
-    return [{ name: name!, quantity: Number(quantity) }];
+    group: (id === 'plates' ? 'hinges' : 'fixings') as HardwareGroup,
   });
   return mergeRows([
-    ...listed,
+    ...hardwareItems(locale, boards),
     ...runners(locale, boards),
     ...hung,
     fixing('plates', count),

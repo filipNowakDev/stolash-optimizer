@@ -888,4 +888,9 @@ export const pl: Record<MessageId, string> = {
   'hw.pins': 'podpórka półki',
   'drawings.ticked': 'Rysunki zaznaczonych',
   'drawings.shopping': 'Do kupienia, razem',
+  'hw.group.drawers': 'Szuflady',
+  'hw.group.hinges': 'Zawiasy',
+  'hw.group.handles': 'Uchwyty i TIP-ON',
+  'hw.group.legs': 'Nóżki',
+  'hw.group.fixings': 'Łączniki',
 };
