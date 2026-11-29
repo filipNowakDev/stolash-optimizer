@@ -348,7 +348,9 @@ Drawers (**construction not yet confirmed by a workshop**):
 
 ### Phase 4: composition
 
-- A second screen places boxes from the library side by side and on top of each other, with snapping to faces and the floor, and exact position fields.
+- **Built.** A second screen (Composition) places boxes from the library, or new ones, side by side and on top of each other, with snapping to faces and the floor, and exact position fields. A new box is put to the right of the rest and attached there.
+- Not yet in the first version: several saved compositions (one is kept and restored), undo, links carried by library boxes, links on fields other than width, height and depth in the interface.
+- The add dialog is the first shadcn/ui component (`src/components/ui`, on `radix-ui`, with `clsx` and `tailwind-merge`).
 - **Placing copies the box.** Later changes to the library box do not reach the copy, and changes to a placed box do not reach the library.
 - A placed box can be edited with the same form as in the library. This changes that box only.
 - Overlapping boxes are marked. Rotation arrives with the room in phase 5.

@@ -1,0 +1,108 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LocalStore } from '../store/LocalStore';
+import { App } from './App';
+
+describe('Composition', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+  const select = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+  const saved = () => JSON.parse(localStorage.getItem('stolash.composition.v1')!);
+  const open = () => {
+    localStorage.setItem('stolash.locale.v1', 'en');
+    const view = render(<App store={new LocalStore(localStorage)} />);
+    click('Composition');
+    return view;
+  };
+  const add = (start: string) => {
+    click('Add a box');
+    click(start);
+  };
+
+  it('places boxes side by side, copies from the library and survives a reload', async () => {
+    const first = open();
+    click('Design');
+    type('Box name', 'Base');
+    click('Save');
+    await screen.findByText('Saved.');
+    click('Composition');
+
+    click('Add a box');
+    fireEvent.click(await screen.findByRole('button', { name: /^Base/ }));
+    add('New box');
+    expect(saved().boxes).toHaveLength(2);
+    expect(saved().boxes[1].placement).toMatchObject({ kind: 'attached', side: '+x' });
+    expect(screen.getByRole('cell', { name: 'Base – Door' })).toBeTruthy();
+    first.unmount();
+
+    open();
+    expect(screen.getByRole('button', { name: 'Base' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Box 2' })).toBeTruthy();
+  });
+
+  it('changes many boxes through one parameter', () => {
+    open();
+    add('New box');
+    add('New box');
+    click('Add a parameter');
+    const parameter = saved().parameters[0].id;
+    click('Box 1');
+    select('Depth from', parameter);
+    click('Box 2');
+    select('Depth from', parameter);
+    type('Depth: offset, mm', '-20');
+    type('Value 1, mm', '500');
+    expect(screen.getByRole('textbox', { name: 'Depth' })).toHaveProperty('value', '480');
+    click('Box 1');
+    expect(screen.getByRole('textbox', { name: 'Depth' })).toHaveProperty('value', '500');
+  });
+
+  it('snaps a dragged box on top of another', () => {
+    open();
+    add('New box');
+    add('New box');
+    const [, second] = saved().boxes;
+    const box = screen.getByTestId(`placed-${second.id}`);
+    const svg = screen.getByRole('group', { name: 'Composition from the front' });
+    // With nothing laid out, pointer pixels are millimetres; up is negative.
+    fireEvent(box, new MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }));
+    fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: -600, clientY: -718 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true, clientX: -600, clientY: -718 }));
+    expect(saved().boxes[1].placement).toMatchObject({ kind: 'attached', side: '+y' });
+  });
+
+  it('edits a placed box in the designer, and makes cut lists of all', () => {
+    open();
+    add('New box');
+    add('New box');
+    click('Box 2');
+    click('Edit design');
+    expect(screen.getByText(/editing a box of the composition/)).toBeTruthy();
+    type('Width', '400');
+    click('Back to the composition');
+    expect(saved().boxes.map((b: { box: { params: { W: number } } }) => b.box.params.W)).toEqual([
+      600, 400,
+    ]);
+    click('Make cut lists');
+    expect(screen.getAllByRole('cell', { name: /^Box 1 – / }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('cell', { name: /^Box 2 – / }).length).toBeGreaterThan(0);
+  });
+
+  it('removes a box and leaves the other where it was', () => {
+    open();
+    add('New box');
+    add('New box');
+    click('Box 1');
+    click('Remove box');
+    expect(saved().boxes).toHaveLength(1);
+    expect(saved().boxes[0].placement).toEqual({ kind: 'free', position: { x: 600, y: 0, z: 0 } });
+  });
+});

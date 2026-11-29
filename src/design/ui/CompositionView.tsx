@@ -1,0 +1,341 @@
+// The second design step: boxes put side by side and on top of each other.
+import { useMemo, useState } from 'react';
+import type { Part } from '../../core/types';
+import { t, type Locale, type MessageId } from '../../i18n';
+import type { LibraryStore } from '../../store/LibraryStore';
+import { formatNumber } from '../../ui/format';
+import { hingeOf } from '../core/cabinet';
+import {
+  addBox,
+  addParameter,
+  boxOverlaps,
+  changeParameter,
+  drop,
+  placedBoards,
+  removeBox,
+  removeParameter,
+  resolve,
+  type Composition,
+} from '../core/composition';
+import { grainLocks, toParts } from '../core/toParts';
+import { AddBoxDialog } from './AddBoxDialog';
+import { Elevation } from './Elevation';
+import { hardwareLines, namesFor } from './names';
+import { NumberInput } from './NumberInput';
+import { PlacedBoxPanel } from './PlacedBoxPanel';
+import { VIEW_HEIGHT } from './viewHeight';
+import { Viewer3D } from './Viewer3D';
+
+interface Props {
+  locale: Locale;
+  library: LibraryStore;
+  composition: Composition;
+  onChange: (composition: Composition) => void;
+  /** Opens a placed box in the designer. */
+  onEdit: (id: string) => void;
+  onMakeCutLists: (parts: Part[], grainLock: Record<string, boolean>) => void;
+}
+
+export function CompositionView(props: Props) {
+  const { locale, library, composition, onChange } = props;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hideFronts, setHideFronts] = useState(false);
+
+  const resolved = useMemo(() => resolve(composition), [composition]);
+  // A box without a name goes by its number.
+  const names = new Map(
+    resolved.map((r, i) => [r.placed.id, r.box.name.trim() || t(locale, 'compose.box', { n: i + 1 })]),
+  );
+  const clashes = boxOverlaps(resolved);
+  const clashing = new Set(clashes.flat());
+  const invalid = resolved.filter((r) => !r.valid);
+  const current = resolved.find((r) => r.placed.id === selected);
+
+  const shown = useMemo(
+    () =>
+      placedBoards(
+        resolved.map((r) => ({
+          ...r,
+          // Hinge sides are settled box by box, before the boards are moved apart.
+          boards: r.boards
+            .filter((b) => !(hideFronts && b.material === 'front' && b.role !== 'blind'))
+            .map((b) => (b.role === 'door' ? { ...b, hinge: hingeOf(b, r.size.x) } : b)),
+        })),
+      ),
+    [resolved, hideFronts],
+  );
+  const highlighted = useMemo(
+    () => (selected ? shown.filter((b) => b.id.startsWith(`${selected}:`)).map((b) => b.id) : []),
+    [shown, selected],
+  );
+
+  const perBox = resolved.map((r) => {
+    const words = namesFor(locale, names.get(r.placed.id)!);
+    return { words, parts: toParts(r.boards, words) };
+  });
+  const parts = perBox.flatMap((b) => b.parts);
+  const hardware = hardwareLines(
+    locale,
+    placedBoards(resolved),
+  );
+
+  const duplicate = () => {
+    const id = crypto.randomUUID();
+    const next = addBox(composition, current!.placed.box, id, current!.placed.sourceId);
+    onChange({
+      ...next,
+      boxes: next.boxes.map((p) => (p.id === id ? { ...p, links: { ...current!.placed.links } } : p)),
+    });
+    setSelected(id);
+  };
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)_21rem] print:hidden">
+      <div className="flex flex-col gap-6">
+        <section className="card" aria-label={t(locale, 'compose.title')}>
+          <h2 className="font-semibold">{t(locale, 'compose.title')}</h2>
+          <label className="field">
+            {t(locale, 'compose.name')}
+            <input
+              className="input w-full"
+              value={composition.name}
+              onChange={(event) => onChange({ ...composition, name: event.target.value })}
+            />
+          </label>
+          <AddBoxDialog
+            locale={locale}
+            library={library}
+            onAdd={(box, sourceId) => {
+              const id = crypto.randomUUID();
+              onChange(addBox(composition, box, id, sourceId));
+              setSelected(id);
+            }}
+          />
+          {composition.boxes.length === 0 ? (
+            <p className="muted">{t(locale, 'compose.empty')}</p>
+          ) : (
+            <ul aria-label={t(locale, 'compose.boxes')} className="max-h-64 overflow-y-auto">
+              {resolved.map((r) => (
+                <li key={r.placed.id}>
+                  <button
+                    type="button"
+                    aria-pressed={r.placed.id === selected}
+                    className="w-full cursor-pointer truncate rounded px-2 py-1 text-left text-sm aria-pressed:bg-indigo-50 aria-pressed:font-semibold aria-pressed:text-indigo-700"
+                    onClick={() => setSelected(r.placed.id)}
+                  >
+                    {names.get(r.placed.id)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {composition.boxes.length > 0 && (
+            <button
+              type="button"
+              className="btn text-red-700"
+              onClick={() => {
+                if (!window.confirm(t(locale, 'compose.confirmClear'))) return;
+                setSelected(null);
+                onChange({ ...composition, boxes: [], parameters: [] });
+              }}
+            >
+              {t(locale, 'compose.clear')}
+            </button>
+          )}
+        </section>
+
+        <section className="card" aria-label={t(locale, 'compose.parameters')}>
+          <h2 className="font-semibold">{t(locale, 'compose.parameters')}</h2>
+          <p className="muted">{t(locale, 'compose.parametersHint')}</p>
+          {composition.parameters.map((parameter, i) => (
+            <div key={parameter.id} className="grid grid-cols-[1fr_5.5rem_auto] items-end gap-2">
+              <label className="field">
+                {t(locale, 'compose.parameterName', { n: i + 1 })}
+                <input
+                  className="input w-full"
+                  value={parameter.name}
+                  onChange={(event) =>
+                    onChange(changeParameter(composition, parameter.id, { name: event.target.value }))
+                  }
+                />
+              </label>
+              <NumberInput
+                locale={locale}
+                label={t(locale, 'compose.parameterValue', { n: i + 1 })}
+                value={parameter.value}
+                onChange={(value) =>
+                  onChange(changeParameter(composition, parameter.id, { value }))
+                }
+              />
+              <button
+                type="button"
+                className="btn"
+                aria-label={t(locale, 'compose.deleteParameter', { name: parameter.name })}
+                onClick={() => onChange(removeParameter(composition, parameter.id))}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              onChange(
+                addParameter(
+                  composition,
+                  crypto.randomUUID(),
+                  composition.parameters.length === 0
+                    ? t(locale, 'design.D')
+                    : t(locale, 'compose.parameter', { n: composition.parameters.length + 1 }),
+                  current?.size.z ?? 560,
+                ),
+              )
+            }
+          >
+            {t(locale, 'compose.addParameter')}
+          </button>
+        </section>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-6">
+        <section className="card">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="muted">{t(locale, 'compose.hint')}</span>
+            <label className="check ml-auto">
+              <input
+                type="checkbox"
+                checked={hideFronts}
+                onChange={(event) => setHideFronts(event.target.checked)}
+              />
+              {t(locale, 'design.hideFronts')}
+            </label>
+          </div>
+          <Elevation
+            locale={locale}
+            composition={composition}
+            resolved={resolved}
+            names={names}
+            selected={selected}
+            clashing={clashing}
+            hideFronts={hideFronts}
+            onSelect={setSelected}
+            onDrop={(id, x, y, snap) => onChange(drop(composition, id, x, y, snap))}
+          />
+          {clashes.length > 0 && (
+            <p className="text-sm text-red-700">
+              {t(locale, 'compose.overlap')}{' '}
+              {clashes.map(([a, b]) => `${names.get(a)} / ${names.get(b)}`).join('; ')}
+            </p>
+          )}
+          {invalid.length > 0 && (
+            <p role="alert" className="text-sm text-red-700">
+              {t(locale, 'compose.invalid')}{' '}
+              {invalid.map((r) => names.get(r.placed.id)).join(', ')}
+            </p>
+          )}
+        </section>
+
+        <Viewer3D
+          locale={locale}
+          boards={shown}
+          selected={highlighted}
+          frame={composition.boxes.map((b) => b.id).join()}
+          height={VIEW_HEIGHT}
+        />
+
+        <section className="card">
+          <div className="max-h-96 overflow-auto">
+            <table className="data w-full">
+              <thead>
+                <tr>
+                  {(['name', 'material', 'thickness', 'length', 'width', 'quantity'] as const).map(
+                    (role) => (
+                      <th key={role}>{t(locale, `role.${role}`)}</th>
+                    ),
+                  )}
+                  <th>{t(locale, 'design.banded')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {parts.map((part) => (
+                  <tr key={part.boardIds.join() + part.name}>
+                    <td>{part.name}</td>
+                    <td>{part.material}</td>
+                    <td>{formatNumber(locale, part.thickness!)}</td>
+                    <td>{formatNumber(locale, part.length)}</td>
+                    <td>{formatNumber(locale, part.width)}</td>
+                    <td>{part.quantity}</td>
+                    <td>
+                      {Object.keys(part.edges)
+                        .map((edge) => t(locale, `edge.${edge}` as MessageId))
+                        .join(', ')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {hardware.length > 0 && (
+            <p className="text-sm">
+              <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
+              {hardware.join('; ')}
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary self-start"
+            disabled={parts.length === 0 || invalid.length > 0}
+            onClick={() =>
+              props.onMakeCutLists(
+                parts.map(({ boardIds: _, shape: __, ...part }) => part),
+                Object.assign({}, ...perBox.map((b) => grainLocks(b.words))),
+              )
+            }
+          >
+            {t(locale, 'design.make')}
+          </button>
+        </section>
+      </div>
+
+      <section
+        className="card lg:col-start-1 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
+        aria-label={t(locale, 'compose.selected')}
+      >
+        <h2 className="font-semibold">{t(locale, 'compose.selected')}</h2>
+        {current ? (
+          <>
+            <PlacedBoxPanel
+              key={current.placed.id}
+              locale={locale}
+              composition={composition}
+              resolved={current}
+              names={names}
+              onChange={onChange}
+            />
+            <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+              <button type="button" className="btn" onClick={() => props.onEdit(current.placed.id)}>
+                {t(locale, 'compose.edit')}
+              </button>
+              <button type="button" className="btn" onClick={duplicate}>
+                {t(locale, 'custom.duplicate')}
+              </button>
+              <button
+                type="button"
+                className="btn text-red-700"
+                onClick={() => {
+                  setSelected(null);
+                  onChange(removeBox(composition, current.placed.id));
+                }}
+              >
+                {t(locale, 'compose.remove')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="muted">{t(locale, 'compose.nothing')}</p>
+        )}
+      </section>
+    </div>
+  );
+}

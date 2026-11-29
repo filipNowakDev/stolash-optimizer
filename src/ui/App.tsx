@@ -5,6 +5,8 @@ import { isMapComplete, parseRows, proposeMap, type Encoding, type Table } from 
 import { FACTORY_SETTINGS } from '../core/settings';
 import { newBox, type Box } from '../design/core/box';
 import { DesignView } from '../design/ui/DesignView';
+import { CompositionView } from '../design/ui/CompositionView';
+import { editBox, linkedBox, newComposition, type Composition } from '../design/core/composition';
 import type { Part, Settings } from '../core/types';
 import { detectLocale, t, type Locale } from '../i18n';
 import { LocalLibrary, type LibraryStore } from '../store/LibraryStore';
@@ -56,12 +58,22 @@ export function App({ store, library: given }: Props) {
   const [columnsOf, setColumnsOf] = useState<string | null>(null);
   const [tab, setTab] = useState<SetupTab>('elements');
   const [resets, setResets] = useState(0);
-  const [page, setPage] = useState<'cutLists' | 'design'>('cutLists');
+  const [page, setPage] = useState<'cutLists' | 'design' | 'compose'>('cutLists');
   const [box, setBox] = useState<Box>(() => library.loadDraft() ?? newBox(crypto.randomUUID()));
   const changeBox = (next: Box) => {
     setBox(next);
     void library.saveDraft(next).catch(console.error);
   };
+  const [composition, setComposition] = useState<Composition>(
+    () => library.loadComposition() ?? newComposition(crypto.randomUUID()),
+  );
+  const changeComposition = (next: Composition) => {
+    setComposition(next);
+    void library.saveComposition(next).catch(console.error);
+  };
+  /** The placed box open in the designer, if any. */
+  const [editing, setEditing] = useState<string | null>(null);
+  const edited = composition.boxes.find((p) => p.id === editing);
   const results = useRef<HTMLElement>(null);
   const scrollToResults = useRef(false);
 
@@ -113,6 +125,21 @@ export function App({ store, library: given }: Props) {
       withSource(
         before,
         { id: `design:${box.id}`, name, draft: null, skipped: [] },
+        parts,
+        grainLock,
+      ),
+    );
+    setTab('elements');
+    setPage('cutLists');
+  };
+
+  /** The composition joins the job as a file does. */
+  const loadComposition = (parts: Part[], grainLock: Record<string, boolean>) => {
+    const name = `${t(locale, 'nav.compose')}: ${composition.name.trim() || t(locale, 'sources.box')}`;
+    changeSession((before) =>
+      withSource(
+        before,
+        { id: `composition:${composition.id}`, name, draft: null, skipped: [] },
         parts,
         grainLock,
       ),
@@ -306,7 +333,7 @@ export function App({ store, library: given }: Props) {
     <div className="min-h-screen print:min-h-0">
       <header className="border-b border-slate-200 bg-white print:hidden">
         <div
-          className={`mx-auto flex items-center justify-between px-4 py-3 ${page === 'design' ? 'max-w-[110rem]' : 'max-w-6xl'}`}
+          className={`mx-auto flex items-center justify-between px-4 py-3 ${page === 'cutLists' ? 'max-w-6xl' : 'max-w-[110rem]'}`}
         >
           <h1 className="text-xl font-semibold tracking-tight">
             <span aria-hidden="true" className="mr-2 text-indigo-600">
@@ -315,13 +342,16 @@ export function App({ store, library: given }: Props) {
             {t(locale, 'app.title')}
           </h1>
           <nav className="ml-auto mr-3 flex gap-1">
-            {(['cutLists', 'design'] as const).map((id) => (
+            {(['cutLists', 'design', 'compose'] as const).map((id) => (
               <button
                 key={id}
                 type="button"
                 aria-current={page === id ? 'page' : undefined}
                 className="btn aria-[current=page]:border-indigo-500 aria-[current=page]:bg-indigo-50"
-                onClick={() => setPage(id)}
+                onClick={() => {
+                    setEditing(null);
+                    setPage(id);
+                  }}
               >
                 {t(locale, `nav.${id}`)}
               </button>
@@ -345,12 +375,41 @@ export function App({ store, library: given }: Props) {
       {page === 'design' && (
         <main className="mx-auto max-w-[110rem] p-4 print:max-w-none print:p-0">
           <DesignView
-            key={locale}
+            key={`${locale}:${edited?.id ?? ''}`}
             locale={locale}
             library={library}
-            box={box}
-            onChange={changeBox}
+            // A box of the composition is edited as it stands there, links applied.
+            box={edited ? linkedBox(composition, edited) : box}
+            onChange={
+              edited
+                ? (next) => changeComposition(editBox(composition, edited.id, next))
+                : changeBox
+            }
             onMakeCutLists={loadDesign}
+            placed={
+              edited && {
+                onDone: () => {
+                  setEditing(null);
+                  setPage('compose');
+                },
+              }
+            }
+          />
+        </main>
+      )}
+
+      {page === 'compose' && (
+        <main className="mx-auto max-w-[110rem] p-4">
+          <CompositionView
+            locale={locale}
+            library={library}
+            composition={composition}
+            onChange={changeComposition}
+            onEdit={(id) => {
+              setEditing(id);
+              setPage('design');
+            }}
+            onMakeCutLists={loadComposition}
           />
         </main>
       )}

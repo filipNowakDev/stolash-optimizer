@@ -1,0 +1,65 @@
+// Words the core needs to name parts and hardware, in the interface language.
+import { t, type Locale, type MessageId } from '../../i18n';
+import { formatNumber } from '../../ui/format';
+import type { Board } from '../core/cabinet';
+import { doorsOverInner } from '../core/openings';
+import type { Names } from '../core/toParts';
+
+export const namesFor = (locale: Locale, boxName: string): Names => {
+  const name = (id: MessageId) => t(locale, id);
+  return {
+    prefix: boxName.trim() && `${boxName.trim()} – `,
+    shaped: name('shape.mark'),
+    roles: {
+      side: name('design.role.side'),
+      top: name('design.role.top'),
+      bottom: name('design.role.bottom'),
+      rail: name('design.role.rail'),
+      shelf: name('design.role.shelf'),
+      back: name('design.role.back'),
+      door: name('design.role.door'),
+      panel: name('design.role.panel'),
+      blind: name('design.role.blind'),
+      drawerFront: name('design.role.drawerFront'),
+      drawerSide: name('design.role.drawerSide'),
+      drawerEnd: name('design.role.drawerEnd'),
+      drawerBottom: name('design.role.drawerBottom'),
+      drawerBack: name('design.role.drawerBack'),
+    },
+    materials: {
+      carcass: name('design.material.carcass'),
+      front: name('design.material.front'),
+      back: name('design.material.back'),
+    },
+  };
+};
+
+/** What has to be bought for these boards, as counted lines. */
+export function hardwareLines(locale: Locale, boards: Board[]): string[] {
+  // One entry per drawer and piece: its two metal sides are one set.
+  const lines = new Set(
+    boards
+      .filter((board) => board.hardware)
+      .map((board) => {
+        const text = board.item
+          ? t(locale, `hw.${board.item}`, {
+              x: formatNumber(locale, board.size.x, 1),
+              y: formatNumber(locale, board.size.y, 1),
+            })
+          : board.inner
+            ? `${board.name}, ${t(locale, 'design.innerDrawer')}`
+            : board.name!;
+        return `${board.drawer ?? board.id}\n${text}`;
+      }),
+  );
+  const bought = new Map<string, number>();
+  for (const line of lines) {
+    const item = line.slice(line.indexOf('\n') + 1);
+    bought.set(item, (bought.get(item) ?? 0) + 1);
+  }
+  const hinged = doorsOverInner(boards).length;
+  return [
+    ...[...bought].map(([item, n]) => `${n} × ${item}`),
+    ...(hinged > 0 ? [t(locale, 'design.zeroHinges', { n: hinged })] : []),
+  ];
+}

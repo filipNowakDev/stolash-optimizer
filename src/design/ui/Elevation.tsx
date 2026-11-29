@@ -1,0 +1,175 @@
+// The composition seen from the front, where boxes are dragged into place.
+import { useRef, useState, type PointerEvent } from 'react';
+import { t, type Locale } from '../../i18n';
+import { formatNumber } from '../../ui/format';
+import { followers, type Composition, type ResolvedBox } from '../core/composition';
+import { VIEW_HEIGHT } from './viewHeight';
+
+/** Snapping distance, in screen pixels. */
+const SNAP = 12;
+
+interface Drag {
+  id: string;
+  /** The ids moving: the box and those that follow it. */
+  moving: Set<string>;
+  x: number;
+  y: number;
+  /** mm per screen pixel, fixed for the whole drag. */
+  scale: number;
+  view: { left: number; top: number; width: number; height: number };
+}
+
+interface Props {
+  locale: Locale;
+  composition: Composition;
+  resolved: ResolvedBox[];
+  names: Map<string, string>;
+  selected: string | null;
+  clashing: Set<string>;
+  hideFronts: boolean;
+  onSelect: (id: string | null) => void;
+  onDrop: (id: string, x: number, y: number, snap: number) => void;
+}
+
+export function Elevation(props: Props) {
+  const { locale, composition, resolved, names, selected, clashing, hideFronts } = props;
+  const drag = useRef<Drag | null>(null);
+  const [moved, setMoved] = useState<{ x: number; y: number } | null>(null);
+
+  const right = Math.max(1200, ...resolved.map((r) => r.position.x + r.size.x));
+  const left = Math.min(0, ...resolved.map((r) => r.position.x));
+  const top = Math.max(1200, ...resolved.map((r) => r.position.y + r.size.y));
+  const bottom = Math.min(0, ...resolved.map((r) => r.position.y));
+  const margin = Math.max(right - left, top - bottom) * 0.08;
+  const fresh = {
+    left: left - margin,
+    top: -top - margin,
+    width: right - left + 2 * margin,
+    height: top - bottom + 2 * margin,
+  };
+  // The picture holds still while something is dragged across it.
+  const view = moved && drag.current ? drag.current.view : fresh;
+  const text = Math.max(view.width, view.height) / 38;
+  const mm = (value: number) => formatNumber(locale, value, 1);
+
+  const start = (event: PointerEvent<SVGElement>, id: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const svg = event.currentTarget.closest('svg')!;
+    const screen = svg.getBoundingClientRect();
+    svg.setPointerCapture?.(event.pointerId);
+    props.onSelect(id);
+    drag.current = {
+      id,
+      moving: followers(composition, id),
+      x: event.clientX,
+      y: event.clientY,
+      // Nothing laid out, as in tests: one pixel is one millimetre.
+      scale: screen.width ? Math.max(view.width / screen.width, view.height / screen.height) : 1,
+      view,
+    };
+  };
+
+  const offset = (event: PointerEvent) => {
+    const from = drag.current!;
+    return {
+      x: (event.clientX - from.x) * from.scale,
+      y: -(event.clientY - from.y) * from.scale,
+    };
+  };
+
+  return (
+    <svg
+      role="group"
+      aria-label={t(locale, 'compose.elevation')}
+      // y runs up in the model and down on the screen.
+      viewBox={`${view.left} ${view.top} ${view.width} ${view.height}`}
+      className={`${VIEW_HEIGHT} w-full touch-none rounded-lg bg-slate-50 select-none`}
+      onPointerDown={() => props.onSelect(null)}
+      onPointerMove={(event) => drag.current && setMoved(offset(event))}
+      onPointerUp={(event) => {
+        const from = drag.current;
+        if (!from) return;
+        const by = offset(event);
+        drag.current = null;
+        setMoved(null);
+        if (Math.hypot(by.x, by.y) < 4 * from.scale) return;
+        const own = resolved.find((r) => r.placed.id === from.id)!;
+        props.onDrop(from.id, own.position.x + by.x, own.position.y + by.y, SNAP * from.scale);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setMoved(null);
+      }}
+    >
+      <line
+        x1={view.left}
+        x2={view.left + view.width}
+        y1={0}
+        y2={0}
+        stroke="#475569"
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+      />
+      {resolved.map(({ placed, position, size, boards, valid }) => {
+        const moving = moved && drag.current?.moving.has(placed.id);
+        const at = {
+          x: position.x + (moving ? moved.x : 0),
+          y: position.y + (moving ? moved.y : 0),
+        };
+        const bad = !valid || clashing.has(placed.id);
+        return (
+          <g
+            key={placed.id}
+            data-testid={`placed-${placed.id}`}
+            aria-label={names.get(placed.id)}
+            className="cursor-move"
+            onPointerDown={(event) => start(event, placed.id)}
+          >
+            <rect
+              x={at.x}
+              y={-at.y - size.y}
+              width={size.x}
+              height={size.y}
+              fill={placed.id === selected ? '#e0e7ff' : '#f1ead9'}
+              stroke={bad ? '#dc2626' : placed.id === selected ? '#4f46e5' : '#6b5636'}
+              strokeWidth={bad || placed.id === selected ? 3 : 1.5}
+              vectorEffect="non-scaling-stroke"
+            />
+            {boards
+              .filter((b) => !b.hardware && !(hideFronts && b.material === 'front'))
+              .filter((b) => b.material !== 'back')
+              .map((b) => (
+                <rect
+                  key={b.id}
+                  x={at.x + b.position.x}
+                  y={-at.y - b.position.y - b.size.y}
+                  width={b.size.x}
+                  height={b.size.y}
+                  fill={b.material === 'front' ? '#e7e0cd' : '#d9b98c'}
+                  fillOpacity={b.material === 'front' ? 0.9 : 0.55}
+                  stroke="#8b7355"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            <text
+              x={at.x + size.x / 2}
+              y={-at.y - size.y / 2}
+              textAnchor="middle"
+              fontSize={text}
+              fill="#1e293b"
+              stroke="#f8fafc"
+              strokeWidth={text / 3}
+              paintOrder="stroke"
+            >
+              {names.get(placed.id)}
+              <tspan x={at.x + size.x / 2} dy={text * 1.2}>
+                {mm(size.x)} × {mm(size.y)}
+              </tspan>
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

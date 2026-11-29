@@ -264,9 +264,20 @@ export function addBox(
   return neighbour ? attach(next, id, neighbour.placed.id, '+x') : next;
 }
 
-/** Changes a box's own design, keeping its place and identity. */
+/**
+ * Changes a box's own design, keeping its place and identity. A linked size that
+ * was changed is the box's own from then on.
+ */
 export function editBox(composition: Composition, id: string, box: Box): Composition {
-  return replace(composition, id, (p) => ({ ...p, box: { ...box, id } }));
+  return replace(composition, id, (p) => {
+    const before = linkedBox(composition, p).params;
+    const links = Object.fromEntries(
+      Object.entries(p.links).filter(
+        ([field]) => box.params[field as Linkable] === before[field as Linkable],
+      ),
+    );
+    return { ...p, links, box: { ...box, id } };
+  });
 }
 
 /**

@@ -10,10 +10,11 @@ import { BoxSettings } from './BoxSettings';
 import { ElementInspector } from './ElementInspector';
 import { ElementList } from './ElementList';
 import { boardLabels } from './labels';
+import { hardwareLines, namesFor } from './names';
 import { toCustom, type Box } from '../core/box';
 import { buildCabinet, hingeOf, type Board } from '../core/cabinet';
 import { buildCustom, overlaps } from '../core/custom';
-import { grainLocks, toParts, type Names } from '../core/toParts';
+import { grainLocks, toParts } from '../core/toParts';
 import { backOf } from '../core/back';
 import { doorsOverInner } from '../core/openings';
 import { Library } from './Library';
@@ -23,44 +24,17 @@ import { Sketch } from './Sketch';
 import { VIEW_HEIGHT } from './viewHeight';
 import { Viewer3D } from './Viewer3D';
 
-const namesFor = (locale: Locale, boxName: string): Names => {
-  const name = (id: MessageId) => t(locale, id);
-  return {
-    prefix: boxName.trim() && `${boxName.trim()} – `,
-    shaped: name('shape.mark'),
-    roles: {
-      side: name('design.role.side'),
-      top: name('design.role.top'),
-      bottom: name('design.role.bottom'),
-      rail: name('design.role.rail'),
-      shelf: name('design.role.shelf'),
-      back: name('design.role.back'),
-      door: name('design.role.door'),
-      panel: name('design.role.panel'),
-      blind: name('design.role.blind'),
-      drawerFront: name('design.role.drawerFront'),
-      drawerSide: name('design.role.drawerSide'),
-      drawerEnd: name('design.role.drawerEnd'),
-      drawerBottom: name('design.role.drawerBottom'),
-      drawerBack: name('design.role.drawerBack'),
-    },
-    materials: {
-      carcass: name('design.material.carcass'),
-      front: name('design.material.front'),
-      back: name('design.material.back'),
-    },
-  };
-};
-
 interface Props {
   locale: Locale;
   library: LibraryStore;
   box: Box;
   onChange: (box: Box) => void;
   onMakeCutLists: (parts: Part[], grainLock: Record<string, boolean>) => void;
+  /** Set when the box belongs to a composition rather than to the library. */
+  placed?: { onDone: () => void };
 }
 
-export function DesignView({ locale, library, box, onChange, onMakeCutLists }: Props) {
+export function DesignView({ locale, library, box, onChange, onMakeCutLists, placed }: Props) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
   const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
@@ -105,6 +79,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
   const labels = box.template === 'custom' ? boardLabels(locale, box.boards) : null;
   const clashes = custom ? overlaps(custom.boards) : [];
   const zeroHinged = doorsOverInner(boards).length;
+  const hardware = hardwareLines(locale, boards);
   const milling =
     box.template === 'custom'
       ? backOf(box.params, box.boards)
@@ -113,27 +88,6 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
         : box.params.back === 'rebate'
           ? { style: 'rebate' as const, width: box.params.rebateWidth }
           : null;
-  // One entry per drawer and piece: its two metal sides are one set.
-  const lines = new Set(
-    boards
-      .filter((board) => board.hardware)
-      .map((board) => {
-        const text = board.item
-          ? t(locale, `hw.${board.item}`, {
-              x: formatNumber(locale, board.size.x, 1),
-              y: formatNumber(locale, board.size.y, 1),
-            })
-          : board.inner
-            ? `${board.name}, ${t(locale, 'design.innerDrawer')}`
-            : board.name!;
-        return `${board.drawer ?? board.id}\n${text}`;
-      }),
-  );
-  const bought = new Map<string, number>();
-  for (const line of lines) {
-    const item = line.slice(line.indexOf('\n') + 1);
-    bought.set(item, (bought.get(item) ?? 0) + 1);
-  }
   const previewHeight = custom ? VIEW_HEIGHT : 'h-[28rem]';
 
   const history = useHistory(box, (next) => {
@@ -178,14 +132,23 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
       className={`grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] print:block ${custom ? 'xl:grid-cols-[19rem_minmax(0,1fr)_21rem]' : ''}`}
     >
       <div className="flex flex-col gap-6 print:hidden">
-        <Library
-          locale={locale}
-          library={library}
-          box={box}
-          valid={valid}
-          onChange={onChange}
-          onOpen={takeOver}
-        />
+        {placed ? (
+          <section className="card border-indigo-300 bg-indigo-50">
+            <p className="text-sm">{t(locale, 'compose.editing')}</p>
+            <button type="button" className="btn btn-primary" onClick={placed.onDone}>
+              {t(locale, 'compose.done')}
+            </button>
+          </section>
+        ) : (
+          <Library
+            locale={locale}
+            library={library}
+            box={box}
+            valid={valid}
+            onChange={onChange}
+            onOpen={takeOver}
+          />
+        )}
         <section className="card" aria-label={t(locale, 'panel.box')}>
           <h2 className="font-semibold">{t(locale, 'panel.box')}</h2>
           {box.template === 'carcass' ? (
@@ -321,13 +284,10 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
               </tbody>
             </table>
           </div>
-          {(bought.size > 0 || zeroHinged > 0) && (
+          {hardware.length > 0 && (
             <p className="text-sm">
               <span className="font-semibold">{t(locale, 'design.hardware')}</span>{' '}
-              {[
-                ...[...bought].map(([item, n]) => `${n} × ${item}`),
-                ...(zeroHinged > 0 ? [t(locale, 'design.zeroHinges', { n: zeroHinged })] : []),
-              ].join('; ')}
+              {hardware.join('; ')}
             </p>
           )}
           {milling?.style === 'groove' && (
@@ -356,6 +316,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists }: P
           <button
             type="button"
             className="btn btn-primary self-start"
+            hidden={!!placed}
             disabled={!valid || parts.length === 0}
             onClick={() =>
               onMakeCutLists(

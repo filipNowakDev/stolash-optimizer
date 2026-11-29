@@ -137,6 +137,15 @@ describe('shared parameters', () => {
     expect(resolve(c).map((r) => r.size.z)).toEqual([300, 480]);
   });
 
+  it('lets go of a link when the size is changed in the designer', () => {
+    const c = linked();
+    const shown = at(c, 'a').box;
+    const edited = editBox(c, 'a', { ...shown, params: { ...shown.params, D: 300 } } as Box);
+    expect(Object.keys(edited.boxes[0]!.links)).toEqual([]);
+    // An edit that leaves the size alone keeps the link.
+    expect(Object.keys(editBox(c, 'a', { ...shown, name: 'x' }).boxes[0]!.links)).toEqual(['D']);
+  });
+
   it('marks a box the parameter makes impossible', () => {
     const c = changeParameter(linked(), 'p', { value: 0 });
     expect(resolve(c).map((r) => r.valid)).toEqual([false, false]);
