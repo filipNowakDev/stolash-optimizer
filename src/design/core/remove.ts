@@ -105,6 +105,12 @@ export function cutOut(
   /** Places measured from the box move up with what is beyond the cut. */
   const moved = (ref: Ref): Ref => {
     // The far edge follows the box by itself.
+    if (ref.to === null && ref.stack) {
+      const { low, high } = ref.stack;
+      const stack =
+        axis === 'y' ? { ...ref.stack, low: moved(low), high: moved(high) } : ref.stack;
+      return { ...ref, stack };
+    }
     if (ref.to !== null || ref.at === 1) return ref;
     const value = ref.at * size + ref.offset;
     const at = value >= to - 0.5 ? value - by : Math.min(value, from);

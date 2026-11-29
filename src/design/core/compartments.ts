@@ -5,6 +5,7 @@
 // the flat boards, so any custom box has them, however it was made.
 import type { Axis, Board } from './cabinet';
 import { bodyOf } from './cabinet';
+import { hold, loosened, restack, shelfStack, stackRef, unstack, type Stack } from './stack';
 import {
   atBox,
   atFace,
@@ -179,8 +180,6 @@ export function split(
     Math.abs(at - middle) <= snap
       ? middle
       : Math.min(high.at - half, Math.max(low.at + half, Math.round(at)));
-  const face = placed(params, axis, centre - half, centre);
-  const added = wall(params, custom, field, axis, face, id, name);
   const inside = new Set(shelvesIn(buildCustom(params, custom).boards, field));
   const kept = custom.flatMap((board) => {
     if (!inside.has(board.id)) return [board];
@@ -201,7 +200,67 @@ export function split(
       },
     ];
   });
-  return [...kept, added];
+  if (axis === 'x') {
+    const face = placed(params, axis, centre - half, centre);
+    return [...kept, wall(params, custom, field, axis, face, id, name)];
+  }
+  return addToStack(params, custom, kept, field, centre, centre === middle, id, name);
+}
+
+/**
+ * Puts a fixed shelf into a compartment. Dropped in the middle, it leaves equal
+ * shares, with the shelves already stacked there; dropped elsewhere, the space
+ * under it is held.
+ */
+function addToStack(
+  params: CustomParams,
+  custom: CustomBoard[],
+  kept: CustomBoard[],
+  field: Compartment,
+  centre: number,
+  halved: boolean,
+  id: string,
+  name: string | undefined,
+): CustomBoard[] {
+  const below = Math.round((centre - params.T / 2 - field.bottom.at) * 1000) / 1000;
+  const found = stackedIn(custom, field);
+  const stack: Omit<Stack, 'index' | 'spaces'> = found?.stack ?? {
+    id,
+    low: toLow(field.bottom),
+    high: toHigh(field.top),
+    gap: 'T',
+    edge: 'to',
+  };
+  const spaces = found?.stack.spaces ?? [null];
+  const space = found?.space ?? 0;
+  const old = spaces[space]!;
+  const half = old === null ? null : Math.round(((old - params.T) / 2) * 1000) / 1000;
+  const parts = halved
+    ? [half, half]
+    : [below, old === null ? null : Math.round((old - params.T - below) * 1000) / 1000];
+  const next = loosened(
+    [...spaces.slice(0, space), ...parts, ...spaces.slice(space + 1)],
+    space + 1,
+  );
+  const moved = restack(kept, stack.id, next, (i) => (i >= space ? i + 1 : i));
+  const face = stackRef({ ...stack, spaces: next, index: space });
+  return [...moved, wall(params, custom, field, 'y', face, id, name)];
+}
+
+/** The stack of fixed shelves bounding a compartment, and which of its spaces that is. */
+function stackedIn(custom: CustomBoard[], field: Compartment) {
+  const sideways = JSON.stringify({ from: toLow(field.left), to: toHigh(field.right) });
+  for (const [bound, above] of [
+    [field.bottom, 1],
+    [field.top, 0],
+  ] as const) {
+    const board = custom.find((b) => b.id === bound.board?.id);
+    const stack = board && !board.removable ? shelfStack(board) : undefined;
+    // Only shelves running the same way across belong together.
+    if (stack && JSON.stringify(board!.axes.x) === sideways)
+      return { stack, space: stack.index + above };
+  }
+  return null;
 }
 
 /** The removable shelves inside a compartment. */
@@ -231,10 +290,18 @@ export function addShelves(
 ): CustomBoard[] {
   const space = (field.top.at - field.bottom.at - count * params.T) / (count + 1);
   if (!(space > 0)) return custom;
-  const shelves = Array.from({ length: count }, (_, i): CustomBoard => {
-    const y = field.bottom.at + space * (i + 1) + params.T * i;
-    const face = placed(params, 'y', y, y + params.T / 2);
-    const shelf = wall(params, custom, field, 'y', face, newId(), undefined);
+  const ids = Array.from({ length: count }, newId);
+  const stack: Omit<Stack, 'index'> = {
+    id: ids[0]!,
+    low: toLow(field.bottom),
+    high: toHigh(field.top),
+    spaces: Array<number | null>(count + 1).fill(null),
+    gap: 'T',
+    edge: 'to',
+  };
+  const shelves = ids.map((id, index): CustomBoard => {
+    const face = stackRef({ ...stack, index });
+    const shelf = wall(params, custom, field, 'y', face, id, undefined);
     return setRemovable(shelf, true, params.shelfClearance);
   });
   return [...custom, ...shelves];
@@ -335,6 +402,14 @@ export function resize(
   const by = size - (high.at - low.at);
   if (!(size > 0) || Math.abs(by) < 1e-6) return null;
   const before = buildCustom(params, custom);
+  const stacked = axis === 'y' ? stackedIn(custom, field) : null;
+  // The whole space of a stack is not one of its shares.
+  if (stacked) {
+    const boards = hold(custom, stacked.stack, stacked.space, size);
+    return buildCustom(params, boards).errors.length > before.errors.length
+      ? null
+      : { params, boards };
+  }
   const side = moves(before.boards, field, axis);
 
   if (side === 'box') {
@@ -429,7 +504,8 @@ export function deleteBoard(
   // Already gone, as part of a drawer.
   if (!custom.some((b) => b.id === id)) return custom;
   const axis = gone?.thicknessAxis;
-  let result = custom;
+  const stack = shelfStack(custom.find((b) => b.id === id)!);
+  let result = stack ? unstack(params, custom, stack) : custom;
   if (gone && !gone.tilt && (axis === 'x' || axis === 'y')) {
     const cross = axis === 'x' ? 'y' : 'x';
     const centre = start(gone, axis) + gone.size[axis] / 2;

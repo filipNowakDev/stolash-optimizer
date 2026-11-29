@@ -19,13 +19,15 @@ import {
 } from './cabinet';
 import type { Tilt } from './rotate';
 import { overlaps } from './solid';
+import { spacesBetween, stackRef, type Stack } from './stack';
 import { bounds, resolveOutline, validOutline, type Point, type Side, type Vertex } from './shape';
 
 export type { Side };
 
 export type Ref =
   /** The box outline: at 0 is its start, 1 its end, 0.5 the middle. */
-  | { to: null; at: number; offset: number }
+  /** With `stack`, a place among stacked shelves or drawers instead of `at`. */
+  | { to: null; at: number; offset: number; stack?: Stack }
   /** A face of another board. */
   | { to: string; side: Side; offset: number };
 
@@ -189,7 +191,13 @@ export function buildCustom(
     if (visiting.has(key)) throw fail('cycle');
     visiting.add(key);
     try {
-      const value = (ref: Ref) => {
+      const value = (ref: Ref): number => {
+        if (ref.to === null && ref.stack) {
+          const { low, high, index, edge } = ref.stack;
+          const space = spacesBetween(ref.stack, value(low), value(high), params)[index];
+          if (!space) throw fail('missing');
+          return space[edge] + ref.offset;
+        }
         if (ref.to === null) return ref.at * bodyOf(params)[SIZE_OF[axis]] + ref.offset;
         const other = byId.get(ref.to);
         if (!other) throw fail('missing');
@@ -343,7 +351,13 @@ export function freeFrom(
     const axes = { ...board.axes };
     for (const axis of on) {
       const free = <E extends End>(end: E): E | Ref => {
-        if (isLength(end) || end.to !== id) return end;
+        if (isLength(end)) return end;
+        if (end.to === null && end.stack) {
+          const { low, high } = end.stack;
+          const stack = { ...end.stack, low: free<Ref>(low), high: free<Ref>(high) };
+          return { ...end, stack };
+        }
+        if (end.to !== id) return end;
         const face = gone ? gone.position[axis] + (end.side === 'max' ? gone.size[axis] : 0) : 0;
         return atBox(0, face + end.offset);
       };
@@ -411,13 +425,19 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   }
 
   const shelfRear = p.back === 'none' ? atBox(0) : atFace('back', 'max');
-  const spacing = (bodyOf(p).H - 2 * p.T - p.shelves * p.T) / (p.shelves + 1);
+  // Evenly spaced between the bottom and the top, as the template has them.
+  const stack = {
+    id: 'shelves',
+    low: atFace('bottom', 'max'),
+    high: atFace(topId, 'min'),
+    spaces: Array<number | null>(p.shelves + 1).fill(null),
+    gap: 'T' as const,
+    edge: 'to' as const,
+  };
   for (let i = 0; i < p.shelves; i++) {
-    const share = (i + 1) / (p.shelves + 1);
-    const height = p.T + spacing * (i + 1) + p.T * i;
     add(`shelf-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {
       x: between(p.shelfType === 'adjustable' ? p.shelfClearance : 0),
-      y: at(atBox(share, height - share * bodyOf(p).H)),
+      y: at(stackRef({ ...stack, index: i })),
       z: span(shelfRear, atBox(1, -p.shelfSetback)),
     });
     if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;

@@ -3,7 +3,8 @@
 // This lays out the drawers and their board fronts; what a drawer is made of is
 // its type's business (drawerTypes.ts).
 import type { Axis, Board, BoardRole, Face, MaterialSlot } from './cabinet';
-import { doorEdge, doorsOn, placed, shelvesIn, type Compartment } from './compartments';
+import { doorEdge, doorsOn, shelvesIn, type Compartment } from './compartments';
+import { loosened, spacesBetween, stackOf, stackRef, type Stack } from './stack';
 import { bodyOf } from './cabinet';
 import {
   atBox,
@@ -18,12 +19,18 @@ import { drawerType, typeOfDrawer, type InnerFront } from './drawerTypes';
 import { blindsOver } from './fixedFront';
 import { drawersIn } from './openings';
 
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
 /** The narrowest board worth making in a drawer. */
 const MIN_WIDTH = 80;
 
-/** One drawer of a filling: the height of its front, or of its share inside. */
+/** One drawer of a filling. */
 export interface DrawerSize {
-  height: number;
+  /**
+   * The height of its front, or of its share inside, held when the compartment
+   * changes; null for an equal share of what the held ones leave.
+   */
+  height: number | null;
   type: string;
 }
 
@@ -44,6 +51,13 @@ function frontEdges(params: CustomParams, boards: Board[], field: Compartment) {
 /** From the bottom of a drawer's share to the lowest point of the drawer. */
 const BELOW = 15;
 
+/** A drawer as it stands: `height` as measured, `held` when it was set by hand. */
+export interface Drawer {
+  type: string;
+  height: number;
+  held: boolean;
+}
+
 /**
  * The drawers in a compartment, from the bottom up, and the height their fronts
  * and the gaps between them have to add up to.
@@ -52,7 +66,7 @@ export function drawerLayout(
   params: CustomParams,
   custom: CustomBoard[],
   field: Compartment,
-): { height: number; drawers: DrawerSize[] } {
+): { height: number; drawers: Drawer[] } {
   const { boards } = buildCustom(params, custom);
   const { low, high } = frontEdges(params, boards, field);
   const found = drawersIn(boards, field)
@@ -62,26 +76,46 @@ export function drawerLayout(
         type: typeOfDrawer(custom, id).id,
         under: Math.min(...own.filter((b) => !b.item).map((b) => b.position.y)),
         front: own.find((b) => b.role === 'drawerFront'),
+        stack: stackIn(custom.filter((b) => b.drawer === id)),
       };
     })
     .sort((a, b) => a.under - b.under);
   /** Without a front of its own, where a drawer's share starts is told by the drawer. */
   const start = (i: number) => (i === 0 ? low : found[i]!.under - BELOW);
-  const drawers = found.map(({ type, front }, i) => ({
-    type,
-    height: front
+  const drawers = found.map(({ type, front, stack }, i) => {
+    const held = stack?.spaces[stack.index] ?? null;
+    // Boxes saved before drawers were stacked only have what can be measured.
+    const measured = front
       ? front.size.y
-      : Math.round((i < found.length - 1 ? start(i + 1) - params.doorGap : high) - start(i)),
-  }));
+      : stack
+        ? spacesBetween(stack, low, high, params)[stack.index]!
+        : null;
+    const height =
+      held ??
+      (typeof measured === 'number'
+        ? measured
+        : measured
+          ? measured.to - measured.from
+          : Math.round((i < found.length - 1 ? start(i + 1) - params.doorGap : high) - start(i)));
+    return { type, height, held: held !== null };
+  });
   return { height: high - low, drawers };
+}
+
+/** The place in a stack that a drawer's boards are measured from. */
+function stackIn(boards: CustomBoard[]): Stack | undefined {
+  for (const { axes } of boards) {
+    const { y } = axes;
+    const ends = 'at' in y ? [y.at] : [y.from, y.to];
+    for (const end of ends) if (!('length' in end) && stackOf(end)) return stackOf(end);
+  }
 }
 
 /**
  * `count` drawers filling a compartment, in place of drawers there; nought takes
  * them out. Inner drawers have no fronts of their own; unsaid, they are inner
  * behind a door. Outer ones take the place of the door. `sizes`, from the bottom
- * up, gives each drawer its own height and kind in place of equal ones of one
- * kind. Returns the boards unchanged when they do not fit.
+ * up, gives each drawer its own kind, and a height of its own or an equal share. Returns the boards unchanged when they do not fit.
  */
 export function addDrawers(
   params: CustomParams,
@@ -118,24 +152,16 @@ export function addDrawers(
 
   const { refs, low: edge, high: end } = frontEdges(params, boards, field);
   const [left, right, bottom, top] = refs;
-  const share = (end - edge - (count - 1) * gap) / count;
-  // All fronts alike in half millimetres; what is left over stays under the lowest.
-  const height = Math.floor(share * 2 + 1e-6) / 2;
-  let spare = (share - height) * count;
-  const heights = sizes?.map((size) => size.height) ?? Array<number>(count).fill(height);
-  if (sizes) {
-    spare = end - edge - (count - 1) * gap - heights.reduce((sum, h) => sum + h, 0);
-    // Only the rounding of what was typed may be left over.
-    if (heights.some((h) => !(h > 0)) || Math.abs(spare) > 1) return custom;
+  let spaces = sizes?.map((size) => size.height) ?? Array<number | null>(count).fill(null);
+  if (!spaces.includes(null)) {
+    // Typed in full, they have to fit; the lowest then takes up later changes.
+    const sum = spaces.reduce<number>((all, h) => all + h!, (count - 1) * gap);
+    if (Math.abs(end - edge - sum) > 1) return custom;
+    spaces = loosened(spaces, 0);
   }
-  const low = edge + spare;
-  const foot = { ...bottom, offset: Math.round((bottom.offset + spare) * 1000) / 1000 };
-
-  let from = low;
-  const fronts = heights.map((h, i) => {
-    const start = from;
-    const to = start + h;
-    from = to + gap;
+  const shares = spacesBetween({ spaces, gap: 'doorGap' }, edge, end, params);
+  if (shares.some(({ from, to }) => !(to - from > 0))) return custom;
+  const fronts = shares.map(({ from: start, to }, i) => {
     // The drawer keeps to its front and to the compartment.
     const floor = Math.max(start, field.bottom.at);
     const ceiling = Math.min(to, field.top.at);
@@ -145,7 +171,8 @@ export function addDrawers(
   });
   // Equal drawers are all alike, as high as the tightest of them allows.
   const tightest = Math.min(...fronts.map((f) => f.room));
-  const boxHeights = fronts.map((f) => Math.floor((sizes ? f.room : tightest) + 1e-6));
+  const alike = spaces.every((s) => s === null) && new Set(types).size === 1;
+  const boxHeights = fronts.map((f) => Math.floor((alike ? tightest : f.room) + 1e-6));
   if (boxHeights.some((h, i) => !(h >= types[i]!.minRoom))) return custom;
 
   const result: CustomBoard[] = [];
@@ -181,9 +208,10 @@ export function addDrawers(
       });
       return id;
     };
-    // Neighbours measure from the line between them, so the gap stays as it is.
-    const lower = (mm: number) => placed(params, 'y', mm, from - gap / 2);
-    const upper = (mm: number) => placed(params, 'y', mm, to + gap / 2);
+    // Measured from its own front, which moves with the compartment.
+    const stack = { id: added[0]!, low: bottom, high: top, spaces, gap: 'doorGap' as const, index: i };
+    const lower = (mm: number) => stackRef({ ...stack, edge: 'from' }, round(mm - from));
+    const upper = (mm: number) => stackRef({ ...stack, edge: 'to' }, round(mm - to));
     const side = (hand: 'left' | 'right', inset: number): Ref => {
       const { board } = field[hand];
       const inward = hand === 'left' ? inset : -inset;
@@ -199,7 +227,7 @@ export function addDrawers(
         ['-x', '+x', '-y', '+y'],
         {
           x: { from: left, to: right },
-          y: { from: i === 0 ? foot : lower(from), to: i === count - 1 ? top : upper(to) },
+          y: { from: lower(from), to: upper(to) },
           z: { at: atBox(1), grow: 'plus' },
         },
         'front',

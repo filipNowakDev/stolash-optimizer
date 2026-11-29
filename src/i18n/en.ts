@@ -319,6 +319,7 @@ export const en = {
   'custom.to': 'to',
   'custom.length': 'Fixed length',
   'custom.mm': 'mm',
+  'custom.stacked': 'Spaced with its neighbours',
   'custom.offset': 'offset',
   'custom.position': 'position',
   'custom.grow': 'The board lies',
@@ -611,7 +612,7 @@ export const en = {
   'drawers.number': 'Drawer {n}',
   'drawers.height': 'Drawer {n}: height, mm',
   'drawers.kind': 'Drawer {n}: kind',
-  'drawers.hint': 'From the top. The heights add up to {total} mm; the lowest one you have not typed takes the rest.',
+  'drawers.hint': 'From the top, {total} mm in all. A typed height stays when the compartment changes; empty ones share the rest equally.',
   'drawers.apply': 'Apply sizes',
   'drawers.sum': 'The heights add up to {sum} mm instead of {total} mm.',
 };

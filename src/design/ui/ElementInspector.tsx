@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import type { CustomBox } from '../core/box';
+import { shelfStack } from '../core/stack';
 import { hingeOf, type Axis, type Face, type MaterialSlot } from '../core/cabinet';
 import { deleteBoard, setRemovable } from '../core/compartments';
 import {
@@ -25,7 +26,8 @@ import { ShapeForm } from './ShapeForm';
 
 const SLOTS: MaterialSlot[] = ['carcass', 'front', 'back'];
 
-const refValue = (ref: Ref) => (ref.to === null ? `box:${ref.at}` : `${ref.side}:${ref.to}`);
+const refValue = (ref: Ref) =>
+  ref.to === null ? (ref.stack ? 'stack' : `box:${ref.at}`) : `${ref.side}:${ref.to}`;
 
 const parseRef = (value: string): Ref => {
   const at = value.indexOf(':');
@@ -75,6 +77,9 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
     if (current.to === null && !places.includes(current.at)) places.push(current.at);
     return (
       <>
+        {current.to === null && current.stack && (
+          <option value="stack">{t(locale, 'custom.stacked')}</option>
+        )}
         {places.map((at) => (
           <option key={at} value={`box:${at}`}>
             {at === 0
@@ -359,6 +364,11 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
           onClick={() => {
             // A copy stands on its own, even when made from a drawer board.
             const { drawer: _, ...copy } = board;
+            // Nor does it take a place among stacked shelves.
+            if (shelfStack(board)) {
+              const at = buildCustom(params, boards).rects.get(board.id)!.y[0];
+              copy.axes = { ...copy.axes, y: { at: atBox(0, at), grow: 'plus' } };
+            }
             const id = crypto.randomUUID();
             onChange({ ...box, boards: [...boards, { ...copy, id }] });
             onSelect(id);

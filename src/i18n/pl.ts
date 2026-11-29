@@ -321,6 +321,7 @@ export const pl: Record<MessageId, string> = {
   'custom.to': 'do',
   'custom.length': 'Stała długość',
   'custom.mm': 'mm',
+  'custom.stacked': 'Rozstawiona z sąsiednimi',
   'custom.offset': 'przesunięcie',
   'custom.position': 'położenie',
   'custom.grow': 'Element leży',
@@ -613,7 +614,7 @@ export const pl: Record<MessageId, string> = {
   'drawers.number': 'Szuflada {n}',
   'drawers.height': 'Szuflada {n}: wysokość, mm',
   'drawers.kind': 'Szuflada {n}: rodzaj',
-  'drawers.hint': 'Od góry. Wysokości sumują się do {total} mm; najniższa nie wpisana przyjmuje resztę.',
+  'drawers.hint': 'Od góry, razem {total} mm. Wpisana wysokość zostaje przy zmianie wnęki; puste dzielą resztę po równo.',
   'drawers.apply': 'Zastosuj rozmiary',
   'drawers.sum': 'Wysokości sumują się do {sum} mm zamiast {total} mm.',
 };

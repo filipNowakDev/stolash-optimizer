@@ -474,3 +474,15 @@ Answer these before the status changes to ready.
 ### Drawer sizes one by one
 
 Once a compartment has drawers, each can be given its own height (front height, or its share of the opening behind a door) and its own kind (board box or a MERIVOBOX height). Listed from the top; the lowest drawer not typed takes the rest, and typed heights must add up. A drawer that cannot be built at its height refuses the change. Unequal drawers get unequal box heights. Setting the number of drawers again makes them equal.
+
+
+### Heights that hold, heights that share
+
+Shelves one over another in a space, and drawers in a compartment, behave alike whenever that space changes size (box resized, linked parameter, gaps):
+
+- A height **never set by hand** is an equal share of what is left. Splitting a compartment in the middle again re-spaces the whole column equally.
+- A height **set by hand** stays in millimetres: typed as the compartment's height, typed as a drawer's height, or made by dragging a shelf (or dropping a new one off the middle), which sets the space under it.
+- Something always gives way: when every height has been set, a neighbour (for drawers the lowest) goes back to sharing.
+- Deleting a shelf joins the spaces round it. Setting the number of shelves or drawers starts again with equal ones.
+- A typed height of a drawer is cleared by emptying its field. Shelf heights have no such reset other than setting the number again or splitting afresh.
+- Boxes saved before this keep scaling as they did until their shelves or drawers are set again.

@@ -1,6 +1,7 @@
 // Dragging a board (docs/PRD-designer.md section 8, drag editing). Pure.
 import type { Axis } from './cabinet';
 import { bodyOf } from './cabinet';
+import { hold, shelfStack, spacesBetween } from './stack';
 import {
   atBox,
   atFace,
@@ -63,6 +64,18 @@ export function moveBoard(
     }
   }
   if (same(move, 0)) return boards;
+
+  // A stacked shelf dragged up or down: the space under it is now set by hand.
+  const stack = shelfStack(board);
+  if (axis === 'y' && stack) {
+    const value = (ref: Ref) =>
+      ref.to === null
+        ? ref.at * size + ref.offset
+        : built.rects.get(ref.to)!.y[ref.side === 'min' ? 0 : 1] + ref.offset;
+    const under = spacesBetween(stack, value(stack.low), value(stack.high), params)[stack.index]!;
+    const held = hold(boards, stack, stack.index, under.to - under.from + move);
+    return buildCustom(params, held).errors.length > built.errors.length ? boards : held;
+  }
 
   const moved = (rebind: boolean): CustomBoard[] => {
     /** A reference to the same face as before, or to one the face has landed on. */

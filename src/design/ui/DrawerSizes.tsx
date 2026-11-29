@@ -4,13 +4,13 @@ import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import { parseInput } from '../../ui/validate';
 import type { CustomBoard } from '../core/custom';
-import type { DrawerSize } from '../core/drawers';
+import type { Drawer, DrawerSize } from '../core/drawers';
 import { DRAWER_TYPES } from '../core/drawerTypes';
 
 interface Props {
   locale: Locale;
   /** As they are now, from the bottom up. */
-  drawers: DrawerSize[];
+  drawers: Drawer[];
   /** What the fronts and the gaps between them add up to. */
   height: number;
   gap: number;
@@ -24,26 +24,30 @@ interface Props {
 
 export function DrawerSizes(props: Props) {
   const { locale, drawers, height, gap, internal, boards } = props;
-  const [typed, setTyped] = useState<Record<number, string>>({});
+  // Heights set by hand before stay typed; an emptied field shares again.
+  const [typed, setTyped] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      drawers.flatMap((d, i) =>
+        d.held ? [[i, formatNumber(locale, Math.round(d.height * 10) / 10, 1)]] : [],
+      ),
+    ),
+  );
   const [types, setTypes] = useState<Record<number, string>>({});
+  const [changed, setChanged] = useState(false);
   const total = height - (drawers.length - 1) * gap;
   const mm = (value: number) => formatNumber(locale, Math.round(value * 10) / 10, 1);
 
-  // The lowest drawer left alone takes up what the others leave.
-  const rest = drawers.findIndex((_, i) => typed[i] === undefined);
-  const given = drawers.map((drawer, i) =>
-    typed[i] === undefined ? drawer.height : parseInput(typed[i]),
-  );
-  if (rest >= 0 && given.every((h, i) => i === rest || h !== null))
-    given[rest] = total - given.reduce<number>((sum, h, i) => (i === rest ? sum : sum + h!), 0);
-
-  const changed = Object.keys(typed).length > 0 || Object.keys(types).length > 0;
-  const readable = given.every((h) => h !== null && h > 0);
+  const held = drawers.map((_, i) => (typed[i]?.trim() ? parseInput(typed[i]) : undefined));
+  const readable = held.every((h) => h === undefined || (h !== null && h > 0));
+  const sum = held.reduce<number>((all, h) => all + (h ?? 0), 0);
+  const free = held.filter((h) => h === undefined).length;
+  const share = free > 0 ? (total - sum) / free : 0;
   const next =
     changed && readable
-      ? props.build(drawers.map((d, i) => ({ height: given[i]!, type: types[i] ?? d.type })))
+      ? props.build(
+          drawers.map((d, i): DrawerSize => ({ height: held[i] ?? null, type: types[i] ?? d.type })),
+        )
       : boards;
-  const sum = given.reduce<number>((all, h) => all + (h ?? 0), 0);
 
   return (
     <form
@@ -65,15 +69,23 @@ export function DrawerSizes(props: Props) {
                 inputMode="decimal"
                 className="input w-24"
                 aria-label={t(locale, 'drawers.height', { n })}
-                value={typed[i] ?? (given[i] === null ? '' : mm(given[i]!))}
+                value={typed[i] ?? ''}
+                // Not typed: what an equal share comes to.
+                placeholder={mm(share)}
                 onFocus={(event) => event.target.select()}
-                onChange={(event) => setTyped({ ...typed, [i]: event.target.value })}
+                onChange={(event) => {
+                  setTyped({ ...typed, [i]: event.target.value });
+                  setChanged(true);
+                }}
               />
               <select
                 className="input"
                 aria-label={t(locale, 'drawers.kind', { n })}
                 value={types[i] ?? drawer.type}
-                onChange={(event) => setTypes({ ...types, [i]: event.target.value })}
+                onChange={(event) => {
+                  setTypes({ ...types, [i]: event.target.value });
+                  setChanged(true);
+                }}
               >
                 {DRAWER_TYPES.filter((type) => !internal || type.internal).map((type) => (
                   <option key={type.id} value={type.id}>
@@ -91,7 +103,7 @@ export function DrawerSizes(props: Props) {
       </button>
       {changed && next === boards && (
         <span className="text-red-700">
-          {readable && Math.abs(sum - total) > 1
+          {readable && free === 0 && Math.abs(sum - total) > 1
             ? t(locale, 'drawers.sum', { sum: mm(sum), total: mm(total) })
             : t(locale, 'fill.noFit')}
         </span>

@@ -855,7 +855,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                       <div className="mt-2">
                         <DrawerSizes
                           // Read afresh once the drawers have changed.
-                          key={`${slotKey(slots[0]!)}:${layout.drawers.map((d) => `${d.type}:${d.height}`).join()}`}
+                          key={`${slotKey(slots[0]!)}:${layout.drawers.map((d) => `${d.type}:${d.height}:${d.held}`).join()}`}
                           locale={locale}
                           drawers={layout.drawers}
                           height={layout.height}

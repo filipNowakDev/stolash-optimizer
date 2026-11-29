@@ -59,6 +59,12 @@ export function setGaps(
       if (!FRONTS.includes(board.role) || board.thicknessAxis !== 'z') return board;
       const move = (end: End, high: boolean): End => {
         if (isLength(end)) return end;
+        // Stacked places follow the gap by themselves; the space they are in may not.
+        if (end.to === null && end.stack) {
+          const { low, high: top } = end.stack;
+          const stack = { ...end.stack, low: move(low, false) as Ref, high: move(top, true) as Ref };
+          return { ...end, stack };
+        }
         let which = kind(end, high, blind, params.reveal > 0);
         // The free edge of a blind front stands where it was put.
         if (board.role === 'blind' && which === 'half') which = null;

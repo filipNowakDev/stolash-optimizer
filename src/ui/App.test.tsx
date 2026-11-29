@@ -589,7 +589,7 @@ describe('Design view', () => {
     type('Drawer 2: height, mm', '200');
     // The lowest takes the rest: 716 less the two gaps and the two typed.
     expect(screen.getByRole('textbox', { name: 'Drawer 3: height, mm' })).toHaveProperty(
-      'value',
+      'placeholder',
       '370',
     );
     click('Apply sizes');
