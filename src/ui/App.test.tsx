@@ -888,6 +888,24 @@ describe('changing the material of listed elements', () => {
     ).toBeNull();
   });
 
+  it('says what was added to the cut lists and what was removed, with a way back', () => {
+    render(<App store={new LocalStore(localStorage)} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {
+      target: { value: 'name;material;length;width;quantity\nSide;Oak;700;300;2\n' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load pasted text' }));
+    const notice = () => screen.getByTestId('notice');
+    expect(notice().textContent).toContain('Added to the cut lists: Pasted text (rows: 1)');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Remove/ }));
+    expect(notice().textContent).toContain('Removed from the cut lists: Pasted text');
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+
+    fireEvent.click(within(notice()).getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: /^Remove/ })).toBeTruthy();
+    expect(notice().textContent).toBe('');
+  });
+
   it('changes one element, or all of a material', () => {
     render(<App store={new LocalStore(localStorage)} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Or paste a table' }), {

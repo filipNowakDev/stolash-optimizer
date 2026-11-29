@@ -839,4 +839,11 @@ export const pl: Record<MessageId, string> = {
   'who.boughtWhole': 'Kup całe płyty',
   'drawings.adjust': 'Dodatkowe otwory pod półki 32 mm wyżej i niżej',
   'drawings.clash': 'Nie ma wolnego miejsca na wszystkie zawiasy: {doors}. Sprawdź je przed wierceniem.',
+  'notice.added': 'Dodano do list cięcia: {name} (wierszy: {n})',
+  'notice.updated': 'Zaktualizowano na listach cięcia: {name} (wierszy: {n})',
+  'notice.addedMany': 'Dodano do list cięcia projektów: {count} (wierszy: {n})',
+  'notice.removed': 'Usunięto z list cięcia: {name}',
+  'notice.cleared': 'Wyczyszczono listy cięcia',
+  'notice.undo': 'Cofnij',
+  'notice.close': 'Ukryj komunikat',
 };

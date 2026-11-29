@@ -26,6 +26,7 @@ import { HeaderMenu } from './HeaderMenu';
 import { openWorkspace, workspaceText } from './workspace';
 import { ImportCard } from './ImportCard';
 import { Materials, suggestedGrain } from './Materials';
+import { Notice, type NoticeText } from './Notice';
 import { PartSelection } from './PartSelection';
 import { Results } from './Results';
 import { withoutSource, withSource, type Session, type Snapshot, type Source } from './session';
@@ -138,6 +139,45 @@ export function App({ store, library: given }: Props) {
     void store.saveSettings(next);
   };
 
+  /** What the last click did to the job. */
+  const [notice, setNotice] = useState<NoticeText | null>(null);
+  /** The sources it put there, marked in the list for as long as the notice shows. */
+  const [fresh, setFresh] = useState<string[]>([]);
+  const closeNotice = () => {
+    setNotice(null);
+    setFresh([]);
+  };
+  const announce = (message: NoticeText, added: string[] = []) => {
+    setNotice(message);
+    setFresh(added);
+  };
+  /** Says that a source joined the job, or took the place of itself. */
+  const joined = (id: string, name: string, rows: number) =>
+    announce(
+      {
+        text: t(locale, session?.sources.some((s) => s.id === id) ? 'notice.updated' : 'notice.added', {
+          name,
+          n: rows,
+        }),
+      },
+      [id],
+    );
+  /** Shows the job from its top, where what was added is listed. */
+  const showJob = () => {
+    setTab('elements');
+    setPage('cutLists');
+    document.documentElement.scrollTop = 0;
+  };
+  /** Takes out of the job, with the way back. */
+  const takeOut = (next: Session | null, name?: string) => {
+    const before = session;
+    changeSession(next);
+    announce({
+      text: name ? t(locale, 'notice.removed', { name }) : t(locale, 'notice.cleared'),
+      undo: () => changeSession(before),
+    });
+  };
+
   /** Reads the parts out of a source's table. Results appear only after Generate. */
   const read = (id: string, name: string, draft: Draft) => {
     const complete = isMapComplete(draft.map);
@@ -147,6 +187,7 @@ export function App({ store, library: given }: Props) {
     changeSession((before) => withSource(before, { id, name, draft, skipped }, parts));
     setColumnsOf(id);
     if (!complete) setTab('columns');
+    return parts.length;
   };
 
   /** The user changed what the parts are made of. */
@@ -157,11 +198,14 @@ export function App({ store, library: given }: Props) {
   const load = (table: Table, encoding: Encoding | null, file: string | null) => {
     setTab('elements');
     const name = file ?? t(locale, 'sources.pasted');
-    read(file === null ? `paste:${crypto.randomUUID()}` : `file:${file}`, name, {
+    const id = file === null ? `paste:${crypto.randomUUID()}` : `file:${file}`;
+    const rows = read(id, name, {
       table,
       encoding,
       ...proposeMap(table, store.loadColumnMap()),
     });
+    // With columns still to name there is nothing to report yet.
+    if (rows > 0) joined(id, name, rows);
   };
 
   /** A designed box joins the job as a file does. */
@@ -175,8 +219,8 @@ export function App({ store, library: given }: Props) {
         grainLock,
       ),
     );
-    setTab('elements');
-    setPage('cutLists');
+    joined(`design:${box.id}`, name, parts.length);
+    showJob();
   };
 
   /** The composition joins the job as a file does. */
@@ -190,8 +234,8 @@ export function App({ store, library: given }: Props) {
         grainLock,
       ),
     );
-    setTab('elements');
-    setPage('cutLists');
+    joined(`composition:${composition.id}`, name, parts.length);
+    showJob();
   };
 
   /** Several designs join the job at once, each as a source of its own. */
@@ -203,8 +247,17 @@ export function App({ store, library: given }: Props) {
         before,
       ),
     );
-    setTab('elements');
-    setPage('cutLists');
+    const rows = batches.reduce((sum, batch) => sum + batch.parts.length, 0);
+    announce(
+      {
+        text:
+          batches.length === 1
+            ? t(locale, 'notice.added', { name: batches[0]!.name, n: rows })
+            : t(locale, 'notice.addedMany', { count: batches.length, n: rows }),
+      },
+      batches.map((batch) => batch.id),
+    );
+    showJob();
   };
 
   const saveWorkspace = async () => {
@@ -462,13 +515,14 @@ export function App({ store, library: given }: Props) {
                 changeSettings({ ...FACTORY_SETTINGS });
                 setResets((n) => n + 1);
               }}
-              onClearSession={() => changeSession(null)}
+              onClearSession={() => takeOut(null)}
               onOpenDefaults={() => setChoosingDefaults(true)}
               onSaveWorkspace={() => void saveWorkspace().catch(console.error)}
               onOpenWorkspace={loadWorkspace}
             />
           </div>
         </header>
+        <Notice locale={locale} notice={notice} onClose={closeNotice} />
         <DefaultsDialog
           locale={locale}
           open={choosingDefaults}
@@ -549,8 +603,11 @@ export function App({ store, library: given }: Props) {
                   locale={locale}
                   sources={session.sources}
                   parts={session.parts}
-                  onRemove={(id) => changeSession(withoutSource(session, id))}
-                  onClear={() => changeSession(null)}
+                  fresh={fresh}
+                  onRemove={(id) =>
+                    takeOut(withoutSource(session, id), session.sources.find((s) => s.id === id)?.name)
+                  }
+                  onClear={() => takeOut(null)}
                 />
               )}
             </section>

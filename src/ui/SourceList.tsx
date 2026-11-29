@@ -7,11 +7,13 @@ interface Props {
   locale: Locale;
   sources: Source[];
   parts: Part[];
+  /** Sources just added, to be picked out. */
+  fresh: string[];
   onRemove: (id: string) => void;
   onClear: () => void;
 }
 
-export function SourceList({ locale, sources, parts, onRemove, onClear }: Props) {
+export function SourceList({ locale, sources, parts, fresh, onRemove, onClear }: Props) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="flex flex-wrap items-center gap-2">
@@ -25,7 +27,12 @@ export function SourceList({ locale, sources, parts, onRemove, onClear }: Props)
       </p>
       <ul aria-label={t(locale, 'sources.title')} className="divide-y divide-slate-100">
         {sources.map((source) => (
-          <li key={source.id} className="flex flex-wrap items-center gap-2 py-1">
+          <li
+            key={source.id}
+            className={`flex flex-wrap items-center gap-2 py-1 transition-colors duration-700 ${
+              fresh.includes(source.id) ? 'rounded bg-indigo-100 px-2' : ''
+            }`}
+          >
             <span className="font-medium">{source.name}</span>
             <span className="muted">
               {t(locale, 'sources.rows', { n: parts.filter((p) => p.source === source.id).length })}

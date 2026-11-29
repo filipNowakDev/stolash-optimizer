@@ -837,6 +837,13 @@ export const en = {
   'who.boughtWhole': 'Buy whole boards',
   'drawings.adjust': 'Spare shelf holes 32 mm above and below',
   'drawings.clash': 'No clear height for every hinge on: {doors}. Check these before drilling.',
+  'notice.added': 'Added to the cut lists: {name} (rows: {n})',
+  'notice.updated': 'Updated in the cut lists: {name} (rows: {n})',
+  'notice.addedMany': 'Added to the cut lists, designs: {count} (rows: {n})',
+  'notice.removed': 'Removed from the cut lists: {name}',
+  'notice.cleared': 'The cut lists were emptied',
+  'notice.undo': 'Undo',
+  'notice.close': 'Dismiss',
 };
 
 export type MessageId = keyof typeof en;
