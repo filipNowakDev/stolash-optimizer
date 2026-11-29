@@ -6,7 +6,7 @@ import { formatNumber } from '../../../ui/format';
 import { hingeOf, type Board } from '../../core/cabinet';
 import type { Element } from '../../core/elements';
 import { milledArea, millingLines } from '../../core/finish';
-import { Across, PORTRAIT, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
+import { Across, PORTRAIT, Sheet, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
 
 interface Props {
   locale: Locale;
@@ -40,22 +40,25 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
   const low = Math.min(0, ...boards.map((b) => b.position.y));
   const tall = size.H;
   const top = low + tall;
-  // The front view beside the side view, both to one scale; a tall box on paper stood up.
   // Side panels stand outside the box's width.
   const west = Math.min(0, ...boards.map((b) => b.position.x));
   const wide = Math.max(size.W, ...boards.map((b) => b.position.x + b.size.x)) - west;
   const deep = Math.max(size.D, ...drawn.filter((b) => b.role === 'endPanel').map((b) => b.size.z));
-  const portrait = tall > 1.4 * wide;
-  const paper = portrait ? PORTRAIT : SHEET;
-  const scale = portrait
-    ? Math.min(122 / (wide + deep), 220 / tall)
-    : Math.min(135 / wide, 140 / tall, 70 / deep);
+  // Front and side views to one scale, on paper stood up: beside each other, or
+  // the side one underneath where that lets both be drawn larger.
+  const beside = Math.min(122 / (wide + deep), 220 / tall);
+  const under = Math.min(150 / wide, 150 / deep, 89 / tall);
+  const stacked = under > beside;
+  const scale = stacked ? under : beside;
   const left = 32;
   const base = 14 + tall * scale;
-  const side = left + wide * scale + (portrait ? 24 : 34);
+  const side = stacked ? left : left + wide * scale + 24;
+  const sideBase = stacked ? base + 40 + tall * scale : base;
+  const sideTop = stacked ? base + 37 : 8;
   const x = (value: number) => left + (value - west) * scale;
   const y = (value: number) => base - (value - low) * scale;
   const z = (value: number) => side + value * scale;
+  const sideY = (value: number) => sideBase - (value - low) * scale;
 
   // Where the number of each element is written, kept clear of one another.
   const taken: { x: number; y: number }[] = [];
@@ -90,7 +93,7 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
     values.slice(1).map((to, i) => [values[i]!, to] as const).filter(([a, b]) => b - a > 25);
 
   return (
-    <Sheet label={title} portrait={portrait}>
+    <Sheet label={title}>
       <text x={x(west + wide / 2)} y={8} textAnchor="middle" fontWeight="bold">
         {t(locale, 'sketch.front')}
       </text>
@@ -186,7 +189,7 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
         <Up key={`r-${a}`} y1={y(b)} y2={y(a)} at={left - 5} from={left} text={mm(b - a)} />
       ))}
 
-      <text x={z(size.D / 2)} y={8} textAnchor="middle" fontWeight="bold">
+      <text x={z(size.D / 2)} y={sideTop} textAnchor="middle" fontWeight="bold">
         {t(locale, 'sketch.side')}
       </text>
       {boards
@@ -195,14 +198,14 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
           <rect
             key={`side-${board.id}`}
             x={z(board.position.z)}
-            y={y(board.position.y + board.size.y)}
+            y={sideY(board.position.y + board.size.y)}
             width={board.size.z * scale}
             height={board.size.y * scale}
             {...THIN}
             strokeDasharray={board.thicknessAxis === 'x' ? undefined : '2 1'}
           />
         ))}
-      <Across x1={z(0)} x2={z(size.D)} at={base + 7} from={base} text={mm(size.D)} />
+      <Across x1={z(0)} x2={z(size.D)} at={sideBase + 7} from={sideBase} text={mm(size.D)} />
 
       {balloons.map(({ element, at, place }) => (
         <g key={element.number}>
@@ -214,14 +217,13 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
         </g>
       ))}
       <TitleBlock
-        portrait={portrait}
         lines={[
           title,
           whose,
           t(locale, 'drawings.scale', { n: formatNumber(locale, 1 / scale, 1) }),
         ]}
       />
-      <text x={8} y={paper.height - 22}>
+      <text x={8} y={PORTRAIT.height - 22}>
         {t(locale, fronts ? 'drawings.withFronts' : 'drawings.carcass')}
       </text>
     </Sheet>

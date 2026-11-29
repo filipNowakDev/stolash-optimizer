@@ -206,7 +206,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
 
   return (
     <>
-      <Sheet label={title} portrait>
+      <Sheet label={title}>
         <text x={x(wide / 2)} y={7} textAnchor="middle" fontWeight="bold">
           {title}
         </text>
@@ -305,7 +305,6 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
           ))}
         </g>
         <TitleBlock
-          portrait
           lines={[
             `${title} · ${mm(element.length)} × ${mm(element.width)} × ${mm(element.thickness)} mm, ${t(locale, 'role.quantity')}: ${element.quantity}`,
             `${element.material} · ${scales}`,
@@ -317,7 +316,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
       {holeLists.map((list, page) => {
         const label = `${title} (${page + 2})`;
         return (
-          <Sheet key={label} label={label} portrait>
+          <Sheet key={label} label={label}>
             <text x={8} y={8} fontWeight="bold">
               {title}: {t(locale, 'drawings.holes')}
             </text>
@@ -325,7 +324,7 @@ export function PartSheet({ locale, element, whose, pieces, sheet }: Props) {
               const part = list.slice(i * ROWS, (i + 1) * ROWS);
               return part.length > 0 ? table(part, 8 + i * 92) : null;
             })}
-            <TitleBlock portrait lines={[label, `${whose} · ${sheet(page + 1)}`]} />
+            <TitleBlock lines={[label, `${whose} · ${sheet(page + 1)}`]} />
           </Sheet>
         );
       })}

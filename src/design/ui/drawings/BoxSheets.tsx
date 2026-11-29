@@ -100,7 +100,7 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
         />
       )}
 
-      <section className="sheet bg-white p-6 text-sm" aria-label={t(locale, 'drawings.list')}>
+      <section className="sheet mx-auto w-full max-w-3xl bg-white p-6 text-sm print:max-w-none" aria-label={t(locale, 'drawings.list')}>
         <h2 className="mb-2 font-semibold">{t(locale, 'drawings.list')}</h2>
         <p className="mb-2">
           {whose} · {sheet(first - 1)}

@@ -664,7 +664,7 @@ export const pl: Record<MessageId, string> = {
   'drawings.grid': 'Otwory w rastrze 32 mm (wiertarka wielowrzecionowa)',
   'drawings.print': 'Drukuj',
   'drawings.close': 'Zamknij (Esc)',
-  'drawings.warning': 'Pozycje otworów wg przyjętej praktyki i katalogu Blum. Przed wierceniem sprawdź je z warsztatem i okuciami. Drukuj na A4 poziomo.',
+  'drawings.warning': 'Pozycje otworów wg przyjętej praktyki i katalogu Blum. Przed wierceniem sprawdź je z warsztatem i okuciami. Drukuj na A4 pionowo.',
   'drawings.assembly': 'Złożenie: korpus',
   'drawings.assemblyFronts': 'Złożenie: z frontami',
   'drawings.carcass': 'Bez frontów i szuflad. Numery wg listy elementów. Linią przerywaną: półki na podpórkach.',

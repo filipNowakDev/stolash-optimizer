@@ -17,7 +17,7 @@ import { namesFor } from '../names';
 import { frontCuts, hardwareRows, withStock } from '../hardware';
 import { HardwareTable } from '../HardwareTable';
 import type { BoxDrawing, Drill } from './BoxSheets';
-import { Across, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
+import { Across, PORTRAIT, Sheet, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
 import { PrintSet, type Project } from './PrintSet';
 
 interface Props {
@@ -29,8 +29,8 @@ interface Props {
 /** Room round a view for its dimensions and the title. */
 const LEFT = 26;
 const TOP = 14;
-const WIDE = 232;
-const TALL = 140;
+const WIDE = 144;
+const TALL = 215;
 
 const balloon = (x: number, y: number, label: number) => (
   <g key={label}>
@@ -208,13 +208,13 @@ function projectOf(locale: Locale, composition: Composition, title: string): Pro
           )}
           <Across x1={px(west)} x2={px(east)} at={pz(front) + 10} from={pz(front)} text={mm(across)} />
           <Up y1={pz(rear)} y2={pz(front)} at={LEFT - 8} from={LEFT} text={mm(front - rear)} />
-          <text x={8} y={SHEET.height - 7}>
+          <text x={8} y={PORTRAIT.height - 22}>
             {t(locale, 'drawings.planNote')}
           </text>
           {block(t(locale, 'drawings.compositionPlan'), p, 2)}
         </Sheet>
 
-        <section className="sheet bg-white p-6 text-sm" aria-label={t(locale, 'drawings.compositionList')}>
+        <section className="sheet mx-auto w-full max-w-3xl bg-white p-6 text-sm print:max-w-none" aria-label={t(locale, 'drawings.compositionList')}>
           <h2 className="mb-2 font-semibold">{t(locale, 'drawings.compositionList')}</h2>
           <p className="mb-2">
             {whose} · {sheet(3)}

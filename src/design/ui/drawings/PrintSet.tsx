@@ -80,9 +80,6 @@ export function PrintSet({ locale, projects, onClose }: Props) {
       aria-label={t(locale, 'drawings.title')}
       className="drawings fixed inset-0 z-50 overflow-auto bg-slate-200 p-4"
     >
-      <style>
-        {'@page { size: A4 landscape; margin: 10mm; } @page upright { size: A4 portrait; margin: 10mm; }'}
-      </style>
       <div className="mx-auto mb-4 flex max-w-6xl flex-wrap items-center gap-3 print:hidden">
         <label className="flex items-center gap-2 text-sm font-semibold">
           {t(locale, 'drawings.joint')}
@@ -123,7 +120,7 @@ export function PrintSet({ locale, projects, onClose }: Props) {
 
       <div className="mx-auto flex max-w-6xl flex-col gap-4 print:block print:max-w-none">
         {shopping.rows.length > 0 && wanted.length > 0 && (
-          <section className="sheet bg-white p-6 text-sm" aria-label={t(locale, 'drawings.shopping')}>
+          <section className="sheet mx-auto w-full max-w-3xl bg-white p-6 text-sm print:max-w-none" aria-label={t(locale, 'drawings.shopping')}>
             <h2 className="mb-2 font-semibold">{t(locale, 'drawings.shopping')}</h2>
             <p className="mb-2">
               {projects.map((p) => (single ? (typed ?? p.title) : p.title)).join(', ')} · {sheet(1)}
