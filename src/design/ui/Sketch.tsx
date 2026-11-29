@@ -27,7 +27,7 @@ import {
   slotKey,
   type Slot,
 } from '../core/openings';
-import { addDrawers } from '../core/drawers';
+import { addDrawers, drawerLayout } from '../core/drawers';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
 import { cutOut, join, joinable } from '../core/remove';
@@ -35,6 +35,7 @@ import { addDoorBesideFixed, blindsOver } from '../core/fixedFront';
 import { bodyOf } from '../core/cabinet';
 import { legsOf } from '../core/legs';
 import { CountForm } from './CountForm';
+import { DrawerSizes } from './DrawerSizes';
 import { FixedFrontForm } from './FixedFrontForm';
 import { SizeForm } from './SizeForm';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
@@ -314,6 +315,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   // What is in the picked compartment now, which the choices start from.
   const drawerIds = field ? drawersIn(boards, field) : [];
   const drawerBoards = boards.filter((b) => b.drawer && drawerIds.includes(b.drawer));
+  const layout = field && drawerIds.length > 0 ? drawerLayout(box.params, box.boards, field) : null;
   const chosenSystem =
     system ?? (drawerIds[0] ? typeOfDrawer(box.boards, drawerIds[0]).id : 'board');
   const chosenType = drawerType(chosenSystem);
@@ -847,6 +849,37 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     }
                     onApply={fill}
                   />
+                  {layout && field && (
+                    <details className="basis-full">
+                      <summary className="muted cursor-pointer">{t(locale, 'drawers.sizes')}</summary>
+                      <div className="mt-2">
+                        <DrawerSizes
+                          // Read afresh once the drawers have changed.
+                          key={`${slotKey(slots[0]!)}:${layout.drawers.map((d) => `${d.type}:${d.height}`).join()}`}
+                          locale={locale}
+                          drawers={layout.drawers}
+                          height={layout.height}
+                          gap={box.params.doorGap}
+                          internal={chosenPlacement === 'inner'}
+                          boards={box.boards}
+                          build={(sizes) =>
+                            addDrawers(
+                              box.params,
+                              box.boards,
+                              field,
+                              sizes.length,
+                              newId,
+                              chosenSystem,
+                              chosenPlacement === 'inner',
+                              chosenFront,
+                              sizes,
+                            )
+                          }
+                          onApply={fill}
+                        />
+                      </div>
+                    </details>
+                  )}
                   {chosenPlacement === 'inner' && chosenType.innerFronts.length === 0 && (
                     <span className="muted basis-full">
                       {chosenType.internal

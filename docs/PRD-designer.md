@@ -470,3 +470,7 @@ Answer these before the status changes to ready.
 - **Compositions:** any number, listed on the composition screen: new, copy, delete (confirmed; one always remains), rename through the name field, click to edit. Changes save as they are made. The single composition of earlier versions becomes the first.
 - **Ticking:** compositions, and boxes of the library (with "tick all"), can be ticked together: **cut lists** (one job, each design a source of its own) or **part-list export** in any format into one file; with several compositions the composition's name starts each part name. Library boxes can also be deleted together. A design that cannot be built blocks both until fixed. No quantity per design, no separate file per design.
 - **Backup:** a JSON file with the box library and the compositions. Restoring adds to what is there, replacing items with the same id; a file that is not a backup changes nothing.
+
+### Drawer sizes one by one
+
+Once a compartment has drawers, each can be given its own height (front height, or its share of the opening behind a door) and its own kind (board box or a MERIVOBOX height). Listed from the top; the lowest drawer not typed takes the rest, and typed heights must add up. A drawer that cannot be built at its height refuses the change. Unequal drawers get unequal box heights. Setting the number of drawers again makes them equal.

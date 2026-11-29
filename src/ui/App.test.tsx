@@ -574,6 +574,29 @@ describe('Design view', () => {
     expect(screen.getByText(/95° blind corner hinges \(79B9550\), for doors: 1/)).toBeTruthy();
   });
 
+  it('gives drawers their own heights', () => {
+    open();
+    click('New cabinet to divide');
+    const svg = screen.getByRole('group', { name: 'Drawing board' });
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    type('Number of drawers', '3');
+    click('Set drawers');
+    // Picked again, now with drawers in it.
+    fireEvent(svg, new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300 }));
+    fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
+    type('Drawer 1: height, mm', '140');
+    type('Drawer 2: height, mm', '200');
+    // The lowest takes the rest: 716 less the two gaps and the two typed.
+    expect(screen.getByRole('textbox', { name: 'Drawer 3: height, mm' })).toHaveProperty(
+      'value',
+      '370',
+    );
+    click('Apply sizes');
+    for (const width of ['140', '200', '370'])
+      expect(screen.getAllByRole('cell', { name: width }).length).toBeGreaterThan(0);
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

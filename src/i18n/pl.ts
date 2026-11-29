@@ -609,4 +609,11 @@ export const pl: Record<MessageId, string> = {
   'backup.confirm': 'Przywrócić z tego pliku? Szafki i zestawienia obecne też w pliku zostaną zastąpione; pozostałe zostaną.',
   'backup.restored': 'Przywrócono szafki: {boxes}, zestawienia: {compositions}.',
   'backup.failed': 'Nie udało się przywrócić z tego pliku.',
+  'drawers.sizes': 'Rozmiary poszczególnych szuflad',
+  'drawers.number': 'Szuflada {n}',
+  'drawers.height': 'Szuflada {n}: wysokość, mm',
+  'drawers.kind': 'Szuflada {n}: rodzaj',
+  'drawers.hint': 'Od góry. Wysokości sumują się do {total} mm; najniższa nie wpisana przyjmuje resztę.',
+  'drawers.apply': 'Zastosuj rozmiary',
+  'drawers.sum': 'Wysokości sumują się do {sum} mm zamiast {total} mm.',
 };

@@ -607,6 +607,13 @@ export const en = {
   'backup.confirm': 'Restore from this file? Boxes and compositions it shares with this browser are replaced; others stay.',
   'backup.restored': 'Restored boxes: {boxes}, compositions: {compositions}.',
   'backup.failed': 'This file could not be restored.',
+  'drawers.sizes': 'Each drawer\'s size',
+  'drawers.number': 'Drawer {n}',
+  'drawers.height': 'Drawer {n}: height, mm',
+  'drawers.kind': 'Drawer {n}: kind',
+  'drawers.hint': 'From the top. The heights add up to {total} mm; the lowest one you have not typed takes the rest.',
+  'drawers.apply': 'Apply sizes',
+  'drawers.sum': 'The heights add up to {sum} mm instead of {total} mm.',
 };
 
 export type MessageId = keyof typeof en;
