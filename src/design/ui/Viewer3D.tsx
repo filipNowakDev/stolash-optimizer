@@ -3,6 +3,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import { t, type Locale } from '../../i18n';
 import type { Board } from '../core/cabinet';
 import type { View } from './Preview3D';
+import { Resizable } from './Resizable';
 
 const Preview3D = lazy(() => import('./Preview3D'));
 
@@ -23,13 +24,15 @@ interface Props {
   selected: string[];
   /** Another value frames the model anew. */
   frame: string;
-  /** The height outside full screen. */
+  /** The height outside full screen, until another is chosen. */
   height: string;
+  /** What a chosen height is remembered under. */
+  id: string;
   /** More controls for the toolbar. */
   children?: ReactNode;
 }
 
-export function Viewer3D({ locale, boards, selected, frame, height, children }: Props) {
+export function Viewer3D({ locale, boards, selected, frame, height, id, children }: Props) {
   const [view, setView] = useState<{ name: View; turn: number }>({ name: 'angle', turn: 0 });
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
@@ -51,7 +54,6 @@ export function Viewer3D({ locale, boards, selected, frame, height, children }: 
     };
   }, [full]);
 
-  const size = full ? 'min-h-0 flex-1' : height;
   const unavailable = t(locale, 'design.noPreview');
 
   return (
@@ -85,18 +87,20 @@ export function Viewer3D({ locale, boards, selected, frame, height, children }: 
           {t(locale, full ? 'viewer.exit' : 'viewer.full')}
         </button>
       </div>
-      <PreviewBoundary fallback={<p className="muted">{unavailable}</p>}>
-        <Suspense fallback={<div className={`${size} rounded-lg bg-slate-100`} />}>
-          <Preview3D
-            boards={boards}
-            open={open}
-            selected={selected}
-            view={view}
-            fallback={unavailable}
-            height={size}
-          />
-        </Suspense>
-      </PreviewBoundary>
+      <Resizable locale={locale} id={id} height={height} full={full}>
+        <PreviewBoundary fallback={<p className="muted">{unavailable}</p>}>
+          <Suspense fallback={<div className="h-full rounded-lg bg-slate-100" />}>
+            <Preview3D
+              boards={boards}
+              open={open}
+              selected={selected}
+              view={view}
+              fallback={unavailable}
+              height="h-full"
+            />
+          </Suspense>
+        </PreviewBoundary>
+      </Resizable>
     </section>
   );
 }

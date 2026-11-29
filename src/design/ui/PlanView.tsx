@@ -6,7 +6,10 @@ import { formatNumber } from '../../ui/format';
 import type { Board } from '../core/cabinet';
 import { followers, planOf, type Composition, type ResolvedBox } from '../core/composition';
 import { corners, toWorld } from '../core/frame';
+import { Resizable } from './Resizable';
+import { useZoom } from './useZoom';
 import { VIEW_HEIGHT } from './viewHeight';
+import { ZoomButtons } from './ZoomButtons';
 
 /** Snapping distance, in screen pixels. */
 const SNAP = 12;
@@ -60,7 +63,9 @@ export function PlanView(props: Props) {
     height: front - rear + 2 * margin,
   };
   // The picture holds still while something is dragged across it.
-  const view = moved && drag.current ? drag.current.view : fresh;
+  const still = moved && drag.current ? drag.current.view : fresh;
+  const zoom = useZoom({ x: still.left, y: still.top, w: still.width, h: still.height });
+  const view = { left: zoom.view.x, top: zoom.view.y, width: zoom.view.w, height: zoom.view.h };
   const text = Math.max(view.width, view.height) / 45;
   const mm = (value: number) => formatNumber(locale, value, 1);
 
@@ -78,7 +83,7 @@ export function PlanView(props: Props) {
       y: event.clientY,
       // Nothing laid out, as in tests: one pixel is one millimetre.
       scale: screen.width ? Math.max(view.width / screen.width, view.height / screen.height) : 1,
-      view,
+      view: fresh,
     };
   };
 
@@ -98,11 +103,13 @@ export function PlanView(props: Props) {
   );
 
   return (
+    <Resizable locale={locale} id="plan" height={VIEW_HEIGHT}>
     <svg
+      {...zoom.svg}
       role="group"
       aria-label={t(locale, 'compose.plan')}
       viewBox={`${view.left} ${view.top} ${view.width} ${view.height}`}
-      className={`${VIEW_HEIGHT} w-full touch-none rounded-lg bg-slate-50 select-none`}
+      className="h-full w-full touch-none rounded-lg bg-slate-50 select-none"
       onPointerDown={() => props.onSelect(null)}
       onPointerMove={(event) => drag.current && setMoved(offset(event))}
       onPointerUp={(event) => {
@@ -197,5 +204,7 @@ export function PlanView(props: Props) {
         />
       ))}
     </svg>
+    <ZoomButtons locale={locale} zoom={zoom} />
+    </Resizable>
   );
 }

@@ -722,6 +722,40 @@ describe('Design view', () => {
     expect(sheets.textContent).toMatch(/sheet 1 of \d+/);
   });
 
+  it('zooms the schematic and resizes it', () => {
+    open();
+    click('New wardrobe');
+    const sketch = screen.getByRole('group', { name: 'Drawing board' });
+    const whole = sketch.getAttribute('viewBox')!;
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(Number(sketch.getAttribute('viewBox')!.split(' ')[2])).toBeCloseTo(
+      Number(whole.split(' ')[2]) / 1.25,
+    );
+    click('Fit');
+    expect(sketch.getAttribute('viewBox')).toBe(whole);
+    const view = screen.getByTestId('view-schematic');
+    fireEvent.keyDown(within(view.parentElement!).getByRole('separator'), { key: 'ArrowDown' });
+    expect(view.style.height).toBe('440px');
+    localStorage.removeItem('stolash.view.schematic');
+  });
+
+  it('undoes and redoes changes to a composition', () => {
+    open();
+    click('Composition');
+    const undo = () => screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    const boxes = () => screen.queryByRole('list', { name: 'Boxes' });
+    expect(undo().disabled).toBe(true);
+    click('Add a box');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'New box' }));
+    expect(boxes()).toBeTruthy();
+    fireEvent.click(undo());
+    expect(boxes()).toBeNull();
+    click('Redo');
+    expect(boxes()).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(boxes()).toBeNull();
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

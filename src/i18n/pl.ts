@@ -807,4 +807,10 @@ export const pl: Record<MessageId, string> = {
   'drawings.pieces': 'W bryle',
   'parts.otherMaterial': 'Inny materiał…',
   'parts.newMaterial': 'Nazwa materiału',
+  'view.resize': 'Wysokość widoku',
+  'view.resizeHint': 'Przeciągnij, aby zmienić; kliknij dwukrotnie, aby przywrócić',
+  'view.zoomIn': 'Powiększ',
+  'view.zoomOut': 'Pomniejsz',
+  'view.fit': 'Dopasuj',
+  'view.zoomHint': 'Ctrl + kółko przybliża; środkowy przycisk lub Spacja + przeciąganie przesuwa',
 };

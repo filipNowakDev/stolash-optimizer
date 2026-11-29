@@ -805,6 +805,12 @@ export const en = {
   'drawings.pieces': 'In the box',
   'parts.otherMaterial': 'Another material…',
   'parts.newMaterial': 'Name of the material',
+  'view.resize': 'Height of the view',
+  'view.resizeHint': 'Drag to resize, double-click to reset',
+  'view.zoomIn': 'Zoom in',
+  'view.zoomOut': 'Zoom out',
+  'view.fit': 'Fit',
+  'view.zoomHint': 'Ctrl + wheel zooms; middle button or Space + drag moves',
 };
 
 export type MessageId = keyof typeof en;

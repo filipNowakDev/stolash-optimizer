@@ -16,6 +16,7 @@ import type { LibraryStore } from '../../store/LibraryStore';
 import { formatNumber } from '../../ui/format';
 import { parseInput } from '../../ui/validate';
 import { CarcassForm, type Drafts } from './CarcassForm';
+import { SCROLLS, SCROLLS_WIDE } from './columnClasses';
 import { BackSettings } from './BackSettings';
 import { BoxSettings } from './BoxSettings';
 import { ElementInspector } from './ElementInspector';
@@ -163,7 +164,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
     <div
       className={`grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] print:block ${custom ? 'lg:grid-rows-[auto_1fr] xl:grid-cols-[19rem_minmax(0,1fr)_21rem] xl:grid-rows-none' : ''}`}
     >
-      <div className="flex flex-col gap-6 print:hidden">
+      <div className={`flex flex-col gap-6 print:hidden ${custom ? SCROLLS_WIDE : SCROLLS}`}>
         {placed ? (
           <section className="card border-indigo-300 bg-indigo-50">
             <p className="text-sm">{t(locale, 'compose.editing')}</p>
@@ -304,6 +305,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
           selected={selected}
           frame={box.id}
           height={previewHeight}
+          id="model"
         >
           {/* A custom box has these on its drawing board, and they cover both views. */}
           {!custom && <div className="flex gap-2">{tools}</div>}
@@ -453,7 +455,7 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
 
       {box.template === 'custom' && (
         <section
-          className="card lg:col-start-1 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto print:hidden"
+          className="card lg:col-start-1 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:overscroll-contain print:hidden"
           aria-label={t(locale, 'panel.selected')}
         >
           <h2 className="font-semibold">{t(locale, 'panel.selected')}</h2>

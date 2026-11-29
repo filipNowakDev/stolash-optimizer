@@ -544,3 +544,10 @@ Assembly views give the overall height with the legs counted once, and beside it
 A box may have a finished panel outside its left and right side: by default as thick as and of the material of the fronts, from the rear edge to the face of the fronts, from the top of the box down to the floor. Its material, thickness, reach in front and whether it covers the legs can be set. It is a part like any other (banded on all but the rear edge), counts towards the room the box takes in a composition, and where it reaches the floor no composition plinth runs along that side or through it. No fixing holes are drilled for it.
 
 Every printed sheet names the project (typed in the drawings toolbar, the composition's name to begin with), the box with its size, and the sheet's number in the set; an element sheet lists which pieces of the box it stands for.
+
+### Working with the views
+
+- **Columns:** on wide screens the settings column and the element column stay in the window and scroll by themselves.
+- **Height:** each view has a bar under it to drag (or arrow keys); the height is remembered in the browser, and a double-click restores it.
+- **Zoom:** the drawing board and the composition's front and top views zoom with buttons or Ctrl and the wheel, and move with the middle button or Space and a drag; a plain drag keeps its old meaning.
+- **Undo:** compositions have undo and redo (buttons, Ctrl+Z and Ctrl+Y). All changes made on one visit to a placed box's design are one step. Adding, removing and renaming compositions is not undone.

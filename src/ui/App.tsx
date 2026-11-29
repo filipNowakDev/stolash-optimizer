@@ -7,6 +7,7 @@ import type { Box } from '../design/core/box';
 import { startBox, startComposition, type Defaults } from '../design/core/defaults';
 import { DefaultsDialog } from '../design/ui/DefaultsDialog';
 import { DefaultsContext } from '../design/ui/defaultsContext';
+import { useHistory } from '../design/ui/useHistory';
 import { DesignView } from '../design/ui/DesignView';
 import { CompositionView } from '../design/ui/CompositionView';
 import { editBox, linkedBox, type Composition } from '../design/core/composition';
@@ -96,6 +97,26 @@ export function App({ store, library: given }: Props) {
   };
   const changeComposition = (next: Composition) =>
     changeShelf({ ...shelf, list: shelf.list.map((c) => (c.id === next.id ? next : c)) });
+  /** The field last typed into, whose letters make one step to undo. */
+  const typing = useRef<Element | null>(null);
+  const history = useHistory(
+    composition,
+    (next) => {
+      typing.current = null;
+      changeComposition(next);
+    },
+    page === 'compose',
+  );
+  /** Whether the visit to a box's design under way has its step yet. */
+  const visited = useRef(false);
+  const editComposition = (next: Composition) => {
+    const field = document.activeElement;
+    const same =
+      field instanceof HTMLInputElement && field.type !== 'checkbox' && field === typing.current;
+    typing.current = field;
+    history.record(same);
+    changeComposition(next);
+  };
   /** The placed box open in the designer, if any. */
   const [editing, setEditing] = useState<string | null>(null);
   const edited = composition.boxes.find((p) => p.id === editing);
@@ -204,6 +225,7 @@ export function App({ store, library: given }: Props) {
       setBox(library.loadDraft() ?? box);
       setDefaults(library.loadDefaults());
       setShelf(loadShelf());
+      history.clear();
       // A plain backup has no job in it, so the one at hand stays.
       if (opened.session !== undefined) {
         changeSession(opened.session);
@@ -465,7 +487,12 @@ export function App({ store, library: given }: Props) {
               box={edited ? linkedBox(composition, edited) : box}
               onChange={
                 edited
-                  ? (next) => changeComposition(editBox(composition, edited.id, next))
+                  ? (next) => {
+                    // All the changes of one visit are undone together.
+                    history.record(visited.current);
+                    visited.current = true;
+                    changeComposition(editBox(composition, edited.id, next));
+                  }
                   : changeBox
               }
               onMakeCutLists={loadDesign}
@@ -489,8 +516,10 @@ export function App({ store, library: given }: Props) {
               locale={locale}
               library={library}
               composition={composition}
-              onChange={changeComposition}
+              onChange={editComposition}
+              history={history}
               onEdit={(id) => {
+                visited.current = false;
                 setEditing(id);
                 setPage('design');
               }}

@@ -25,7 +25,9 @@ import { paint } from '../core/finish';
 import { plinthBoards, plinthFinish, tuckLegs } from '../core/plinth';
 import { grainLocks, toParts } from '../core/toParts';
 import { AddBoxDialog } from './AddBoxDialog';
+import { SCROLLS_WIDE } from './columnClasses';
 import { Elevation } from './Elevation';
+import type { History } from './useHistory';
 import { hardwareLines, namesFor } from './names';
 import { NumberInput } from './NumberInput';
 import { PlanView } from './PlanView';
@@ -44,6 +46,8 @@ interface Props {
   onMakeCutLists: (parts: Part[], grainLock: Record<string, boolean>) => void;
   /** The saved compositions, shown over the settings of this one. */
   list: ReactNode;
+  /** Kept above this view, so that it outlasts a visit to a box's design. */
+  history: History;
 }
 
 export function CompositionView(props: Props) {
@@ -123,7 +127,7 @@ export function CompositionView(props: Props) {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-rows-none xl:grid-cols-[19rem_minmax(0,1fr)_21rem] print:hidden">
-      <div className="flex flex-col gap-6">
+      <div className={`flex flex-col gap-6 ${SCROLLS_WIDE}`}>
         {props.list}
         <section className="card" aria-label={t(locale, 'compose.title')}>
           <h2 className="font-semibold">{t(locale, 'compose.title')}</h2>
@@ -253,7 +257,25 @@ export function CompositionView(props: Props) {
               </button>
             ))}
             <span className="muted">{t(locale, 'compose.hint')}</span>
-            <label className="check ml-auto">
+            <div className="ml-auto flex gap-2">
+              <button
+                type="button"
+                className="btn"
+                disabled={!props.history.canUndo}
+                onClick={props.history.undo}
+              >
+                {t(locale, 'history.undo')}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={!props.history.canRedo}
+                onClick={props.history.redo}
+              >
+                {t(locale, 'history.redo')}
+              </button>
+            </div>
+            <label className="check">
               <input
                 type="checkbox"
                 checked={hideFronts}
@@ -308,6 +330,7 @@ export function CompositionView(props: Props) {
           selected={highlighted}
           frame={composition.boxes.map((b) => b.id).join()}
           height={VIEW_HEIGHT}
+          id="model-composition"
         />
 
         <section className="card">
@@ -366,7 +389,7 @@ export function CompositionView(props: Props) {
       </div>
 
       <section
-        className="card lg:col-start-1 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
+        className="card lg:col-start-1 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:overscroll-contain"
         aria-label={t(locale, 'compose.selected')}
       >
         <h2 className="font-semibold">{t(locale, 'compose.selected')}</h2>

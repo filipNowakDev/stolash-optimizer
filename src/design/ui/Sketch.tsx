@@ -41,7 +41,10 @@ import { DrawerSizes } from './DrawerSizes';
 import { FixedFrontForm } from './FixedFrontForm';
 import { SizeForm } from './SizeForm';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
+import { Resizable } from './Resizable';
+import { useZoom } from './useZoom';
 import { VIEW_HEIGHT } from './viewHeight';
+import { ZoomButtons } from './ZoomButtons';
 
 /** What is across and up in each view, and the axis looked along. */
 const VIEWS = {
@@ -136,7 +139,9 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   /** Room under the box for its legs, where height is seen. */
   const under = up === 'y' ? box.params.H - body.H : 0;
   const margin = Math.max(width, height + under) * 0.08;
-  const view = { w: width + 2 * margin, h: height + under + 2 * margin };
+  const whole = { x: -margin, y: -margin, w: width + 2 * margin, h: height + under + 2 * margin };
+  const zoom = useZoom(whole, `${box.id}:${name}`);
+  const { view } = zoom;
   const x = (value: number) => value;
   const y = (value: number) => (flip ? height - value : value);
   // About the size of a finger tip, whatever the box measures.
@@ -173,8 +178,8 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
     const left = screen.left + (screen.width - view.w / scale) / 2;
     const top = screen.top + (screen.height - view.h / scale) / 2;
     return {
-      x: (event.clientX - left) * scale - margin,
-      y: height - ((event.clientY - top) * scale - margin),
+      x: view.x + (event.clientX - left) * scale,
+      y: height - (view.y + (event.clientY - top) * scale),
       scale,
     };
   };
@@ -395,11 +400,13 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
           {t(locale, 'design.hideFronts')}
         </label>
       </div>
+      <Resizable locale={locale} id="schematic" height={VIEW_HEIGHT}>
       <svg
+        {...zoom.svg}
         role="group"
         aria-label={t(locale, 'sketch.title')}
-        viewBox={`${-margin} ${-margin} ${view.w} ${view.h}`}
-        className={`${VIEW_HEIGHT} w-full touch-none rounded-lg bg-slate-50 select-none`}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        className="h-full w-full touch-none rounded-lg bg-slate-50 select-none"
         onPointerMove={move}
         onPointerUp={stop}
         onPointerCancel={stop}
@@ -621,6 +628,8 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
           </g>
         ))}
       </svg>
+      <ZoomButtons locale={locale} zoom={zoom} />
+      </Resizable>
       {slots.length > 0 ? (
         <div role="group" aria-label={t(locale, 'fill.title')} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
