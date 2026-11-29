@@ -108,4 +108,17 @@
   * {
     print-color-adjust: exact;
   }
+  /* The drawings stand alone, one sheet to a page. */
+  body.drawings-open > #root {
+    display: none;
+  }
+  .drawings {
+    position: static;
+    overflow: visible;
+    background: none;
+    padding: 0;
+  }
+  .drawings .sheet {
+    break-after: page;
+  }
 }

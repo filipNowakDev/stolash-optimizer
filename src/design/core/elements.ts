@@ -1,0 +1,155 @@
+// The numbered elements of the drawings: boards that are cut and drilled alike,
+// with their holes measured on the board itself. Pure.
+import type { Axis, Board, Face } from './cabinet';
+import type { Drilling, Hole, HoleKind } from './drilling';
+import type { Names } from './toParts';
+import { toParts } from './toParts';
+
+/** A hole as measured from the lower left corner of the drawn face. */
+export interface PartHole {
+  /** 'face': the drawn face; 'back': the other one; else into an end or edge. */
+  where: 'face' | 'back' | 'left' | 'right' | 'bottom' | 'top';
+  x: number;
+  y: number;
+  d: number;
+  depth: number | null;
+  kind: HoleKind;
+}
+
+export interface Element {
+  number: number;
+  name: string;
+  material: string;
+  /** Along the grain, across it, and thick. */
+  length: number;
+  width: number;
+  thickness: number;
+  quantity: number;
+  /** Which edges are banded, as drawn. */
+  banded: ('left' | 'right' | 'bottom' | 'top')[];
+  /** The side of the box the drawn face looks to. */
+  seen: Face;
+  holes: PartHole[];
+  /** Runner lines: height on the part and distances from the front edge. */
+  marks: { at: number; fromFront: number[]; vertical: boolean }[];
+  boardIds: string[];
+}
+
+const AXES: Axis[] = ['x', 'y', 'z'];
+const UNIT: Record<Axis, [number, number, number]> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const round = (value: number) => Math.round(value * 10) / 10;
+
+const opposite = (face: Face) => `${face[0] === '+' ? '-' : '+'}${face[1]}` as Face;
+
+/**
+ * How a board is laid out on paper: seen from `seen`, the grain running across
+ * the sheet. A coordinate that runs the other way is counted from the far end.
+ */
+function layout(board: Board, seen: Face) {
+  const t = board.thicknessAxis;
+  const u = board.grainAxis;
+  const v = AXES.find((a) => a !== t && a !== u)!;
+  const [a, b] = [UNIT[u], UNIT[v]];
+  const normal = AXES.indexOf(t);
+  const cross = [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ][normal]!;
+  // Right, up and towards the viewer have to turn the right way round.
+  const flip = cross * (seen[0] === '+' ? 1 : -1) < 0;
+  const x = (value: number) =>
+    round(flip ? board.position[u] + board.size[u] - value : value - board.position[u]);
+  const y = (value: number) => round(value - board.position[v]);
+  const sides = {
+    [`${flip ? '+' : '-'}${u}`]: 'left',
+    [`${flip ? '-' : '+'}${u}`]: 'right',
+    [`-${v}`]: 'bottom',
+    [`+${v}`]: 'top',
+  } as Record<Face, 'left' | 'right' | 'bottom' | 'top'>;
+  return { t, u, v, x, y, sides };
+}
+
+/** The face worth drawing: the one most is drilled into. */
+function drawnFace(board: Board, holes: Hole[]): Face {
+  const t = board.thicknessAxis;
+  const count = (face: Face) =>
+    holes.filter((h) => h.face === face && h.depth !== null).length * 2 +
+    holes.filter((h) => h.face === face).length;
+  const [plus, minus] = [`+${t}` as Face, `-${t}` as Face];
+  return count(minus) > count(plus) ? minus : plus;
+}
+
+/** Numbers the boards: those alike in size, name and drilling share a number. */
+export function elements(boards: Board[], drilling: Drilling, names: Names): Element[] {
+  const found = new Map<string, Element>();
+  for (const board of boards) {
+    if (board.hardware) continue;
+    const own = drilling.holes.filter((h) => h.board === board.id);
+    const seen = drawnFace(board, own);
+    const { t, u, v, x, y, sides } = layout(board, seen);
+    const holes = own
+      .map((hole): PartHole => {
+        const where =
+          hole.face === seen
+            ? ('face' as const)
+            : hole.face === opposite(seen)
+              ? ('back' as const)
+              : sides[hole.face]!;
+        // A screw through the board is entered from the other side or this one.
+        return {
+          where,
+          x: x(hole.at[u]),
+          y: y(hole.at[v]),
+          d: hole.d,
+          depth: hole.depth,
+          kind: hole.kind,
+        };
+      })
+      .sort((p, q) => p.where.localeCompare(q.where) || p.x - q.x || p.y - q.y || p.d - q.d);
+    const marks = drilling.marks
+      .filter((m) => m.board === board.id)
+      .map((m) => {
+        const vertical = u === 'y';
+        return {
+          at: vertical ? x(m.y) : y(m.y),
+          fromFront: m.fromFront,
+          vertical,
+        };
+      })
+      .sort((p, q) => p.at - q.at);
+    const part = toParts([board], names)[0]!;
+    const banded = board.banded.flatMap((f) => (sides[f] ? [sides[f]] : [])).sort();
+    const shape = {
+      name: part.name,
+      material: part.material,
+      length: part.length,
+      width: part.width,
+      thickness: board.size[t],
+      banded: Object.keys(part.edges).length > 0 ? banded : [],
+      holes,
+      marks,
+    };
+    const key = JSON.stringify(shape);
+    const same = found.get(key);
+    if (same) {
+      same.quantity++;
+      same.boardIds.push(board.id);
+    } else
+      found.set(key, { ...shape, number: found.size + 1, quantity: 1, seen, boardIds: [board.id] });
+  }
+  return [...found.values()];
+}
+
+/** What the drilling takes: screws, dowels, pins and hinges. */
+export function fixings(drilling: Drilling) {
+  const count = (kind: HoleKind) => drilling.holes.filter((h) => h.kind === kind).length;
+  return {
+    confirmats: count('confirmat'),
+    // One dowel to a hole in a face and one in an end.
+    dowels: count('dowel') / 2,
+    // Six holes a shelf side to adjust it, but a pin only at each corner.
+    pins: (count('pin') / 6) * 2,
+    hinges: count('cup'),
+  };
+}

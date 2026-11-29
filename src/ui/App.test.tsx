@@ -636,6 +636,21 @@ describe('Design view', () => {
     );
   });
 
+  it('shows printable drawings with numbered elements and holes', async () => {
+    open();
+    click('Drawings for printing');
+    const sheets = await screen.findByRole('dialog', { name: 'Printable drawings' });
+    expect(sheets.querySelectorAll('.sheet').length).toBeGreaterThan(5);
+    expect(screen.getByRole('region', { name: 'Assembly: carcass' })).toBeTruthy();
+    expect(sheets.textContent).toContain('confirmats 12, dowels 0');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Carcass joints' }), {
+      target: { value: 'confirmatDowel' },
+    });
+    expect(sheets.textContent).toContain('confirmats 8, dowels 12');
+    click('Close (Esc)');
+    expect(screen.queryByRole('dialog', { name: 'Printable drawings' })).toBeNull();
+  });
+
   it('changes the gaps between fronts', () => {
     open();
     click('New cabinet to divide');

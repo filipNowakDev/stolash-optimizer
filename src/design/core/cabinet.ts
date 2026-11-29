@@ -308,6 +308,8 @@ function boards(p: CarcassParams): Board[] {
       'x',
       ['+z'],
     );
+    // On pins: drilled for, and not screwed.
+    if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
   }
 
   if (p.back === 'overlay') {

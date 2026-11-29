@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, lazy, Suspense, useCallback } from 'react';
+
+// Loaded when asked for: only printing needs it.
+const DrawingsView = lazy(() => import('./drawings/DrawingsView'));
 import { drawerRooms } from '../core/drawerRoom';
 import { paint } from '../core/finish';
 import { FinishSettings } from './FinishSettings';
@@ -45,6 +48,8 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
   const [selectedBoard, setSelectedBoard] = useState<string | null>(null);
   const [hideFronts, setHideFronts] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const closeDrawings = useCallback(() => setDrawing(false), []);
 
   const carcass = useMemo(
     () => (box.template === 'carcass' ? buildCabinet(box.params) : null),
@@ -371,6 +376,26 @@ export function DesignView({ locale, library, box, onChange, onMakeCutLists, onM
           >
             {t(locale, 'design.make')}
           </button>
+          <button
+            type="button"
+            className="btn self-start"
+            disabled={parts.length === 0 || !valid}
+            onClick={() => setDrawing(true)}
+          >
+            {t(locale, 'drawings.open')}
+          </button>
+          {drawing && (
+            <Suspense fallback={<p className="muted">…</p>}>
+              <DrawingsView
+                locale={locale}
+                name={box.name}
+                size={box.params}
+                boards={[...boards, ...legs]}
+                names={names}
+                onClose={closeDrawings}
+              />
+            </Suspense>
+          )}
         </section>
 
         <ShapeDrawings locale={locale} parts={parts} />

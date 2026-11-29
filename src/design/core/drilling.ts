@@ -1,0 +1,357 @@
+// Where the boards of a box are drilled (docs/PRD-designer.md section 8). Pure.
+//
+// Holes are worked out from where the boards stand, in the box's own
+// coordinates. The offsets in DRILLING are common practice, not a standard:
+// check them against the workshop's before drilling.
+import { hingeOf, type Axis, type Board, type Face } from './cabinet';
+import { MERIVOBOX } from './blum';
+
+export const JOINTS = ['confirmat', 'confirmatDowel'] as const;
+export type Joint = (typeof JOINTS)[number];
+
+export const DRILLING = {
+  /** Konfirmat 7 x 50: through one board, a pilot into the end of the other. */
+  confirmat: { through: 7, pilot: 5, pilotDepth: 40 },
+  /** Dowel 8 x 35. */
+  dowel: { d: 8, faceDepth: 13, endDepth: 22 },
+  /** Joints: from the ends of the joint line; a third fixing past `third`. */
+  joint: { inset: 50, third: 400, beside: 32 },
+  /** System 32 shelf pins: from the front and rear of the shelf; rows either side. */
+  pin: { d: 5, depth: 12, inset: 37, step: 32 },
+  /** Blum CLIP top: cup centre from the door edge, screws beside it. */
+  hinge: { cup: 35, cupDepth: 13, fromEdge: 22.5, screw: 2.5, screwAside: 22.5, screwIn: 9.5, fromEnd: 100 },
+  /** Cross mounting plate: from the front of the side, two holes 32 apart. */
+  plate: { d: 5, depth: 12, fromFront: 37, apart: 32 },
+  /** MERIVOBOX, catalogue 2024/2025 pages 254-265 and 289. */
+  merivobox: {
+    front: { d: 10, depth: 12, up: 33.5, step: 32, high: 128, fromSide: 20.5 },
+    back: { d: 2.5, depth: 10, fromSide: 11, fromTop: 10 },
+    base: { d: 2.5, depth: 8, fromSide: 9, fromFront: 16 },
+    /** Runner 450 (40 kg): its screws, from the front of the cabinet side. */
+    runner: { short: [37, 69, 197, 229], long: [37, 69, 261, 293], longFrom: 400 },
+  },
+} as const;
+
+export type HoleKind =
+  | 'confirmat'
+  | 'pilot'
+  | 'dowel'
+  | 'pin'
+  | 'cup'
+  | 'cupScrew'
+  | 'plate'
+  | 'frontFix'
+  | 'backFix'
+  | 'baseFix';
+
+export interface Hole {
+  board: string;
+  /** The face it is drilled into; an end or edge of the board for end holes. */
+  face: Face;
+  /** Its centre on that face, in box coordinates. */
+  at: Record<Axis, number>;
+  d: number;
+  /** Null: right through. */
+  depth: number | null;
+  kind: HoleKind;
+}
+
+/** A line to mount something along, where hole heights are not given. */
+export interface Mark {
+  board: string;
+  face: Face;
+  /** Height of the line, and the distances from the front to mark on it. */
+  y: number;
+  fromFront: number[];
+  kind: 'runner';
+}
+
+export interface Drilling {
+  holes: Hole[];
+  marks: Mark[];
+  /** Doors hung on a fixed front, whose plates are not worked out. */
+  unplaced: string[];
+}
+
+const AXES: Axis[] = ['x', 'y', 'z'];
+const CLOSE = 0.6;
+
+const low = (b: Board, a: Axis) => b.position[a];
+const high = (b: Board, a: Axis) => b.position[a] + b.size[a];
+const round = (value: number) => Math.round(value * 10) / 10;
+const plain = (b: Board) => !b.hardware && !b.tilt && !b.points;
+
+/** A face of a board: which way, and where along that axis. */
+const face = (axis: Axis, sign: 1 | -1) => `${sign > 0 ? '+' : '-'}${axis}` as Face;
+
+const point = (values: Partial<Record<Axis, number>>) => ({
+  x: round(values.x!),
+  y: round(values.y!),
+  z: round(values.z!),
+});
+
+/** Along a joint line: where the confirmats go, and where the dowels. */
+export function alongJoint(length: number, joint: Joint) {
+  const { inset, third, beside } = DRILLING.joint;
+  const end = length < 3 * inset ? length / 4 : inset;
+  const ends = [end, length - end];
+  const middle = length > third ? [length / 2] : [];
+  if (joint === 'confirmat') return { confirmats: [...ends, ...middle].sort((a, b) => a - b), dowels: [] };
+  // Dowels beside the confirmats, where there is room for them.
+  const room = length - 2 * (end + beside) > beside;
+  return {
+    confirmats: ends,
+    dowels: room ? [end + beside, ...middle, length - end - beside] : [],
+  };
+}
+
+/** Boards fixed to each other end to face. */
+const joinable = (b: Board) =>
+  plain(b) &&
+  !b.removable &&
+  b.material === 'carcass' &&
+  !['back', 'blind', 'plinth', 'drawerBottom', 'drawerBack'].includes(b.role);
+
+function joints(boards: Board[], joint: Joint): Hole[] {
+  const holes: Hole[] = [];
+  const parts = boards.filter(joinable);
+  for (const through of parts) {
+    const a = through.thicknessAxis;
+    for (const end of parts) {
+      const b = end.thicknessAxis;
+      // The two of one drawer, or neither of a drawer.
+      if (end === through || b === a || end.drawer !== through.drawer) continue;
+      const sign =
+        Math.abs(low(end, a) - high(through, a)) < CLOSE
+          ? 1
+          : Math.abs(high(end, a) - low(through, a)) < CLOSE
+            ? -1
+            : 0;
+      // The whole thickness of the one has to land on the face of the other.
+      if (!sign || low(end, b) < low(through, b) - CLOSE || high(end, b) > high(through, b) + CLOSE)
+        continue;
+      const c = AXES.find((axis) => axis !== a && axis !== b)!;
+      const from = Math.max(low(end, c), low(through, c));
+      const length = Math.min(high(end, c), high(through, c)) - from;
+      if (length < 60) continue;
+
+      const near = sign > 0 ? high(through, a) : low(through, a);
+      const far = sign > 0 ? low(through, a) : high(through, a);
+      const centre = low(end, b) + end.size[b] / 2;
+      const at = (along: number, depthAt: number) =>
+        point({ [a]: depthAt, [b]: centre, [c]: from + along });
+      // A board against the far side leaves no way in for a screw.
+      const blocked = parts.some(
+        (other) =>
+          other !== end &&
+          other !== through &&
+          Math.abs((sign > 0 ? high(other, a) : low(other, a)) - far) < CLOSE &&
+          centre > low(other, b) &&
+          centre < high(other, b),
+      );
+      const { confirmats, dowels } = alongJoint(length, joint);
+      const screws = blocked ? [] : confirmats;
+      const pegs = blocked ? [...confirmats, ...dowels].sort((x, y) => x - y) : dowels;
+      const { confirmat, dowel } = DRILLING;
+      for (const along of screws) {
+        holes.push(
+          { board: through.id, face: face(a, -sign as 1 | -1), at: at(along, far), d: confirmat.through, depth: null, kind: 'confirmat' },
+          { board: end.id, face: face(a, -sign as 1 | -1), at: at(along, near), d: confirmat.pilot, depth: confirmat.pilotDepth, kind: 'pilot' },
+        );
+      }
+      for (let along of pegs) {
+        // Not into a hole drilled from the other side.
+        const taken = holes.some((h) => {
+          if (h.board !== through.id || h.kind !== 'dowel') return false;
+          return Math.abs(h.at[c] - (from + along)) < dowel.d && Math.abs(h.at[b] - centre) < dowel.d;
+        });
+        if (taken) along += DRILLING.joint.beside;
+        holes.push(
+          { board: through.id, face: face(a, sign), at: at(along, near), d: dowel.d, depth: dowel.faceDepth, kind: 'dowel' },
+          { board: end.id, face: face(a, -sign as 1 | -1), at: at(along, near), d: dowel.d, depth: dowel.endDepth, kind: 'dowel' },
+        );
+      }
+    }
+  }
+  return holes;
+}
+
+function shelfPins(boards: Board[]): Hole[] {
+  const holes: Hole[] = [];
+  const { pin } = DRILLING;
+  const uprights = boards.filter((b) => plain(b) && !b.drawer && b.thicknessAxis === 'x');
+  for (const shelf of boards.filter((b) => plain(b) && b.removable && b.thicknessAxis === 'y')) {
+    for (const side of uprights) {
+      const sign =
+        Math.abs(low(shelf, 'x') - high(side, 'x')) <= 3
+          ? 1
+          : Math.abs(low(side, 'x') - high(shelf, 'x')) <= 3
+            ? -1
+            : 0;
+      const under = low(shelf, 'y') - pin.d / 2;
+      if (!sign || under < low(side, 'y') || under > high(side, 'y')) continue;
+      for (const z of [high(shelf, 'z') - pin.inset, low(shelf, 'z') + pin.inset])
+        for (const row of [-1, 0, 1]) {
+          const y = under + row * pin.step;
+          if (y <= low(side, 'y') || y >= high(side, 'y')) continue;
+          holes.push({
+            board: side.id,
+            face: face('x', sign),
+            at: point({ x: sign > 0 ? high(side, 'x') : low(side, 'x'), y, z }),
+            d: pin.d,
+            depth: pin.depth,
+            kind: 'pin',
+          });
+        }
+    }
+  }
+  return holes;
+}
+
+export const hingeCount = (height: number) =>
+  height <= 900 ? 2 : height <= 1600 ? 3 : height <= 2000 ? 4 : 5;
+
+function hinges(boards: Board[], width: number, unplaced: string[]): Hole[] {
+  const holes: Hole[] = [];
+  const { hinge, plate } = DRILLING;
+  const sides = boards.filter(
+    (b) => plain(b) && !b.drawer && b.thicknessAxis === 'x' && b.material === 'carcass',
+  );
+  for (const door of boards.filter((b) => plain(b) && b.role === 'door')) {
+    const left = hingeOf(door, width) === 'left';
+    const edge = left ? low(door, 'x') : high(door, 'x');
+    const inward = left ? 1 : -1;
+    const n = hingeCount(door.size.y);
+    const first = low(door, 'y') + hinge.fromEnd;
+    const step = (door.size.y - 2 * hinge.fromEnd) / (n - 1);
+    for (let i = 0; i < n; i++) {
+      const y = first + i * step;
+      const rear = low(door, 'z');
+      const cup = edge + inward * hinge.fromEdge;
+      const drill = (x: number, at: number, d: number, depth: number, kind: HoleKind) =>
+        holes.push({ board: door.id, face: '-z', at: point({ x, y: at, z: rear }), d, depth, kind });
+      drill(cup, y, hinge.cup, hinge.cupDepth, 'cup');
+      for (const aside of [-hinge.screwAside, hinge.screwAside])
+        drill(cup + inward * hinge.screwIn, y + aside, hinge.screw, hinge.cupDepth, 'cupScrew');
+
+      if (door.onFixed) continue;
+      // The upright whose inner face is nearest the hinged edge.
+      const inner = (side: Board) => (left ? high(side, 'x') : low(side, 'x'));
+      const side = sides
+        .filter(
+          (s) =>
+            low(s, 'y') < y &&
+            high(s, 'y') > y &&
+            Math.abs(inner(s) - edge) <= s.size.x + 8,
+        )
+        .sort((p, q) => Math.abs(inner(p) - edge) - Math.abs(inner(q) - edge))[0];
+      if (!side) continue;
+      // A door inside the carcass moves the plate back by its own thickness.
+      const inset = high(door, 'z') <= high(side, 'z') + CLOSE ? door.size.z : 0;
+      for (const half of [-plate.apart / 2, plate.apart / 2])
+        holes.push({
+          board: side.id,
+          face: face('x', inward as 1 | -1),
+          at: point({ x: inner(side), y: y + half, z: high(side, 'z') - plate.fromFront - inset }),
+          d: plate.d,
+          depth: plate.depth,
+          kind: 'plate',
+        });
+    }
+    if (door.onFixed) unplaced.push(door.id);
+  }
+  return holes;
+}
+
+/** Holes and marks for drawers: bought MERIVOBOX parts, and where runners go. */
+function drawers(boards: Board[], found: Drilling) {
+  const uprights = boards.filter((b) => plain(b) && !b.drawer && b.thicknessAxis === 'x');
+  const ids = [...new Set(boards.flatMap((b) => (b.drawer ? [b.drawer] : [])))];
+  const { front, back, base: under, runner } = DRILLING.merivobox;
+
+  for (const id of ids) {
+    const own = boards.filter((b) => b.drawer === id);
+    const base = own.find((b) => b.role === 'drawerBottom');
+    if (!base) continue;
+    const metal = own.find((b) => b.role === 'drawerSide' && b.hardware);
+    const bought = metal && /MERIVOBOX ([NMKE])\b.*NL (\d+)/.exec(metal.name ?? '');
+    const half = bought ? MERIVOBOX.widthLess / 2 : 13;
+    const walls = own.filter((b) => b.role === 'drawerSide');
+    // The inside faces of the cabinet at this drawer.
+    const left = bought ? low(base, 'x') - half : Math.min(...walls.map((w) => low(w, 'x'))) - half;
+    const right = bought ? high(base, 'x') + half : Math.max(...walls.map((w) => high(w, 'x'))) + half;
+    const floor = bought ? low(base, 'y') - MERIVOBOX.baseAbove : low(base, 'y');
+    const mid = bought
+      ? floor
+      : (Math.min(...walls.map((w) => low(w, 'y'))) + Math.max(...walls.map((w) => high(w, 'y')))) / 2;
+    const length = bought ? Number(bought[2]) : 0;
+    const depths = !bought
+      ? []
+      : [...(length >= runner.longFrom ? runner.long : runner.short)];
+
+    for (const [x, sign] of [
+      [left, 1],
+      [right, -1],
+    ] as const) {
+      const side = uprights.find(
+        (s) =>
+          Math.abs((sign > 0 ? high(s, 'x') : low(s, 'x')) - x) <= 1 &&
+          low(s, 'y') <= mid + 1 &&
+          high(s, 'y') > mid,
+      );
+      if (side)
+        found.marks.push({ board: side.id, face: face('x', sign), y: round(mid), fromFront: depths, kind: 'runner' });
+    }
+    if (!bought) continue;
+
+    const height = bought[1] as 'N' | 'M' | 'K' | 'E';
+    const panel = own.find((b) => b.role === 'drawerFront');
+    if (panel) {
+      const rows = [front.up, front.up + front.step];
+      if (height === 'E') rows.push(front.up + front.step + front.high);
+      for (const x of [left + front.fromSide, right - front.fromSide])
+        for (const up of rows)
+          found.holes.push({
+            board: panel.id,
+            face: '-z',
+            at: point({ x, y: floor + up, z: low(panel, 'z') }),
+            d: front.d,
+            depth: front.depth,
+            kind: 'frontFix',
+          });
+    }
+    const rear = own.find((b) => b.role === 'drawerBack');
+    if (rear) {
+      const rows = { N: [0], M: [0, 32], K: [0, 32, 64], E: [0, 32, 96, 128] }[height];
+      for (const x of [low(rear, 'x') + back.fromSide, high(rear, 'x') - back.fromSide])
+        for (const down of rows)
+          found.holes.push({
+            board: rear.id,
+            face: '+z',
+            at: point({ x, y: high(rear, 'y') - back.fromTop - down, z: high(rear, 'z') }),
+            d: back.d,
+            depth: back.depth,
+            kind: 'backFix',
+          });
+    }
+    const apart = length <= 300 ? 128 : 256;
+    for (const x of [low(base, 'x') + under.fromSide, high(base, 'x') - under.fromSide])
+      for (const z of [high(base, 'z') - under.fromFront, high(base, 'z') - under.fromFront - apart])
+        found.holes.push({
+          board: base.id,
+          face: '-y',
+          at: point({ x, y: low(base, 'y'), z }),
+          d: under.d,
+          depth: under.depth,
+          kind: 'baseFix',
+        });
+  }
+}
+
+/** Everything to drill in a box of this width, joined as chosen. */
+export function drill(boards: Board[], width: number, joint: Joint): Drilling {
+  const found: Drilling = { holes: [], marks: [], unplaced: [] };
+  found.holes.push(...joints(boards, joint), ...shelfPins(boards), ...hinges(boards, width, found.unplaced));
+  drawers(boards, found);
+  return found;
+}
