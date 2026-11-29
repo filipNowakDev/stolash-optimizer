@@ -17,7 +17,7 @@ import {
   split,
   type Compartment,
 } from '../core/compartments';
-import { MERIVOBOX_HEIGHTS } from '../core/blum';
+import { DRAWER_TYPES, drawerType, typeOfDrawer, type InnerFront } from '../core/drawerTypes';
 import {
   addDoorsOver,
   around,
@@ -27,8 +27,7 @@ import {
   slotKey,
   type Slot,
 } from '../core/openings';
-import { addDrawers, type DrawerSystem } from '../core/drawers';
-import type { InnerFront } from '../core/innerFront';
+import { addDrawers } from '../core/drawers';
 import { moveBoard } from '../core/move';
 import { silhouette } from '../core/solid';
 import { cutOut, join, joinable } from '../core/remove';
@@ -118,7 +117,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   /** A point inside each slot that is picked. */
   const [chosen, setChosen] = useState<{ x: number; y: number }[]>([]);
   const [several, setSeveral] = useState(false);
-  const [system, setSystem] = useState<DrawerSystem | null>(null);
+  const [system, setSystem] = useState<string | null>(null);
   const [placement, setPlacement] = useState<'inner' | 'outer' | null>(null);
   const [innerFront, setInnerFront] = useState<InnerFront | null>(null);
   const { across, up, depth, flip } = VIEWS[name];
@@ -308,8 +307,9 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
   // What is in the picked compartment now, which the choices start from.
   const drawerIds = field ? drawersIn(boards, field) : [];
   const drawerBoards = boards.filter((b) => b.drawer && drawerIds.includes(b.drawer));
-  const metal = /MERIVOBOX (\w)/.exec(drawerBoards.find((b) => b.hardware && b.name)?.name ?? '')?.[1];
-  const chosenSystem = system ?? (metal as DrawerSystem | undefined) ?? 'board';
+  const chosenSystem =
+    system ?? (drawerIds[0] ? typeOfDrawer(box.boards, drawerIds[0]).id : 'board');
+  const chosenType = drawerType(chosenSystem);
   const chosenPlacement =
     placement ??
     (drawerBoards.some((b) => b.inner) || (field && doors.length > 0 && drawerIds.length === 0)
@@ -754,12 +754,11 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     aria-label={t(locale, 'fill.system')}
                     className="input"
                     value={chosenSystem}
-                    onChange={(event) => setSystem(event.target.value as DrawerSystem)}
+                    onChange={(event) => setSystem(event.target.value)}
                   >
-                    <option value="board">{t(locale, 'fill.system.board')}</option>
-                    {MERIVOBOX_HEIGHTS.map((h) => (
-                      <option key={h} value={h}>
-                        MERIVOBOX {h}
+                    {DRAWER_TYPES.map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {type.name ?? t(locale, 'fill.system.board')}
                       </option>
                     ))}
                   </select>
@@ -772,15 +771,18 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     <option value="outer">{t(locale, 'fill.placement.outer')}</option>
                     <option value="inner">{t(locale, 'fill.placement.inner')}</option>
                   </select>
-                  {chosenPlacement === 'inner' && chosenSystem === 'E' && (
+                  {chosenPlacement === 'inner' && chosenType.innerFronts.length > 0 && (
                     <select
                       aria-label={t(locale, 'fill.innerFront')}
                       className="input"
                       value={chosenFront}
                       onChange={(event) => setInnerFront(event.target.value as InnerFront)}
                     >
-                      <option value="rail">{t(locale, 'fill.innerFront.rail')}</option>
-                      <option value="full">{t(locale, 'fill.innerFront.full')}</option>
+                      {chosenType.innerFronts.map((id) => (
+                        <option key={id} value={id}>
+                          {t(locale, `fill.innerFront.${id}`)}
+                        </option>
+                      ))}
                     </select>
                   )}
                   <CountForm
@@ -804,6 +806,13 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     }
                     onApply={fill}
                   />
+                  {chosenPlacement === 'inner' && chosenType.innerFronts.length === 0 && (
+                    <span className="muted basis-full">
+                      {chosenType.internal
+                        ? chosenType.name && t(locale, 'fill.note.noChoice')
+                        : t(locale, 'fill.note.noInternal')}
+                    </span>
+                  )}
                 </div>
               </>
             )}

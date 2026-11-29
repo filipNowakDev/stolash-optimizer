@@ -1,7 +1,7 @@
 // Box library seam, apart from ProjectStore. Asynchronous so that IndexedDB or a
 // server can replace localStorage without touching the views.
 import { newBox, newCustomBox, type Box } from '../design/core/box';
-import { completeInnerFronts } from '../design/core/innerFront';
+import { completeInnerFronts } from '../design/core/drawerTypes';
 
 export const LIBRARY_KEYS = {
   library: 'stolash.library.v1',

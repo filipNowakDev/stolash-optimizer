@@ -287,6 +287,10 @@ Rotating a custom board:
 
 A custom box has four gap settings, kept with it: round the fronts (default 2), between fronts (3), beside removable shelves (1 each side) and shelf setback from the front (20). The parametric box has the same numbers under Fronts and Shelves. Changing one moves the fronts or shelves already there and is used for new ones: an edge at the outside of the box follows the first, an edge facing another front or a shared board follows the second (half each side). A front edge set flush on purpose stays flush. Values from 0 to 50. Drawer box clearances are not settings.
 
+### Drawer types
+
+Each kind of drawer is one `DrawerType` (`src/design/core/drawerType.ts`), listed in `DRAWER_TYPES` (`drawerTypes.ts`): id, name, nominal lengths, depth and height it needs, whether it can be internal, its internal front choices, and the boards and hardware it makes. The menu, doors over drawers and loading old boxes all go through it, so a new product family is added there alone. Ids are stored on the boards (`board`, `merivobox-N` … `merivobox-E`) and must not change.
+
 ### Back styles
 
 For the parametric box and for custom boxes (box settings):

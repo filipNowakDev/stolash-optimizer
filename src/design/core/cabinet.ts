@@ -39,6 +39,8 @@ export interface Board {
   inner?: boolean;
   /** A shelf resting on pins: it is inside a compartment and divides nothing. */
   removable?: boolean;
+  /** The id of the drawer type that made it. */
+  drawerType?: string;
   /** Which bought piece this is, when it is cut to length: see innerFront.ts. */
   item?: 'frontPiece' | 'frontPieceGroove' | 'gallery' | 'glass';
 }

@@ -107,7 +107,7 @@ describe('doors over drawers', () => {
   });
 
   it('refuses MERIVOBOX N, which has no inner drawer', () => {
-    const metal = addDrawers(params, open.boards, field(open.boards), 2, id, 'N');
+    const metal = addDrawers(params, open.boards, field(open.boards), 2, id, 'merivobox-N');
     expect(addDoorsOver(params, metal, [slot(metal, 100)], 1, id)).toBe(metal);
   });
 

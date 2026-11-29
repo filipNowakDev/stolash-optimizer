@@ -505,4 +505,6 @@ export const pl: Record<MessageId, string> = {
   'viewer.title': 'Widok 3D',
   'viewer.full': 'Pełny ekran',
   'viewer.exit': 'Zamknij pełny ekran (Esc)',
+  'fill.note.noChoice': 'Ten typ ma tylko front wewnętrzny. Reling lub pełny front jest dostępny dla MERIVOBOX E.',
+  'fill.note.noInternal': 'Ten typ nie występuje jako wewnętrzny.',
 };

@@ -12,8 +12,7 @@ import {
   placed,
   type Compartment,
 } from './compartments';
-import type { MerivoboxHeight } from './blum';
-import { withInnerFront } from './innerFront';
+import { typeOfDrawer } from './drawerTypes';
 import { atBox, buildCustom, type CustomBoard, type CustomParams, type End, type Ref } from './custom';
 
 export interface Slot {
@@ -121,9 +120,8 @@ export function addDoorsOver(
     return x > area.left && x < area.right && y > area.bottom && y < area.top;
   });
   const inner = new Set(hidden.map((b) => b.drawer!));
-  // MERIVOBOX has no inner drawer of height N.
-  if (custom.some((b) => b.drawer && inner.has(b.drawer) && b.name?.includes('MERIVOBOX N')))
-    return custom;
+  // Not every kind of drawer can go behind a door.
+  if ([...inner].some((drawer) => !typeOfDrawer(custom, drawer).internal)) return custom;
 
   const outermost = (key: 'left' | 'right' | 'bottom' | 'top', value: number) =>
     slots.find((s) =>
@@ -160,12 +158,12 @@ export function addDoorsOver(
     .reduce((list, id) => deleteBoard(params, list, id), custom)
     .filter((b) => !gone.has(b.id))
     .map((b) => (b.drawer && inner.has(b.drawer) ? { ...b, inner: true } : b));
-  // A metal drawer loses its board front and gets Blum's internal one.
-  const kept = [...inner].reduce((list, drawer) => {
-    const name = list.find((b) => b.drawer === drawer && b.name)?.name;
-    const height = /MERIVOBOX (\w)/.exec(name ?? '')?.[1] as MerivoboxHeight | undefined;
-    return height ? withInnerFront(list, drawer, height, 'rail', newId) : list;
-  }, hiddenAway);
+  // Without its board front a drawer may need something else there.
+  const kept = [...inner].reduce(
+    (list, drawer) =>
+      typeOfDrawer(list, drawer).finishInternal?.(list, drawer, 'rail', newId) ?? list,
+    hiddenAway,
+  );
 
   const middle = (area.left + area.right) / 2;
   const spans: [End, End, CustomBoard['hinge']][] =

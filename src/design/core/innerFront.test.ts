@@ -22,7 +22,7 @@ const items = (boards: CustomBoard[], at = params) =>
     .filter((b) => b.item)
     .map((b) => [b.item, b.size.x]);
 const inner = (height: 'M' | 'K' | 'E', kind?: 'rail' | 'full') =>
-  addDrawers(params, open.boards, field(), 1, id, height, true, kind);
+  addDrawers(params, open.boards, field(), 1, id, `merivobox-${height}`, true, kind);
 
 describe('the front of an internal MERIVOBOX drawer', () => {
   it.each(['M', 'K'] as const)('is a metal front piece for %s', (height) => {
@@ -52,7 +52,7 @@ describe('the front of an internal MERIVOBOX drawer', () => {
   });
 
   it('is added when a door goes over drawers that had their own fronts', () => {
-    const outer = addDrawers(params, open.boards, field(), 2, id, 'M');
+    const outer = addDrawers(params, open.boards, field(), 2, id, 'merivobox-M');
     expect(items(outer)).toEqual([]);
     const boards = addDoorsOver(params, outer, [slotAt(params, built(outer), 300, 100)!], 1, id);
     expect(items(boards)).toEqual([['frontPiece', 438]]);

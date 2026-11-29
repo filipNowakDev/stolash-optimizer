@@ -3,9 +3,7 @@
 // not cut from board. Pure.
 import { MERIVOBOX, type MerivoboxHeight } from './blum';
 import type { CustomBoard, End, Placing } from './custom';
-
-/** Height E takes a cross rail (gallery) or a full glass front; M and K have neither. */
-export type InnerFront = 'rail' | 'full';
+import type { InnerFront } from './drawerType';
 
 export type HardwareItem = 'frontPiece' | 'frontPieceGroove' | 'gallery' | 'glass';
 
@@ -78,20 +76,3 @@ export function withInnerFront(
           ];
   return [...custom, ...pieces];
 }
-
-/**
- * Gives every internal MERIVOBOX drawer its front, for boxes saved before there
- * were any. The ids are the same each time, so that a box compares equal to itself.
- */
-export function completeInnerFronts(custom: CustomBoard[]): CustomBoard[] {
-  const drawers = new Map<string, MerivoboxHeight>();
-  for (const board of custom) {
-    const height = /MERIVOBOX ([NMKE])\b/.exec(board.name ?? '')?.[1] as MerivoboxHeight | undefined;
-    if (height && height !== 'N' && board.inner && board.drawer) drawers.set(board.drawer, height);
-  }
-  return [...drawers].reduce((list, [drawer, height]) => {
-    let n = 0;
-    return withInnerFront(list, drawer, height, 'rail', () => `${drawer}-front-${++n}`);
-  }, custom);
-}
-

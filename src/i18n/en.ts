@@ -503,6 +503,8 @@ export const en = {
   'viewer.title': '3D view',
   'viewer.full': 'Full screen',
   'viewer.exit': 'Leave full screen (Esc)',
+  'fill.note.noChoice': 'This type has a front piece only. A rail or full front is offered for MERIVOBOX E.',
+  'fill.note.noInternal': 'This type cannot be internal.',
 };
 
 export type MessageId = keyof typeof en;

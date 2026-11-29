@@ -520,7 +520,7 @@ describe('Design view', () => {
       ).length;
 
     pick();
-    select('Drawer type', 'M');
+    select('Drawer type', 'merivobox-M');
     select('Drawer placement', 'inner');
     setCount('drawers', 2);
     expect([count('drawerBottom'), count('drawerFront')]).toEqual([2, 0]);

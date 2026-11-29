@@ -95,7 +95,7 @@ describe('drawers', () => {
 
 describe('Blum MERIVOBOX', () => {
   const metal = (count: number, height: 'N' | 'M' | 'K' | 'E', at = params) =>
-    addDrawers(at, open.boards, field(open.boards, 300, 300), count, id, height);
+    addDrawers(at, open.boards, field(open.boards, 300, 300), count, id, `merivobox-${height}`);
   const wood = (boards: CustomBoard[]) =>
     toParts(built(boards), names).map((p) => [p.name, p.length, p.width, p.thickness, p.quantity]);
 
