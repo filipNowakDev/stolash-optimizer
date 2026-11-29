@@ -420,7 +420,6 @@ export const pl: Record<MessageId, string> = {
   'elements.down': 'Przesuń w dół: {name}',
   'elements.delete': 'Usuń element: {name}',
   'elements.drawer': 'Szuflada {n}',
-  'fill.group.shelves': 'Półki',
   'fill.group.doors': 'Drzwi',
   'fill.group.drawers': 'Szuflady',
   'fill.picked': 'Zaznaczone: {n}',
@@ -458,4 +457,7 @@ export const pl: Record<MessageId, string> = {
   'fill.moves.top': 'element powyżej',
   'fill.moves.bottom': 'element poniżej',
   'fill.moves.box': 'wymiar bryły',
+  'fill.group.removable': 'Półki ruchome',
+  'panel.removable': 'Półka ruchoma, nie dzieli wnęki',
+  'elements.removable': 'ruchoma',
 };

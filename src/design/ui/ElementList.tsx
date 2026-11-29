@@ -124,6 +124,7 @@ export function ElementList({ locale, box, errors, selected, onSelect, onChange 
             {label}
           </button>
         )}
+        {board.removable && <span className="muted shrink-0">{t(locale, 'elements.removable')}</span>}
         {broken && <span className="font-bold text-red-700">!</span>}
         <span
           className={`flex shrink-0 text-sm ${board.id === selected ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}

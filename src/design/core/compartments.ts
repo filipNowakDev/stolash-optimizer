@@ -17,6 +17,7 @@ import {
   type Placing,
   type Ref,
 } from './custom';
+import { drawersIn } from './openings';
 
 /** One edge of a compartment: a board's face, or the box outline. */
 export interface Bound {
@@ -33,7 +34,12 @@ export interface Compartment {
 
 type Along = 'x' | 'y';
 
-const { reveal: REVEAL, doorGap: GAP, shelfSetback: SETBACK } = FACTORY_CABINET;
+const {
+  reveal: REVEAL,
+  doorGap: GAP,
+  shelfSetback: SETBACK,
+  shelfClearance: CLEARANCE,
+} = FACTORY_CABINET;
 const SIZE_OF = { x: 'W', y: 'H', z: 'D' } as const;
 
 const start = (b: Board, k: Axis) => b.position[k];
@@ -47,6 +53,7 @@ const walls = (boards: Board[], axis: Along, other: number) => {
       b.thicknessAxis === axis &&
       !b.tilt &&
       !b.drawer &&
+      !b.removable &&
       start(b, cross) < other &&
       end(b, cross) > other,
   );
@@ -88,7 +95,7 @@ export function compartments(params: CustomParams, boards: Board[]): Compartment
         0,
         size,
         ...boards
-          .filter((b) => b.thicknessAxis === axis && !b.tilt && !b.drawer)
+          .filter((b) => b.thicknessAxis === axis && !b.tilt && !b.drawer && !b.removable)
           .flatMap((b) => [start(b, axis), end(b, axis)]),
       ]),
     ]
@@ -177,10 +184,48 @@ export function split(
       ? middle
       : Math.min(high.at - half, Math.max(low.at + half, Math.round(at)));
   const face = placed(params, axis, centre - half, centre);
-  return [...custom, wall(custom, field, axis, face, id, name)];
+  const added = wall(custom, field, axis, face, id, name);
+  const inside = new Set(shelvesIn(buildCustom(params, custom).boards, field));
+  const kept = custom.flatMap((board) => {
+    if (!inside.has(board.id)) return [board];
+    const placing = board.axes.x;
+    if (axis === 'y') {
+      // A fixed shelf takes the place of a removable one at its height.
+      const own = buildCustom(params, custom).boards.find((b) => b.id === board.id)!;
+      return end(own, 'y') > centre - half && start(own, 'y') < centre + half ? [] : [board];
+    }
+    if ('at' in placing) return [board];
+    // An upright through a removable shelf leaves one on each side of it.
+    return [
+      { ...board, axes: { ...board.axes, x: { from: placing.from, to: atFace(id, 'min', -CLEARANCE) } } },
+      {
+        ...board,
+        id: `${board.id}-${id}`,
+        axes: { ...board.axes, x: { from: atFace(id, 'max', CLEARANCE), to: placing.to } },
+      },
+    ];
+  });
+  return [...kept, added];
 }
 
-/** Shelves spaced evenly. */
+/** The removable shelves inside a compartment. */
+export const shelvesIn = (boards: Board[], field: Compartment): string[] =>
+  boards
+    .filter((board) => {
+      const x = board.position.x + board.size.x / 2;
+      const y = board.position.y + board.size.y / 2;
+      return (
+        board.removable &&
+        !board.tilt &&
+        x > field.left.at &&
+        x < field.right.at &&
+        y > field.bottom.at &&
+        y < field.top.at
+      );
+    })
+    .map((board) => board.id);
+
+/** Removable shelves spaced evenly, a little narrower than the compartment. */
 export function addShelves(
   params: CustomParams,
   custom: CustomBoard[],
@@ -190,61 +235,47 @@ export function addShelves(
 ): CustomBoard[] {
   const space = (field.top.at - field.bottom.at - count * params.T) / (count + 1);
   if (!(space > 0)) return custom;
-  const shelves = Array.from({ length: count }, (_, i) => {
+  const shelves = Array.from({ length: count }, (_, i): CustomBoard => {
     const y = field.bottom.at + space * (i + 1) + params.T * i;
     const face = placed(params, 'y', y, y + params.T / 2);
-    return wall(custom, field, 'y', face, newId(), undefined);
+    const shelf = wall(custom, field, 'y', face, newId(), undefined);
+    return setRemovable(shelf, true);
   });
   return [...custom, ...shelves];
 }
 
-/** The compartment as if it had no shelves: what a number of shelves applies to. */
-export const sectionAt = (params: CustomParams, boards: Board[], x: number, y: number) =>
-  compartmentAt(
-    params,
-    boards.filter((b) => b.role !== 'shelf'),
-    x,
-    y,
-  );
-
-export const shelvesIn = (boards: Board[], section: Compartment): string[] =>
-  boards
-    .filter((b) => {
-      const x = b.position.x + b.size.x / 2;
-      const y = b.position.y + b.size.y / 2;
-      return (
-        b.role === 'shelf' &&
-        b.thicknessAxis === 'y' &&
-        !b.tilt &&
-        !b.drawer &&
-        x > section.left.at &&
-        x < section.right.at &&
-        y > section.bottom.at &&
-        y < section.top.at
-      );
-    })
-    .map((b) => b.id);
+/** Makes a shelf removable or fixed, giving or taking its clearance at the sides. */
+export function setRemovable(board: CustomBoard, removable: boolean): CustomBoard {
+  if (!!board.removable === removable) return board;
+  const by = removable ? CLEARANCE : -CLEARANCE;
+  const move = (value: End, offset: number): End =>
+    isLength(value) ? value : { ...value, offset: value.offset + offset };
+  const placing = board.axes.x;
+  const x: Placing =
+    'at' in placing ? placing : { from: move(placing.from, by), to: move(placing.to, -by) };
+  const { removable: _, ...plain } = board;
+  return { ...plain, ...(removable && { removable }), axes: { ...board.axes, x } };
+}
 
 /**
- * Replaces the shelves of a section by `count` evenly spaced ones. Returns the
- * boards unchanged when they do not fit, or there is nothing to do.
+ * Replaces the removable shelves of a compartment, and any drawers in it, by
+ * `count` evenly spaced shelves. Returns the boards unchanged when they do not
+ * fit, or there is nothing to do.
  */
 export function setShelves(
   params: CustomParams,
   custom: CustomBoard[],
-  section: Compartment,
+  field: Compartment,
   count: number,
   newId: () => string,
 ): CustomBoard[] {
-  const old = shelvesIn(buildCustom(params, custom).boards, section);
-  if (count === 0 && old.length === 0) return custom;
-  const bare = old.reduce((list, id) => deleteBoard(params, list, id), custom);
+  const { boards } = buildCustom(params, custom);
+  const old = new Set(shelvesIn(boards, field));
+  const drawers = new Set(count > 0 ? drawersIn(boards, field) : []);
+  if (count === 0 && old.size === 0) return custom;
+  const bare = custom.filter((b) => !old.has(b.id) && !(b.drawer && drawers.has(b.drawer)));
   if (count === 0) return bare;
-  const x = (section.left.at + section.right.at) / 2;
-  const y = (section.bottom.at + section.top.at) / 2;
-  const empty = compartmentAt(params, buildCustom(params, bare).boards, x, y);
-  if (!empty) return custom;
-  const filled = addShelves(params, bare, empty, count, newId);
+  const filled = addShelves(params, bare, field, count, newId);
   return filled === bare ? custom : filled;
 }
 

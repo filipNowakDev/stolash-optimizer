@@ -5,7 +5,7 @@
 // back. Both behind an overlaid front.
 import { FACTORY_CABINET, type Axis, type BoardRole, type Face, type MaterialSlot } from './cabinet';
 import { MERIVOBOX, merivoboxName, type MerivoboxHeight } from './blum';
-import { doorEdge, doorsOn, placed, type Compartment } from './compartments';
+import { doorEdge, doorsOn, placed, shelvesIn, type Compartment } from './compartments';
 import { drawersIn } from './openings';
 import {
   atBox,
@@ -240,5 +240,6 @@ export function addDrawers(
       );
   }
   const gone = new Set(hidden ? [] : doors);
+  for (const id of shelvesIn(boards, field)) gone.add(id);
   return [...without().filter((b) => !gone.has(b.id)), ...result];
 }

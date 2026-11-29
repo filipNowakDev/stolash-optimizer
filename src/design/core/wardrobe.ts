@@ -19,7 +19,7 @@ const HAT_SHELF = 350;
 const SHELF_SETBACK = 20;
 
 export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
-  const { T, Tf, Tb, reveal, doorGap } = FACTORY_CABINET;
+  const { T, Tf, Tb, reveal, doorGap, shelfClearance } = FACTORY_CABINET;
   const boards: CustomBoard[] = [];
   const add = (
     boardId: string,
@@ -91,11 +91,12 @@ export function newWardrobe(id: string, names: WardrobeNames): CustomBox {
   });
   [0.25, 0.45, 0.65, 0.82].forEach((height, i) =>
     add(`shelf-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {
-      x: span(atFace('divider', 'max'), atFace('side-right', 'min')),
+      x: span(atFace('divider', 'max', shelfClearance), atFace('side-right', 'min', -shelfClearance)),
       y: at(atBox(height)),
       z: shelfDepth,
     }),
   );
+  for (const board of boards) if (/^shelf-\d/.test(board.id)) board.removable = true;
 
   add(
     'back',

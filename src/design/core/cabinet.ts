@@ -37,6 +37,8 @@ export interface Board {
   hinge?: 'left' | 'right';
   /** Part of a drawer that sits behind a door. */
   inner?: boolean;
+  /** A shelf resting on pins: it is inside a compartment and divides nothing. */
+  removable?: boolean;
 }
 
 export const CHOICES = {

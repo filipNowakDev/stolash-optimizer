@@ -418,7 +418,6 @@ export const en = {
   'elements.down': 'Move {name} down',
   'elements.delete': 'Delete element {name}',
   'elements.drawer': 'Drawer {n}',
-  'fill.group.shelves': 'Shelves',
   'fill.group.doors': 'Doors',
   'fill.group.drawers': 'Drawers',
   'fill.picked': 'Picked: {n}',
@@ -456,6 +455,9 @@ export const en = {
   'fill.moves.top': 'the board above',
   'fill.moves.bottom': 'the board below',
   'fill.moves.box': 'the box size',
+  'fill.group.removable': 'Removable shelves',
+  'panel.removable': 'Removable shelf, does not divide',
+  'elements.removable': 'removable',
 };
 
 export type MessageId = keyof typeof en;

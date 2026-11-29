@@ -58,6 +58,8 @@ export interface CustomBoard {
   hinge?: 'left' | 'right';
   /** Part of a drawer that sits behind a door. */
   inner?: boolean;
+  /** A shelf resting on pins: it is inside a compartment and divides nothing. */
+  removable?: boolean;
 }
 
 export type CustomParams = Pick<CarcassParams, 'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb'>;
@@ -359,6 +361,7 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
       y: at(atBox(share, height - share * p.H)),
       z: span(shelfRear, atBox(1, -p.shelfSetback)),
     });
+    if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
   }
 
   if (p.back === 'overlay') {

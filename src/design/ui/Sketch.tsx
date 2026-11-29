@@ -12,7 +12,6 @@ import {
   doorsOn,
   moves,
   resize,
-  sectionAt,
   setShelves,
   shelvesIn,
   split,
@@ -90,6 +89,23 @@ interface Props {
   onSelect: (id: string | null) => void;
   /** `merge` continues the previous change rather than making a new step to undo. */
   onChange: (box: CustomBox, merge?: boolean) => void;
+}
+
+/** The middle of the tallest part of a compartment that no removable shelf crosses. */
+function clearHeight(boards: Board[], field: Compartment) {
+  const inside = new Set(shelvesIn(boards, field));
+  const edges = [
+    field.bottom.at,
+    ...boards
+      .filter((b) => inside.has(b.id))
+      .sort((a, b) => a.position.y - b.position.y)
+      .flatMap((b) => [b.position.y, b.position.y + b.size.y]),
+    field.top.at,
+  ];
+  let best = [edges[0]!, edges[1]!];
+  for (let i = 0; i < edges.length; i += 2)
+    if (edges[i + 1]! - edges[i]! > best[1]! - best[0]!) best = [edges[i]!, edges[i + 1]!];
+  return (best[0]! + best[1]!) / 2;
 }
 
 export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, selected, onSelect, onChange }: Props) {
@@ -287,9 +303,6 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
     ),
   ];
   // What is in the picked compartment now, which the choices start from.
-  const section = field
-    ? sectionAt(box.params, boards, (field.left.at + field.right.at) / 2, (field.bottom.at + field.top.at) / 2)
-    : null;
   const drawerIds = field ? drawersIn(boards, field) : [];
   const drawerBoards = boards.filter((b) => b.drawer && drawerIds.includes(b.drawer));
   const metal = /MERIVOBOX (\w)/.exec(drawerBoards.find((b) => b.hardware)?.name ?? '')?.[1];
@@ -394,6 +407,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
             fillOpacity={board.thicknessAxis === depth ? 0.35 : 0.9}
             stroke={board.id === selected ? '#4f46e5' : '#6b5636'}
             strokeWidth={board.id === selected ? 2 : 1}
+            strokeDasharray={board.removable ? '5 3' : undefined}
             vectorEffect="non-scaling-stroke"
             className="cursor-move"
             // Seen from the front, backs, fronts and panels lie over the compartments:
@@ -461,7 +475,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
               <text
                 key={`${c.left.at}:${c.bottom.at}`}
                 x={(c.left.at + c.right.at) / 2}
-                y={y((c.bottom.at + c.top.at) / 2) + handle}
+                y={y(clearHeight(boards, c)) + handle}
               >
                 {mm(c.right.at - c.left.at)} × {mm(c.top.at - c.bottom.at)}
               </text>
@@ -624,17 +638,17 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                 </div>
               </>
             )}
-            {field && section && (
+            {field && (
               <>
-                <span>{t(locale, 'fill.group.shelves')}</span>
+                <span>{t(locale, 'fill.group.removable')}</span>
                 <CountForm
                   key={`shelves:${slotKey(slots[0]!)}`}
                   locale={locale}
                   label={t(locale, 'fill.shelfCount')}
                   action={t(locale, 'fill.setShelves')}
-                  current={shelvesIn(boards, section).length}
+                  current={shelvesIn(boards, field).length}
                   boards={box.boards}
-                  build={(count) => setShelves(box.params, box.boards, section, count, newId)}
+                  build={(count) => setShelves(box.params, box.boards, field, count, newId)}
                   onApply={fill}
                 />
               </>

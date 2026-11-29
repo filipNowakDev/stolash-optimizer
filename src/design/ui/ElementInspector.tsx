@@ -4,7 +4,7 @@ import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import type { CustomBox } from '../core/box';
 import { hingeOf, type Axis, type Face, type MaterialSlot } from '../core/cabinet';
-import { deleteBoard } from '../core/compartments';
+import { deleteBoard, setRemovable } from '../core/compartments';
 import {
   atBox,
   atFace,
@@ -253,6 +253,17 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
           </fieldset>
           )}
       </Section>
+
+      {board.thicknessAxis === 'y' && !board.drawer && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!board.removable}
+            onChange={(event) => change(setRemovable(board, event.target.checked))}
+          />
+          {t(locale, 'panel.removable')}
+        </label>
+      )}
 
       {board.role === 'door' && (
         <label className="field">

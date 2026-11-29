@@ -74,11 +74,23 @@ describe('compartments', () => {
     expect(find(boards, 'shelf', wide).size.x).toBe(423);
   });
 
-  it('spaces shelves evenly', () => {
+  it('spaces removable shelves evenly without dividing anything', () => {
     const boards = addShelves(params, open.boards, field(open.boards, 300, 300), 2, id);
-    const gaps = compartments(params, built(boards)).map((f) => size(f)[1]);
-    expect(gaps).toHaveLength(3);
-    for (const gap of gaps) expect(gap).toBeCloseTo(216, 0);
+    expect(compartments(params, built(boards))).toHaveLength(1);
+    const shelves = built(boards).filter((b) => b.removable);
+    expect(shelves.map((s) => [s.position.x, s.size.x])).toEqual([
+      [19, 562],
+      [19, 562],
+    ]);
+    expect(shelves[1]!.position.y - (shelves[0]!.position.y + 18)).toBeCloseTo(216, 6);
+  });
+
+  it('leaves a removable shelf on each side of a new upright', () => {
+    const shelved = addShelves(params, open.boards, field(open.boards, 300, 300), 1, id);
+    const boards = split(params, shelved, field(shelved, 300, 100), 'x', 300, 20, 'mid');
+    const shelves = built(boards).filter((b) => b.removable);
+    expect(shelves.map((s) => s.size.x)).toEqual([271, 271]);
+    expect(clashes(boards)).toEqual([]);
   });
 
   it('covers the outer board whole and shares the one in the middle', () => {

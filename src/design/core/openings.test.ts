@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newOpenCabinet } from './box';
 import { hingeOf } from './cabinet';
-import { addShelves, compartmentAt, compartments, deleteBoard } from './compartments';
+import { compartmentAt, compartments, deleteBoard, split } from './compartments';
 import { buildCustom, overlaps, type CustomBoard } from './custom';
 import { addDrawers } from './drawers';
 import { addDoorsOver, doorsOverInner, slotAt, type Slot } from './openings';
@@ -29,8 +29,9 @@ const clashes = (boards: CustomBoard[]) =>
     .map(([a, b]) => `${a.role}/${b.role}`);
 
 describe('doors over several compartments', () => {
-  // Two shelves make three compartments.
-  const shelved = addShelves(params, open.boards, field(open.boards), 2, id);
+  // Two fixed shelves make three compartments.
+  const once = split(params, open.boards, field(open.boards), 'y', 240, 0, 's1');
+  const shelved = split(params, once, field(once, 500), 'y', 480, 0, 's2');
 
   it('covers the picked ones and leaves the rest open', () => {
     expect(compartments(params, built(shelved))).toHaveLength(3);

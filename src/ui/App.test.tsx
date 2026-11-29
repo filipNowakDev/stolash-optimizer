@@ -455,9 +455,11 @@ describe('Design view', () => {
       fireEvent(svg, new MouseEvent('pointerup', { bubbles: true }));
     };
     pick(300);
-    setCount('shelves', 2);
+    click('Top and bottom');
     pick(600);
-    pick(360, true);
+    click('Top and bottom');
+    pick(600);
+    pick(400, true);
     expect(screen.getByText('Picked: 2')).toBeTruthy();
     expect(screen.getAllByTestId('picked')).toHaveLength(2);
     // With several picked, only doors are on offer.
