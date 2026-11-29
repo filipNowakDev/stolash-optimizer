@@ -868,6 +868,12 @@ export const en = {
   'materials.board.length': 'Material board length',
   'materials.board.width': 'Material board width',
   'materials.board.usual': 'Usual size',
+  'drawings.compositionFront': 'Composition from the front',
+  'drawings.compositionPlan': 'Composition from above',
+  'drawings.compositionList': 'Boxes of the composition',
+  'drawings.inComposition': 'in the composition: {numbers}',
+  'drawings.copies': 'copies: {n}',
+  'drawings.planNote': 'The thick line is the wall side. Dashed: plinth. Numbers refer to the list of boxes.',
 };
 
 export type MessageId = keyof typeof en;

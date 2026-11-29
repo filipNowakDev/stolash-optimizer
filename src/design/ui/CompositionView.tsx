@@ -1,7 +1,7 @@
 // The second design step: boxes put side by side and on top of each other.
 import { handleBoards } from '../core/fronts';
 import { surfacesOf } from './batch';
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Part } from '../../core/types';
 import { t, type Locale, type MessageId } from '../../i18n';
 import type { LibraryStore } from '../../store/LibraryStore';
@@ -36,6 +36,9 @@ import { PlinthSettings } from './PlinthSettings';
 import { VIEW_HEIGHT } from './viewHeight';
 import { Viewer3D } from './Viewer3D';
 
+// Loaded when asked for: only printing needs it.
+const CompositionDrawings = lazy(() => import('./drawings/CompositionDrawings'));
+
 interface Props {
   locale: Locale;
   library: LibraryStore;
@@ -55,6 +58,8 @@ export function CompositionView(props: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [hideFronts, setHideFronts] = useState(false);
   const [from, setFrom] = useState<'front' | 'top'>('front');
+  const [drawing, setDrawing] = useState(false);
+  const closeDrawings = useCallback(() => setDrawing(false), []);
 
   const resolved = useMemo(() => resolve(composition), [composition]);
   // A box without a name goes by its number.
@@ -386,6 +391,27 @@ export function CompositionView(props: Props) {
           >
             {t(locale, 'design.make')}
           </button>
+          <button
+            type="button"
+            className="btn self-start"
+            disabled={parts.length === 0 || invalid.length > 0}
+            onClick={() => setDrawing(true)}
+          >
+            {t(locale, 'drawings.open')}
+          </button>
+          {drawing && (
+            <Suspense fallback={<p className="muted">…</p>}>
+              <CompositionDrawings
+                locale={locale}
+                composition={composition}
+                title={composition.name.trim() || t(locale, 'nav.compose')}
+                resolved={resolved}
+                names={names}
+                hardware={hardware}
+                onClose={closeDrawings}
+              />
+            </Suspense>
+          )}
         </section>
       </div>
 

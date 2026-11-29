@@ -54,6 +54,22 @@ describe('Composition', () => {
     expect(screen.getByRole('button', { name: 'Box 2' })).toBeTruthy();
   });
 
+  it('prints the whole composition, drawing alike boxes once', async () => {
+    open();
+    add('New box');
+    add('New box');
+    click('Drawings for printing');
+    const set = await screen.findByRole('dialog', { name: 'Printable drawings' }, { timeout: 5000 });
+    for (const name of ['Composition from the front', 'Composition from above', 'Boxes of the composition'])
+      expect(within(set).getByRole('region', { name })).toBeTruthy();
+    // Two boxes of one design: one set of sheets, saying where both stand.
+    expect(within(set).getAllByRole('region', { name: 'Assembly: carcass' })).toHaveLength(1);
+    expect(set.textContent).toContain('in the composition: 1, 2, copies: 2');
+    const total = set.querySelectorAll('.sheet').length;
+    expect(set.textContent).toContain(`sheet 1 of ${total}`);
+    expect(set.textContent).toContain(`sheet ${total} of ${total}`);
+  });
+
   it('gives the plinth a material of its own', () => {
     open();
     add('New box');

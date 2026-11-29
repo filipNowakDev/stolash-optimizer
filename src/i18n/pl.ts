@@ -870,4 +870,10 @@ export const pl: Record<MessageId, string> = {
   'materials.board.length': 'Długość płyty materiału',
   'materials.board.width': 'Szerokość płyty materiału',
   'materials.board.usual': 'Zwykły wymiar',
+  'drawings.compositionFront': 'Zestawienie od przodu',
+  'drawings.compositionPlan': 'Zestawienie z góry',
+  'drawings.compositionList': 'Bryły zestawienia',
+  'drawings.inComposition': 'w zestawieniu: {numbers}',
+  'drawings.copies': 'sztuk: {n}',
+  'drawings.planNote': 'Gruba linia to strona ściany. Linią przerywaną: cokół. Numery wg listy brył.',
 };
