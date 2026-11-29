@@ -4,6 +4,7 @@ import { t, type Locale } from '../../../i18n';
 import { formatNumber } from '../../../ui/format';
 import { hingeOf, type Board } from '../../core/cabinet';
 import type { Element } from '../../core/elements';
+import { millingLines } from '../../core/finish';
 import { Across, Sheet, SHEET, TEXT, THICK, THIN, TitleBlock, Up } from './dimensions';
 
 interface Props {
@@ -100,6 +101,12 @@ export function AssemblySheet({ locale, title, box, size, boards, elements, fron
             );
           })}
 
+      {fronts &&
+        drawn
+          .flatMap((b) => millingLines(b))
+          .map(([x0, y0, x1, y1], i) => (
+            <line key={`mill-${i}`} x1={x(x0)} y1={y(y0)} x2={x(x1)} y2={y(y1)} {...THIN} />
+          ))}
       <Across x1={x(0)} x2={x(size.W)} at={base + 16} from={base} text={mm(size.W)} />
       <Up y1={y(low + tall)} y2={base} at={left - 14} from={left} text={mm(tall)} />
       {chain(columns).map(([a, b]) => (

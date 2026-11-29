@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Board, MaterialSlot } from '../core/cabinet';
+import { millingLines } from '../core/finish';
 import { VIEW_AXES } from '../core/rotate';
 import { middle } from '../core/solid';
 
@@ -86,30 +87,12 @@ function drawerPull(boards: Board[]) {
 }
 
 /** The milled lines on the face of a front, as pairs of points. */
-function milling({ pattern, position: p, size: s }: Board) {
-  const z = p.z + s.z + 0.6;
-  const points: THREE.Vector3[] = [];
-  const line = (x0: number, y0: number, x1: number, y1: number) =>
-    points.push(new THREE.Vector3(x0, y0, z), new THREE.Vector3(x1, y1, z));
-  const rectangle = (inset: number) => {
-    const [x0, x1] = [p.x + inset, p.x + s.x - inset];
-    const [y0, y1] = [p.y + inset, p.y + s.y - inset];
-    line(x0, y0, x1, y0);
-    line(x1, y0, x1, y1);
-    line(x1, y1, x0, y1);
-    line(x0, y1, x0, y0);
-  };
-  if (pattern === 'frame') {
-    // Narrower where the front is too small for a full frame.
-    const inset = Math.min(70, Math.min(s.x, s.y) / 4);
-    rectangle(inset);
-    rectangle(inset + 8);
-  }
-  if (pattern === 'ribbed')
-    for (let x = p.x + 30; x < p.x + s.x - 10; x += 30) line(x, p.y, x, p.y + s.y);
-  if (pattern === 'lines')
-    for (let y = p.y + 100; y < p.y + s.y - 20; y += 100) line(p.x, y, p.x + s.x, y);
-  return points;
+function grooves(board: Board) {
+  const z = board.position.z + board.size.z + 0.6;
+  return millingLines(board).flatMap(([x0, y0, x1, y1]) => [
+    new THREE.Vector3(x0, y0, z),
+    new THREE.Vector3(x1, y1, z),
+  ]);
 }
 
 interface Stage {
@@ -227,8 +210,8 @@ export default function Preview3D({ boards, open, selected, view, fallback, heig
         new THREE.LineBasicMaterial({ color: 0x4a3b28 }),
       );
       mesh.add(outline);
-      if (board.pattern) {
-        const lines = new THREE.BufferGeometry().setFromPoints(milling(board));
+      if (board.milled) {
+        const lines = new THREE.BufferGeometry().setFromPoints(grooves(board));
         move(lines);
         mesh.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: 0x6b6258 })));
       }

@@ -1,5 +1,5 @@
 // Words the core needs to name parts and hardware, in the interface language.
-import { patternOf, type Finish, type Surface } from '../core/finish';
+import { milledArea, millingOf, unbanded, type Finish, type Pattern, type Surface } from '../core/finish';
 import { t, type Locale, type MessageId } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import type { Board } from '../core/cabinet';
@@ -11,11 +11,28 @@ export const namesFor = (locale: Locale, boxName: string, finish?: Finish): Name
   /** A chosen board is named by what is ordered; an open choice by its use. */
   const board = (surface: Surface | undefined, use: string) =>
     surface ? `${name(`finish.kind.${surface.kind}`)} ${surface.decor.trim()}`.trim() : use;
-  const pattern = patternOf(finish?.front);
+  /** What is milled, where and how wide, as the workshop needs it. */
+  const milling = (board: Board) => {
+    const milled = millingOf(board, finish);
+    if (!milled) return undefined;
+    const area = milledArea(board, milled);
+    const size = milled.side === 'top' || milled.side === 'bottom' ? area.y1 - area.y0 : area.x1 - area.x0;
+    return [
+      name(`finish.mark.${milled.pattern as Exclude<Pattern, 'smooth'>}`),
+      ...(milled.side === 'all'
+        ? []
+        : [`${name(`finish.side.${milled.side}`)} ${formatNumber(locale, size, 0)} mm`]),
+      ...(milled.pattern === 'frame' ? [] : [t(locale, 'finish.every', { pitch: milled.pitch })]),
+    ].join(', ');
+  };
+  const bare = (['carcass', 'front'] as const).filter((slot) => {
+    const surface = slot === 'carcass' ? finish?.body : finish?.front;
+    return surface && unbanded(surface.kind);
+  });
   return {
-    ...(pattern !== 'smooth' && { pattern: name(`finish.mark.${pattern}`) }),
-    // Lacquered MDF fronts are finished all round, without banding.
-    ...(finish?.front?.kind === 'mdf' && { unbanded: ['front' as const] }),
+    milling,
+    // Lacquered or solid boards take no banding.
+    ...(bare.length > 0 && { unbanded: bare }),
     grain: {
       ...(finish?.body && { carcass: finish.body.grain }),
       ...(finish?.front && { front: finish.front.grain }),

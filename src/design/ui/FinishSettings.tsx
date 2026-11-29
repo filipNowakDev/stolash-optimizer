@@ -2,7 +2,10 @@
 import { t, type Locale } from '../../i18n';
 import {
   DECORS,
+  facedThin,
   KINDS,
+  millable,
+  PLAIN_MILLING,
   PATTERNS,
   type Finish,
   type FrontSurface,
@@ -10,14 +13,19 @@ import {
   type Pattern,
   type Surface,
 } from '../core/finish';
+import { MillingFields } from './MillingFields';
+import { NumberInput } from './NumberInput';
 
 interface Props {
   locale: Locale;
   finish: Finish | undefined;
   onChange: (finish: Finish | undefined) => void;
+  /** The board thicknesses of the body and the fronts, mm. */
+  thickness: { body: number; front: number };
+  onThickness: (slot: keyof Finish, value: number) => void;
 }
 
-export function FinishSettings({ locale, finish, onChange }: Props) {
+export function FinishSettings({ locale, finish, onChange, thickness, onThickness }: Props) {
   const set = (slot: keyof Finish, surface: Surface | FrontSurface | undefined) => {
     const next = { ...finish, [slot]: surface };
     if (!surface) delete next[slot];
@@ -36,6 +44,12 @@ export function FinishSettings({ locale, finish, onChange }: Props) {
     return (
       <fieldset key={slot} className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-semibold">{name}</legend>
+        <NumberInput
+          locale={locale}
+          label={t(locale, `finish.thickness.${slot}`)}
+          value={thickness[slot]}
+          onChange={(value) => value > 0 && onThickness(slot, value)}
+        />
         <select
           className="input w-full"
           aria-label={label('decor')}
@@ -49,12 +63,8 @@ export function FinishSettings({ locale, finish, onChange }: Props) {
               colour: decor?.colour ?? surface?.colour ?? '#cccccc',
               grain: decor?.grain ?? surface?.grain ?? false,
             };
-            set(
-              slot,
-              slot === 'front'
-                ? { ...next, pattern: finish?.front?.pattern ?? 'smooth' }
-                : next,
-            );
+            // A new decor keeps what is milled.
+            set(slot, slot === 'front' ? { pattern: 'smooth', ...finish?.front, ...next } : next);
           }}
         >
           <option value="">{t(locale, 'finish.unset')}</option>
@@ -103,7 +113,8 @@ export function FinishSettings({ locale, finish, onChange }: Props) {
               />
               {t(locale, 'finish.grain')}
             </label>
-            {slot === 'front' && surface.kind !== 'chipboard' && (
+            {slot === 'front' && millable(surface.kind) && (
+              <>
               <label className="field">
                 {t(locale, 'finish.pattern')}
                 <select
@@ -119,6 +130,20 @@ export function FinishSettings({ locale, finish, onChange }: Props) {
                   ))}
                 </select>
               </label>
+              {(surface as FrontSurface).pattern !== 'smooth' && (
+                <>
+                  <MillingFields
+                    locale={locale}
+                    prefix={name}
+                    value={{ ...PLAIN_MILLING, ...(surface as FrontSurface) }}
+                    onChange={change}
+                  />
+                  {facedThin(surface.kind) && (
+                    <p className="text-sm text-amber-700">{t(locale, 'finish.thin')}</p>
+                  )}
+                </>
+              )}
+              </>
             )}
           </>
         )}

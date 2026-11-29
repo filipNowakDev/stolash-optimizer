@@ -1,5 +1,4 @@
 // Board to part (docs/PRD-designer.md section 5). Pure.
-import { isFace } from './finish';
 import { round } from '../../core/numbers';
 import type { Edge, Edges, Part } from '../../core/types';
 import { HAS_GRAIN, type Axis, type Board, type BoardRole, type Face, type MaterialSlot } from './cabinet';
@@ -11,8 +10,8 @@ export interface Names {
   shaped?: string;
   roles: Record<BoardRole, string>;
   materials: Record<MaterialSlot, string>;
-  /** Added to the names of fronts that are milled. */
-  pattern?: string;
+  /** Added to the name of a milled front. */
+  milling?: (board: Board) => string | undefined;
   /** Materials that take no edge banding, as lacquered MDF. */
   unbanded?: MaterialSlot[];
   /** Where a chosen decor says otherwise than the slot. */
@@ -54,7 +53,7 @@ function toPart(board: Board, names: Names): Part {
     name:
       (names.prefix ?? '') +
       (board.name?.trim() || names.roles[board.role]) +
-      (names.pattern && isFace(board) ? ` (${names.pattern})` : ''),
+      (names.milling?.(board) ? ` (${names.milling(board)})` : ''),
     material: names.materials[board.material],
     thickness: board.size[board.thicknessAxis],
     length: round(board.size[board.grainAxis], DECIMALS),

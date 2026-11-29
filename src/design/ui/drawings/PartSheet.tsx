@@ -10,6 +10,38 @@ const ROWS = 34;
 
 const unique = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
 
+/** The milled part of a front: its outline, grooves and size. */
+function Milled(props: {
+  area: NonNullable<Element['milled']>;
+  x: (value: number) => number;
+  y: (value: number) => number;
+  mm: (value: number) => string;
+}) {
+  const { area, x, y, mm } = props;
+  const { pitch, along } = area;
+  const grooves: number[] = [];
+  if (area.pattern !== 'frame')
+    for (let at = pitch / 2; at < (along ? area.width : area.length); at += pitch) grooves.push(at);
+  const [left, right] = [x(area.x), x(area.x + area.length)];
+  const [top, bottom] = [y(area.y + area.width), y(area.y)];
+  return (
+    <g strokeDasharray={area.seen ? undefined : '1.5 1'}>
+      <rect x={left} y={top} width={right - left} height={bottom - top} {...THIN} />
+      {grooves.map((at) =>
+        along ? (
+          <line key={at} x1={left} x2={right} y1={y(area.y + at)} y2={y(area.y + at)} {...THIN} />
+        ) : (
+          <line key={at} y1={top} y2={bottom} x1={x(area.x + at)} x2={x(area.x + at)} {...THIN} />
+        ),
+      )}
+      <text x={(left + right) / 2} y={(top + bottom) / 2} textAnchor="middle" fontWeight="bold">
+        {mm(area.length)} × {mm(area.width)}
+        {area.pattern !== 'frame' && ` / ${mm(pitch)}`}
+      </text>
+    </g>
+  );
+}
+
 export function PartSheet({ locale, element, box }: { locale: Locale; element: Element; box: string }) {
   const mm = (value: number) => formatNumber(locale, value, 1);
   const { length, width, holes, marks, banded } = element;
@@ -128,6 +160,7 @@ export function PartSheet({ locale, element, box }: { locale: Locale; element: E
     <Sheet label={title}>
       <rect x={x(0)} y={y(width)} width={length * scale} height={width * scale} {...THICK} />
       {banded.map(edge)}
+      {element.milled && <Milled area={element.milled} x={x} y={y} mm={mm} />}
       {holes.map(draw)}
       {marks.map((mark, i) => (
         <g key={`mark-${i}`}>

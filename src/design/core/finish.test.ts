@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { namesFor } from '../ui/names';
 import { newBox } from './box';
 import { buildCabinet } from './cabinet';
-import { paint, type Finish } from './finish';
+import { drill } from './drilling';
+import { elements } from './elements';
+import { milledArea, millingLines, paint, PLAIN_MILLING, type Finish } from './finish';
 import { grainLocks, toParts } from './toParts';
 
 const boards = buildCabinet(newBox('b').params).boards!;
@@ -29,19 +31,74 @@ describe('finish', () => {
 
   it('mills nothing into chipboard', () => {
     const chip = { front: { ...finish.front!, kind: 'chipboard' as const } };
-    expect(namesFor('en', '', chip).pattern).toBeUndefined();
-    expect(paint(boards, chip).some((b) => b.pattern)).toBe(false);
+    expect(namesFor('en', '', chip).milling!(boards.find((b) => b.role === 'door')!)).toBeUndefined();
+    expect(paint(boards, chip).some((b) => b.milled)).toBe(false);
   });
 
   it('colours the boards for the drawings, patterns on faces only', () => {
     const painted = paint(boards, finish);
     expect(painted.find((b) => b.role === 'side')!.colour).toBe('#f2f1ec');
     expect(painted.find((b) => b.role === 'back')!.colour).toBeUndefined();
-    expect(painted.filter((b) => b.pattern).map((b) => b.role)).toEqual(['door']);
+    expect(painted.filter((b) => b.milled).map((b) => b.role)).toEqual(['door']);
   });
 
   it('changes nothing while undecided', () => {
     expect(paint(boards, undefined)).toBe(boards);
     expect(namesFor('en', '').materials.carcass).toBe('Carcass board');
+  });
+});
+
+describe('milling part of a front', () => {
+  const oak: Finish = {
+    front: {
+      kind: 'blockboardVeneer',
+      decor: 'Natural oak',
+      colour: '#c28f55',
+      grain: true,
+      pattern: 'ribbed',
+      side: 'left',
+      share: 0.5,
+      pitch: 30,
+    },
+  };
+  const door = () => paint(boards, oak).find((b) => b.role === 'door')!;
+
+  it('names where it is, how wide and how closely', () => {
+    const names = namesFor('en', '', oak);
+    const found = toParts(boards, names).find((p) => p.name.startsWith('Door'))!;
+    expect(found.name).toBe('Door (ribbed, left part 298 mm, every 30 mm)');
+    expect(found.material).toBe('Veneered blockboard Natural oak');
+    // Veneered boards are banded.
+    expect(Object.keys(found.edges)).toHaveLength(4);
+  });
+
+  it('draws grooves on that part only, with the edge of the flat rest', () => {
+    const area = milledArea(door(), door().milled!);
+    expect([area.x0, area.x1]).toEqual([2, 300]);
+    const lines = millingLines(door());
+    expect(lines.every(([x0]) => x0 >= 2 && x0 <= 300)).toBe(true);
+    expect(lines.at(-1)![0]).toBe(300);
+    expect(lines).toHaveLength(11);
+  });
+
+  it('lets one front have its own, or none', () => {
+    const own = boards.map((b) =>
+      b.role === 'door'
+        ? { ...b, milling: { pattern: 'lines' as const, side: 'top' as const, share: 0.25, pitch: 40 } }
+        : b,
+    );
+    expect(paint(own, oak).find((b) => b.role === 'door')!.milled!.pattern).toBe('lines');
+    expect(paint(own, undefined).find((b) => b.role === 'door')!.milled!.side).toBe('top');
+    const none = boards.map((b) =>
+      b.role === 'door' ? { ...b, milling: { ...PLAIN_MILLING, pattern: 'smooth' as const } } : b,
+    );
+    expect(paint(none, oak).some((b) => b.milled)).toBe(false);
+  });
+
+  it('puts the milled area on the element drawing', () => {
+    const element = elements(paint(boards, oak), drill(boards, 600, 'confirmat'), namesFor('en', '', oak))
+      .find((e) => e.name.startsWith('Door'))!;
+    // The grain runs up the door: its width across the sheet is the door's width.
+    expect(element.milled).toMatchObject({ length: 716, width: 298, pitch: 30, along: true });
   });
 });

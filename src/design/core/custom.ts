@@ -17,6 +17,7 @@ import {
   ownPlinth,
   sidesToFloor,
 } from './cabinet';
+import type { Milling } from './finish';
 import type { Tilt } from './rotate';
 import { overlaps } from './solid';
 import { spacesBetween, stackRef, type Stack } from './stack';
@@ -67,6 +68,8 @@ export interface CustomBoard {
   removable?: boolean;
   /** A door hung on a fixed front rather than on the cabinet: blind corner hinges. */
   onFixed?: boolean;
+  /** A front's own milling, in place of the box's. */
+  milling?: Milling;
   /** The id of the drawer type that made it. */
   drawerType?: string;
   /** Which bought piece this is, when it is cut to length: see innerFront.ts. */

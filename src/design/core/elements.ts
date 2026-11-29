@@ -1,6 +1,7 @@
 // The numbered elements of the drawings: boards that are cut and drilled alike,
 // with their holes measured on the board itself. Pure.
 import type { Axis, Board, Face } from './cabinet';
+import { milledArea } from './finish';
 import type { Drilling, Hole, HoleKind } from './drilling';
 import type { Names } from './toParts';
 import { toParts } from './toParts';
@@ -32,6 +33,19 @@ export interface Element {
   holes: PartHole[];
   /** Runner lines: height on the part and distances from the front edge. */
   marks: { at: number; fromFront: number[]; vertical: boolean }[];
+  /** The milled area on the front face, in the part's own measures. */
+  milled?: {
+    x: number;
+    y: number;
+    length: number;
+    width: number;
+    pitch: number;
+    pattern: string;
+    /** Whether the grooves run across the sheet, along the part's length. */
+    along: boolean;
+    /** Whether the milled face is the one drawn. */
+    seen: boolean;
+  };
   boardIds: string[];
 }
 
@@ -119,6 +133,24 @@ export function elements(boards: Board[], drilling: Drilling, names: Names): Ele
       })
       .sort((p, q) => p.at - q.at);
     const part = toParts([board], names)[0]!;
+    let milled: Element['milled'];
+    if (board.milled) {
+      const area = milledArea(board, board.milled);
+      const corner = (value: { x: number; y: number }) => ({ x: x(value[u as 'x' | 'y']), y: y(value[v as 'x' | 'y']) });
+      const [from, to] = [corner({ x: area.x0, y: area.y0 }), corner({ x: area.x1, y: area.y1 })];
+      // Ribs run up the front, lines across it.
+      const runs = board.milled.pattern === 'lines' ? 'x' : 'y';
+      milled = {
+        x: Math.min(from.x, to.x),
+        y: Math.min(from.y, to.y),
+        length: round(Math.abs(to.x - from.x)),
+        width: round(Math.abs(to.y - from.y)),
+        pitch: board.milled.pitch,
+        pattern: board.milled.pattern,
+        along: u === runs,
+        seen: seen === `+${t}`,
+      };
+    }
     const banded = board.banded.flatMap((f) => (sides[f] ? [sides[f]] : [])).sort();
     const shape = {
       name: part.name,
@@ -129,6 +161,7 @@ export function elements(boards: Board[], drilling: Drilling, names: Names): Ele
       banded: Object.keys(part.edges).length > 0 ? banded : [],
       holes,
       marks,
+      ...(milled && { milled }),
     };
     const key = JSON.stringify(shape);
     const same = found.get(key);

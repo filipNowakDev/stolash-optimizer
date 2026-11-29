@@ -34,6 +34,7 @@ import { cutOut, join, joinable } from '../core/remove';
 import { addDoorBesideFixed, blindsOver } from '../core/fixedFront';
 import { bodyOf } from '../core/cabinet';
 import { legsOf } from '../core/legs';
+import { millingLines, paint } from '../core/finish';
 import { CountForm } from './CountForm';
 import { DrawerSizes } from './DrawerSizes';
 import { FixedFrontForm } from './FixedFrontForm';
@@ -462,6 +463,15 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
             <title>{labels.get(board.id)}</title>
           </polygon>
         ))}
+        {front && (
+          <g pointerEvents="none" stroke="#6b6258">
+            {paint(visible, box.finish)
+              .flatMap((b) => millingLines(b))
+              .map(([x0, y0, x1, y1], i) => (
+                <line key={i} x1={x0} y1={y(y0)} x2={x1} y2={y(y1)} vectorEffect="non-scaling-stroke" />
+              ))}
+          </g>
+        )}
         {front && (
           <g pointerEvents="none" fill="#475569" textAnchor="middle" fontSize={handle * 3}>
             {slots.map((slot) => (

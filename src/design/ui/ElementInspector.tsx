@@ -4,6 +4,8 @@ import { t, type Locale } from '../../i18n';
 import { formatNumber } from '../../ui/format';
 import type { CustomBox } from '../core/box';
 import { shelfStack } from '../core/stack';
+import { PATTERNS, PLAIN_MILLING, type Pattern } from '../core/finish';
+import { MillingFields } from './MillingFields';
 import { hingeOf, type Axis, type Face, type MaterialSlot } from '../core/cabinet';
 import { deleteBoard, setRemovable } from '../core/compartments';
 import {
@@ -268,6 +270,40 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
           />
           {t(locale, 'panel.removable')}
         </label>
+      )}
+
+      {['door', 'drawerFront', 'blind'].includes(board.role) && !board.hardware && (
+        <>
+          <label className="field">
+            {t(locale, 'panel.milling')}
+            <select
+              className="input w-full"
+              value={board.milling?.pattern ?? ''}
+              onChange={(event) => {
+                const { milling, ...plain } = board;
+                const pattern = event.target.value as Pattern | '';
+                change(
+                  pattern ? { ...plain, milling: { ...PLAIN_MILLING, ...milling, pattern } } : plain,
+                );
+              }}
+            >
+              <option value="">{t(locale, 'panel.milling.box')}</option>
+              {PATTERNS.map((pattern) => (
+                <option key={pattern} value={pattern}>
+                  {t(locale, `finish.pattern.${pattern}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {board.milling && board.milling.pattern !== 'smooth' && (
+            <MillingFields
+              locale={locale}
+              prefix={t(locale, 'panel.milling')}
+              value={board.milling}
+              onChange={(part) => change({ ...board, milling: { ...board.milling!, ...part } })}
+            />
+          )}
+        </>
       )}
 
       {board.role === 'door' && (
