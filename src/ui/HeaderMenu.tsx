@@ -8,6 +8,8 @@ interface Props {
   onClearSession: () => void;
   onOpenDefaults: () => void;
   onSaveWorkspace: () => void;
+  /** A read-only link is open: only the language can be chosen. */
+  shared?: boolean;
   /** Resolves to what to tell the user, or null when called off. */
   onOpenWorkspace: (file: File) => Promise<string | null>;
 }
@@ -20,6 +22,7 @@ export function HeaderMenu({
   onOpenDefaults,
   onSaveWorkspace,
   onOpenWorkspace,
+  shared = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -52,9 +55,12 @@ export function HeaderMenu({
               </button>
             ))}
           </fieldset>
+          {!shared && (
           <button type="button" className="btn" onClick={run(onOpenDefaults)}>
             {t(locale, 'defaults.open')}
           </button>
+          )}
+          {!shared && (
           <fieldset className="flex flex-col gap-2">
             <legend className="muted mb-1">{t(locale, 'backup.title')}</legend>
             <p className="muted">{t(locale, 'backup.hint')}</p>
@@ -83,6 +89,7 @@ export function HeaderMenu({
               </p>
             )}
           </fieldset>
+          )}
           <button type="button" className="btn" onClick={run(onResetPreferences)}>
             {t(locale, 'menu.resetPreferences')}
           </button>

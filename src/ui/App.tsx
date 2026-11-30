@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccountMenu } from '../cloud/AccountMenu';
+import { ShareButton } from '../cloud/ShareDialog';
 import type { Cloud } from '../cloud/Cloud';
 import { useCloud } from '../cloud/useCloud';
 import type { Solver } from '../core/columns';
@@ -62,9 +63,14 @@ interface Props {
   library?: LibraryStore;
   /** Absent when the build has no cloud; the app then works as a guest's does. */
   cloud?: Cloud;
+  /**
+   * Opened by a read-only link: the library holds the one composition shared, which can be
+   * looked at, drawn and made into cut lists, and nothing else.
+   */
+  shared?: boolean;
 }
 
-export function App({ store, library: given, cloud }: Props) {
+export function App({ store, library: given, cloud, shared = false }: Props) {
   const [library] = useState(() => given ?? new LocalLibrary(window.localStorage));
   const [locale, setLocale] = useState<Locale>(
     () => store.loadLocale() ?? detectLocale(navigator.language),
@@ -75,7 +81,7 @@ export function App({ store, library: given, cloud }: Props) {
   const [columnsOf, setColumnsOf] = useState<string | null>(null);
   const [tab, setTab] = useState<SetupTab>('elements');
   const [resets, setResets] = useState(0);
-  const [page, setPage] = useState<'cutLists' | 'design' | 'compose'>('cutLists');
+  const [page, setPage] = useState<'cutLists' | 'design' | 'compose'>(shared ? 'compose' : 'cutLists');
   const [defaults, setDefaults] = useState<Defaults>(() => library.loadDefaults());
   const [choosingDefaults, setChoosingDefaults] = useState(false);
   const account = useCloud(cloud);
@@ -545,7 +551,9 @@ export function App({ store, library: given, cloud }: Props) {
               {t(locale, 'app.title')}
             </h1>
             <nav className="ml-auto mr-3 flex gap-1">
-              {(['cutLists', 'design', 'compose'] as const).map((id) => (
+              {(['cutLists', 'design', 'compose'] as const)
+                .filter((id) => !(shared && id === 'design'))
+                .map((id) => (
                 <button
                   key={id}
                   type="button"
@@ -567,6 +575,7 @@ export function App({ store, library: given, cloud }: Props) {
             )}
             <HeaderMenu
               locale={locale}
+              shared={shared}
               onLocaleChange={(next) => {
                 setLocale(next);
                 void store.saveLocale(next);
@@ -582,6 +591,17 @@ export function App({ store, library: given, cloud }: Props) {
             />
           </div>
         </header>
+        {shared && (
+          <p
+            role="status"
+            className="mx-auto flex max-w-[110rem] flex-wrap items-center gap-3 bg-indigo-50 px-4 py-2 text-sm text-indigo-900 print:hidden"
+          >
+            {t(locale, 'shared.banner')}
+            <a className="btn ml-auto" href={window.location.pathname}>
+              {t(locale, 'shared.openApp')}
+            </a>
+          </p>
+        )}
         <Notice locale={locale} notice={notice} onClose={closeNotice} />
         {account.conflicts.length > 0 && (
           <p
@@ -653,6 +673,12 @@ export function App({ store, library: given, cloud }: Props) {
               composition={composition}
               onChange={editComposition}
               history={history}
+              readOnly={shared}
+              actions={
+                cloud && account.account === 'approved' ? (
+                  <ShareButton locale={locale} sharing={cloud} composition={composition} />
+                ) : null
+              }
               onEdit={(id) => {
                 visited.current = false;
                 setEditing(id);
@@ -660,12 +686,14 @@ export function App({ store, library: given, cloud }: Props) {
               }}
               onMakeCutLists={loadComposition}
               list={
-                <CompositionList
-                  locale={locale}
-                  shelf={shelf}
-                  onChange={changeShelf}
-                  onMakeCutLists={loadBatches}
-                />
+                shared ? null : (
+                  <CompositionList
+                    locale={locale}
+                    shelf={shelf}
+                    onChange={changeShelf}
+                    onMakeCutLists={loadBatches}
+                  />
+                )
               }
             />
           </main>
@@ -673,12 +701,14 @@ export function App({ store, library: given, cloud }: Props) {
 
         <main hidden={page !== 'cutLists'} className="mx-auto flex max-w-6xl flex-col gap-6 p-4 print:block print:max-w-none print:p-0">
           <div className="flex flex-col gap-6 print:hidden">
+            {/* A shared composition brings its own parts; nothing is imported beside it. */}
+            {(!shared || session) && (
             <section className="card">
               <h2 className="step">
                 <span>1</span>
                 {t(locale, 'import.title')}
               </h2>
-              <ImportCard locale={locale} onLoad={load} />
+              {!shared && <ImportCard locale={locale} onLoad={load} />}
               {session && (
                 <SourceList
                   locale={locale}
@@ -689,9 +719,11 @@ export function App({ store, library: given, cloud }: Props) {
                     takeOut(withoutSource(session, id), session.sources.find((s) => s.id === id)?.name)
                   }
                   onClear={() => takeOut(null)}
+                  closed={shared}
                 />
               )}
             </section>
+            )}
 
             <section className="card">
               <h2 className="step">

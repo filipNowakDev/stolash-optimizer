@@ -9,9 +9,11 @@ import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newBox } from '../design/core/box';
+import { newComposition } from '../design/core/composition';
 import { LocalLibrary } from '../store/LibraryStore';
 import { LocalStore } from '../store/LocalStore';
-import { Cloud } from './Cloud';
+import { Cloud, NotSavedYet } from './Cloud';
+import { fetchShared } from './sharedComposition';
 import { SupabaseRemote } from './SupabaseRemote';
 import { SyncedLibrary, SyncedProjectStore } from './SyncedLibrary';
 import { browser, closeAll, MemoryStorage } from './testkit';
@@ -298,5 +300,59 @@ describe.skipIf(!enabled)('against a Supabase stack', () => {
 
     await db.auth.signOut();
     await waitFor('the guest state', () => cloud.getState().account === 'guest');
+  }, 60_000);
+
+  it('shares a composition by a read-only link that a guest can open, and the owner can stop', async () => {
+    const db = fresh();
+    const storage = new MemoryStorage();
+    const library = new SyncedLibrary(new LocalLibrary(storage));
+    const store = new SyncedProjectStore(new LocalStore(storage));
+    const cloud = new Cloud({ db, library, store, storage });
+    expect((await db.auth.signInWithPassword({ email: EMAILS.a, password: PASSWORD })).error).toBeNull();
+    await waitFor('approval', () => cloud.getState().account === 'approved');
+
+    const id = crypto.randomUUID();
+    await library.saveCompositions({ current: id, list: [{ ...newComposition(id), name: 'Kitchen' }] });
+
+    // The link points at the cloud's copy, so making it sends the composition first.
+    const token = await cloud.createShare(id, 7);
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect((await cloud.shares(id)).map((s) => s.token)).toEqual([token]);
+
+    // A guest with no account at all opens it, and can open nothing else.
+    const guest = fresh();
+    expect((await fetchShared(guest, token))?.composition.name).toBe('Kitchen');
+    expect(await fetchShared(guest, token.replace(/.$/, (c) => (c === '0' ? '1' : '0')))).toBeNull();
+    expect((await guest.from('shares').select('token')).error).toBeTruthy();
+    expect((await guest.from('documents').select('id')).error).toBeTruthy();
+    expect((await guest.rpc('create_share', { p_workshop: workshopA, p_document: id })).error).toBeTruthy();
+
+    // Another account neither sees the link nor stops it.
+    expect((await b.from('shares').select('id')).data).toEqual([]);
+    const stopped = await b
+      .from('shares')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('token', token)
+      .select('id');
+    expect(stopped.data).toEqual([]);
+    expect(await fetchShared(guest, token)).not.toBeNull();
+    expect((await b.rpc('create_share', { p_workshop: workshopA, p_document: id })).error).toBeTruthy();
+
+    // There is nothing to link to until the composition is in the cloud.
+    await expect(cloud.createShare(crypto.randomUUID(), 7)).rejects.toBeInstanceOf(NotSavedYet);
+
+    // An owner who is suspended takes the link with them, and gives it back when approved again.
+    await admin.rpc('set_account_status', { target: ids.a, new_status: 'suspended' });
+    expect(await fetchShared(guest, token)).toBeNull();
+    await admin.rpc('set_account_status', { target: ids.a, new_status: 'approved' });
+    expect(await fetchShared(guest, token)).not.toBeNull();
+
+    // Stopping it.
+    const [link] = await cloud.shares(id);
+    await cloud.revokeShare(link!.id);
+    expect(await fetchShared(guest, token)).toBeNull();
+    expect(await cloud.shares(id)).toEqual([]);
+
+    await db.auth.signOut();
   }, 60_000);
 });

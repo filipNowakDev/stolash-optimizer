@@ -30,6 +30,30 @@ export interface AccountRow {
   created_at: string;
 }
 
+/** A link to a composition, as its owner sees it. */
+export interface ShareRow {
+  id: string;
+  token: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
+/** The part of the account that makes and stops links, for the dialog that does it. */
+export interface Sharing {
+  /** The links that still work. */
+  shares(compositionId: string): Promise<ShareRow[]>;
+  /** Makes a link; `days` null for one that lasts until it is stopped. Resolves to its token. */
+  createShare(compositionId: string, days: number | null): Promise<string>;
+  revokeShare(id: string): Promise<void>;
+}
+
+/** The composition has not reached the cloud, so there is nothing yet to point a link at. */
+export class NotSavedYet extends Error {
+  constructor() {
+    super('The composition is not in the cloud yet');
+  }
+}
+
 interface Parts {
   db: SupabaseClient;
   library: SyncedLibrary;
@@ -41,7 +65,7 @@ interface Parts {
   reload?: () => void;
 }
 
-export class Cloud {
+export class Cloud implements Sharing {
   /** Asked at sign-in, when this browser holds a guest's work: send it to the account? */
   askUpload: () => boolean = () => false;
   /** Asked at sign-out, when something was never sent: remove it all the same? */
@@ -58,6 +82,7 @@ export class Cloud {
     pulled: 0,
   };
   private sync: CloudSync | null = null;
+  private workshop: string | null = null;
   private readonly listeners = new Set<() => void>();
   private applying = 0;
   private userId: string | null = null;
@@ -217,6 +242,7 @@ export class Cloud {
   private stop() {
     this.sync?.close();
     this.sync = null;
+    this.workshop = null;
     this.p.library.attach(null);
     this.p.store.attach(null);
   }
@@ -256,5 +282,47 @@ export class Cloud {
   async verify(factorId: string, code: string): Promise<void> {
     const { error } = await this.p.db.auth.mfa.challengeAndVerify({ factorId, code });
     if (error) throw error;
+  }
+
+  // ------------------------------------------------------------ read-only links
+
+  async shares(compositionId: string): Promise<ShareRow[]> {
+    if (!this.workshop) return [];
+    const { data, error } = await this.p.db
+      .from('shares')
+      .select('id, token, created_at, expires_at')
+      .eq('workshop_id', this.workshop)
+      .eq('document_id', compositionId)
+      .is('revoked_at', null)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    const now = Date.now();
+    return (data as ShareRow[]).filter((s) => !s.expires_at || Date.parse(s.expires_at) > now);
+  }
+
+  async createShare(compositionId: string, days: number | null): Promise<string> {
+    if (!this.workshop || !this.sync) throw new Error('Not signed in to the cloud');
+    // The link points at the cloud's copy, so what is here has to be there first.
+    await this.sync.sync();
+    if (this.sync.state === 'offline' || this.sync.isQueued(compositionId)) throw new NotSavedYet();
+    const { data, error } = await this.p.db.rpc('create_share', {
+      p_workshop: this.workshop,
+      p_document: compositionId,
+      p_expires: days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString(),
+    });
+    // no_data_found: there is no such composition on the server yet.
+    if (error?.code === 'P0002') throw new NotSavedYet();
+    if (error) throw error;
+    return data as string;
+  }
+
+  async revokeShare(id: string): Promise<void> {
+    const { data, error } = await this.p.db
+      .from('shares')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id');
+    if (error) throw error;
+    if ((data as unknown[]).length === 0) throw new Error('Not allowed to stop this link');
   }
 }

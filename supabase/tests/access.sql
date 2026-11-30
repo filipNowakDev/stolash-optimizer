@@ -73,6 +73,9 @@ declare
   d uuid := '00000000-0000-0000-0000-0000000000dd';
   wa uuid; wb uuid;
   doc uuid := '11111111-1111-1111-1111-111111111111';
+  comp uuid := '22222222-2222-2222-2222-222222222222';
+  tok text;
+  tok2 text;
 begin
   -- A trigger made a pending profile for every account.
   perform t.ok((select count(*) from public.profiles where status = 'pending') = 4,
@@ -179,9 +182,96 @@ begin
   perform t.denied('select * from private.platform_admins', 'a guest reads the admin list');
   perform t.as_super();
 
+  -- Read-only links.
+  perform t.as_user(a);
+  perform t.ok(t.changed(format(
+    'insert into public.documents (workshop_id, id, kind, name, schema_version, data)
+     values (%L, %L, ''composition'', ''Kitchen'', 1, ''{"boxes":[]}'')', wa, comp)) = 1,
+    'a composition to share');
+  tok := public.create_share(wa, comp);
+  perform t.ok(length(tok) = 64, 'a link has a long token');
+  perform t.ok(t.count(format('select 1 from public.shares where token = %L', tok)) = 1,
+    'a member reads its links');
+  perform t.denied(format('select public.create_share(%L, %L)', wa, doc), 'a link to a box');
+  perform t.denied(format('select public.create_share(%L, %L, now() - interval ''1 day'')', wa, comp),
+    'a link that expired before it began');
+  perform t.denied(format('select public.create_share(%L, %L, now() + interval ''2 years'')', wa, comp),
+    'a link that lasts years');
+  perform t.denied(format('update public.shares set token = ''x'' where token = %L', tok),
+    'a token is rewritten');
+  perform t.denied(format('update public.shares set expires_at = null where token = %L', tok),
+    'an expiry is rewritten');
+  perform t.denied(format('update public.shares set document_id = %L where token = %L', doc, tok),
+    'a link is pointed elsewhere');
+  perform t.denied(format(
+    'insert into public.shares (workshop_id, document_id, created_by) values (%L, %L, %L)', wa, comp, a),
+    'a link is made without the function');
+  perform t.denied(format('delete from public.shares where token = %L', tok), 'a link is deleted');
+
+  perform t.as_user(b);
+  perform t.denied(format('select public.create_share(%L, %L)', wa, comp),
+    'a member of another workshop links to this composition');
+  perform t.denied(format('select public.create_share(%L, %L)', wb, comp),
+    'a link to a document that is not in the workshop named');
+  perform t.ok(t.count('select 1 from public.shares') = 0, 'B reads A''s links');
+  perform t.ok(t.changed(format(
+    'update public.shares set revoked_at = now() where token = %L', tok)) = 0, 'B stops A''s link');
+  perform t.as_user(c);
+  perform t.denied(format('select public.create_share(%L, %L)', wa, comp), 'a pending account makes a link');
+  perform t.ok(t.count('select 1 from public.shares') = 0, 'a pending account reads links');
+
+  perform t.as_anon();
+  perform t.denied('select * from public.shares', 'a guest reads the links');
+  perform t.denied(format('select public.create_share(%L, %L)', wa, comp), 'a guest makes a link');
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
+    'a guest opens a link');
+  perform t.ok((select name from public.get_shared_composition(tok)) = 'Kitchen', 'it is the composition');
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok || 'x')) = 0,
+    'a wrong token');
+  perform t.ok(t.count('select * from public.get_shared_composition('''')') = 0, 'an empty token');
+  perform t.ok(t.count('select * from public.get_shared_composition(null)') = 0, 'no token');
+
+  perform t.as_user(a);
+  perform t.ok(t.changed(format(
+    'update public.shares set revoked_at = now() where token = %L', tok)) = 1, 'the owner stops a link');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 0,
+    'a stopped link shows nothing');
+  perform t.as_user(a);
+  perform t.ok(t.changed(format(
+    'update public.shares set revoked_at = null where token = %L', tok)) = 1, 'the owner resumes it');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
+    'a resumed link works');
+
+  perform t.as_user(a);
+  tok2 := public.create_share(wa, comp, now() + interval '1 day');
+  perform t.as_super();
+  update public.shares set expires_at = now() - interval '1 minute' where token = tok2;
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok2)) = 0,
+    'an expired link shows nothing');
+
+  perform t.as_user(a);
+  perform t.ok(t.changed(format(
+    'update public.documents set deleted_at = now() where id = %L', comp)) = 1, 'a composition deleted');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 0,
+    'a link to a deleted composition shows nothing');
+  perform t.as_user(a);
+  perform t.ok(t.changed(format(
+    'update public.documents set deleted_at = null where id = %L', comp)) = 1, 'and brought back');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
+    'its link works again');
+  perform t.as_super();
+
   -- Suspending takes effect at once, with the same token.
   perform t.as_user(d, 'aal2');
   perform public.set_account_status(a, 'suspended');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 0,
+    'a suspended owner''s link shows nothing');
   perform t.as_user(a);
   perform t.ok(t.count('select 1 from public.documents') = 0, 'suspended reads documents');
   perform t.denied(format(
@@ -190,8 +280,11 @@ begin
     'suspended writes documents');
   perform t.as_user(d, 'aal2');
   perform public.set_account_status(a, 'approved');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
+    'and the link works again once approved');
   perform t.as_user(a);
-  perform t.ok(t.count('select 1 from public.documents') = 1, 'approved again reads documents');
+  perform t.ok(t.count('select 1 from public.documents') = 2, 'approved again reads documents');
   perform t.as_super();
 end $$;
 rollback;
