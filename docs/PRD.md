@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Ready to implement (v1) |
-| Product | Static workshop app, GitHub Pages |
+| Product | Static workshop app, Cloudflare Workers (static assets) |
 | UI languages | English and Polish, switchable |
 | Document version | 3.8 |
 | v1 scope | 100% in the browser, no backend |
@@ -45,7 +45,7 @@ The UI is bilingual. A cabinetmaker can work in Polish. An English-speaking user
 - A PRO100 file or paste becomes a strip order and a cut map without hand grouping.
 - Saw, board, and edge settings survive a reload.
 - The order can be copied into a wholesaler form and printed as a shop cut sheet.
-- The app is a static build (Vite, React, TypeScript) on GitHub Pages, with no backend.
+- The app is a static build (Vite, React, TypeScript) served by Cloudflare Workers as static files, with no backend.
 - Every interface string exists in English and Polish, and a menu control switches the language immediately.
 
 Acceptance at delivery: the scenarios in section 17 produce the numbers in this document, a sample file parses after the column map is confirmed, and both languages cover the same screens.
@@ -572,9 +572,9 @@ A print panel above the results has a checkbox each for who does what, strip ord
 
 The session (parsed parts, grain choices, element selection, double-strip toggles, chosen version) is not stored. Every visit and reload starts with an empty list. "Clear session" empties the current one and keeps settings, the column map, and the language. A `stolash.session.v1` key left by an earlier release is deleted.
 
-## 15. GitHub Pages architecture
+## 15. Hosting architecture
 
-The app is written in TypeScript with React and built by Vite into static files in `dist/`. GitHub Actions runs the tests and the build, and publishes `dist/` from `main` to GitHub Pages. Tool versions are managed by mise, dependencies by Yarn.
+The app is written in TypeScript with React and built by Vite into static files in `dist/`. GitHub Actions runs the tests and the build. Cloudflare Workers Builds publishes `dist/` from `main` (see PRD-cloud.md section 8). Tool versions are managed by mise, dependencies by Yarn.
 
 Layout:
 
@@ -624,7 +624,7 @@ When the cloud phase starts, a second implementation of this interface arrives, 
 - RLS: a row is visible only when `user_id = auth.uid()`
 - conflict rule for that phase: last write wins
 
-Strip math stays in the browser. Supabase stores the project. It does not receive the CSV for server-side processing. GitHub Pages still hosts the app. The Supabase key in the static front end is the public key, and RLS limits access.
+Strip math stays in the browser. Supabase stores the project. It does not receive the CSV for server-side processing. Cloudflare Workers hosts the app. The Supabase key in the static front end is the public key, and RLS limits access.
 
 Until that phase the repo has no Supabase client, no environment variables, and no cloud project.
 

@@ -35,5 +35,16 @@ yarn install
 
 ## Deployment
 
-GitHub Actions tests and builds every push and pull request, and publishes `main` to GitHub Pages.
-Once, in the repository settings, set **Pages → Source** to **GitHub Actions**.
+GitHub Actions tests and builds every push and pull request.
+
+The site is served by Cloudflare Workers as static files ([wrangler.jsonc](wrangler.jsonc)), built from `main` by Workers Builds. Settings in the Cloudflare dashboard:
+
+| Setting | Value |
+|---|---|
+| Worker name | `stolash-optimizer` |
+| Production branch | `main` |
+| Build command | `yarn test && yarn build` |
+| Deploy command | `yarn wrangler deploy` |
+| Root directory | `/` |
+
+GitHub Actions also still publishes `main` to GitHub Pages, until saved work has been moved to the new address.

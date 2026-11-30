@@ -25,3 +25,7 @@ Thumbs.db
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Wrangler local state
+.wrangler/
+.dev.vars*

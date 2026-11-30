@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | Proposal, nothing built |
-| Date | 2026-11-29 |
+| Status | Hosting configured in the repository; the rest not built |
+| Date | 2026-11-29, hosting changed 2026-11-30 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
-**Scope for now:** a private, non-commercial project by one person. No company, no payments, no own domain. Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
+**Scope for now:** a private, non-commercial project by one person. No company, no payments, no own domain, free plans only. Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
 
 ## 1. Decision: Supabase
 
@@ -212,27 +212,33 @@ This changes PRD.md sections 14, 15 and acceptance criterion 9 ("the user's file
 
 ## 8. Hosting and landing page
 
-Stays on GitHub Pages, from this repository, without an own domain.
+Cloudflare Workers with static assets, on the free plan, built and deployed from this repository by Workers Builds. No own domain: the address is `stolash-optimizer.<account>.workers.dev`. Cloudflare's docs direct new projects to Workers rather than Pages.
 
-| Address under `/stolash-optimizer/` | Content | Source |
+There is no Worker script, only the files in `dist/` (`wrangler.jsonc`). Requests for static assets are free and unlimited; the free plan also gives 3,000 build minutes a month. Checked on developers.cloudflare.com on 2026-11-30.
+
+| Address | Content | Source |
 |---|---|---|
 | `/` | Landing page: what the app does, screenshots, "Open the app", privacy note | `index.html`, `src/landing/` |
 | `/app/` | The app | `app/index.html`, `src/main.tsx` as now |
 | `/privacy/` | Privacy note | `privacy/index.html` |
 
-- One Vite build with several HTML entries, one CI workflow, one deployment.
+Until the landing page exists, the app is at `/`.
+
+- One Vite build with several HTML entries and one deployment. GitHub Actions still runs the tests.
 - The landing page is static HTML and Tailwind with a small script for English and Polish. It loads no React and no Supabase.
-- Work already in a browser survives the move: localStorage belongs to the origin, not the path.
-- A bookmark to the root now opens the landing page, one click from the app.
-- Check that the HiGHS file still loads from `/app/`, in the built site and not only in development.
-- The only sign-in redirect addresses are the production `/app/` and the local one.
+- Check that the HiGHS file loads in the deployed site, and again from `/app/` after the move.
+- The only sign-in redirect addresses are the production one and the local one.
+
+### Moving from GitHub Pages
+
+localStorage belongs to the origin, so work in a browser does **not** follow to the new address. Export the workspace file on the old site and import it on the new one. GitHub Pages keeps publishing until that is done; then remove its deployment from CI, or leave a page there that points to the new address.
 
 ### Security outside the database
 
-- **Shared origin.** All Pages sites of the account share `filipnowakdev.github.io`, so any of them can read the sign-in token in localStorage. Today the other one is `symulator-kredytu`. Accepted while every site there is the owner's own: add no third-party scripts to any of them. An own domain removes this.
-- **No security headers.** GitHub Pages cannot send them. A `Content-Security-Policy` meta tag limits scripts and connections but cannot stop the page being framed.
+- **Own origin.** The app no longer shares its origin, and so its sign-in token, with other sites. Add no third-party scripts all the same.
+- **Security headers** come from a `public/_headers` file: a `Content-Security-Policy` that limits scripts, connections and framing. Added with sign-in (phase 2).
 - **Keys:** only the publishable key (`sb_publishable_...`) is in the build. It is public by design. The secret key is never in the front end or the repository. Do not use the legacy `anon` and `service_role` keys, which are being retired.
-- **Dashboard accounts** (Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data.
+- **Dashboard accounts** (Cloudflare, Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data or the site itself.
 - **Personal data:** other people's accounts and projects are stored, company or not. EU region, a short privacy note (who runs it, what is stored, how to have it deleted), account deletion. Export exists already: the workspace file.
 - Run Supabase's security advisor after every schema change.
 
@@ -242,7 +248,7 @@ On the free plan, a nightly `pg_dump`, encrypted, stored somewhere private. **No
 
 ## 10. Subscription (not planned now)
 
-Nothing is built for it beyond `workshops.plan`, which the client cannot write. If it ever becomes commercial, first settle: a legal form for taking money, a payment provider, Supabase Pro, a domain, and hosting that allows commercial use (check GitHub Pages' current terms). A subscription would belong to the workshop, and a lapsed one would leave reading and export working.
+Nothing is built for it beyond `workshops.plan`, which the client cannot write. If it ever becomes commercial, first settle: a legal form for taking money, a payment provider, Supabase Pro, a domain, and a check that the hosting terms allow commercial use. A subscription would belong to the workshop, and a lapsed one would leave reading and export working.
 
 ## 11. Testing
 
@@ -255,7 +261,7 @@ Nothing is built for it beyond `workshops.plan`, which the client cannot write. 
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 0 | Landing page, app moved to `/app/` | Deployed; stored work still there; HiGHS runs |
+| 0 | Deployment to Cloudflare Workers; landing page, app moved to `/app/` | Deployed; work imported at the new address; HiGHS runs |
 | 1 | Schema, policies, database tests, local stack, CI | All access tests pass |
 | 2 | Google sign-in, pending screen, admin page | A second account is useless until approved |
 | 3 | Sync of boxes, compositions and preferences | Work made on one computer appears on another, offline edits included |
@@ -270,9 +276,14 @@ Phase 0 needs no Supabase and can ship on its own.
 Made on 2026-11-29:
 
 - Google sign-in only.
-- No own domain; stay on GitHub Pages.
+- No own domain.
 - Non-commercial; registrations approved by the owner.
 - Landing page in this repository, on the same site.
+
+Made on 2026-11-30:
+
+- Cloudflare Workers instead of GitHub Pages.
+- Free plans only.
 
 Open:
 
@@ -281,6 +292,7 @@ Open:
 
 ## 14. What the owner has to set up
 
-1. Docker for the local stack (phase 1).
-2. A Supabase project in an EU region (phase 2).
-3. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
+1. A Cloudflare account connected to this repository (phase 0).
+2. Docker for the local stack (phase 1).
+3. A Supabase project in an EU region (phase 2).
+4. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
