@@ -3,9 +3,11 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { LibraryStore } from '../store/LibraryStore';
 import type { ProjectStore } from '../store/ProjectStore';
+import { clearDeviceData, hasWork, restoreGuest, setGuestAside } from './deviceData';
+import type { Remote } from './remote';
 import { SupabaseRemote } from './SupabaseRemote';
 import type { SyncedLibrary, SyncedProjectStore } from './SyncedLibrary';
-import { CloudSync, type SyncState } from './sync';
+import { CloudSync, syncKey, type SyncState } from './sync';
 
 export type AccountStatus = 'guest' | 'loading' | 'pending' | 'approved' | 'suspended' | 'error';
 
@@ -33,11 +35,17 @@ interface Parts {
   library: SyncedLibrary;
   store: SyncedProjectStore;
   storage: Storage;
+  /** The server's side of a workshop; replaced in tests. */
+  remote?: (workshop: string) => Remote;
+  /** Reads the page afresh after the browser's copy was swapped; replaced in tests. */
+  reload?: () => void;
 }
 
 export class Cloud {
-  /** Asked once per user on this browser: send what it already holds? */
+  /** Asked at sign-in, when this browser holds a guest's work: send it to the account? */
   askUpload: () => boolean = () => false;
+  /** Asked at sign-out, when something was never sent: remove it all the same? */
+  askLose: () => boolean = () => false;
   /** Added to the name of a local version kept after a conflict. */
   copyLabel = '(copy)';
 
@@ -52,6 +60,7 @@ export class Cloud {
   private sync: CloudSync | null = null;
   private readonly listeners = new Set<() => void>();
   private applying = 0;
+  private userId: string | null = null;
 
   constructor(private readonly p: Parts) {
     // Deferred: the callback must not call back into the client while it holds its lock.
@@ -85,10 +94,33 @@ export class Cloud {
     if (error) throw error;
   }
 
-  /** Sends what is waiting, then signs out. The local copy stays on this device. */
+  /**
+   * Sends what is waiting, signs out, and removes the account's work from this browser,
+   * bringing back what a guest had here. Stays signed in if something could not be sent
+   * and the user would rather not lose it.
+   */
   async signOut(): Promise<void> {
-    await this.sync?.sync().catch(() => undefined);
-    await this.p.db.auth.signOut();
+    const userId = this.userId;
+    // Also when no engine runs, as offline or once suspended: the browser may still hold work.
+    const sync = this.sync ?? (userId ? this.engine(userId, '') : null);
+    const holdsAccount = sync?.adopted ?? false;
+    if (holdsAccount) {
+      await this.sync?.sync();
+      if ((await sync!.unsent()) && !this.askLose()) return;
+    }
+    // This browser only; the same account stays signed in elsewhere.
+    const { error } = await this.p.db.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    if (!holdsAccount) return;
+    this.stop();
+    clearDeviceData(this.p.storage);
+    this.p.storage.removeItem(syncKey(userId!));
+    restoreGuest(this.p.storage);
+    this.reload();
+  }
+
+  private reload(): void {
+    (this.p.reload ?? (() => window.location.reload()))();
   }
 
   /** Sends at once, as when the tab is hidden. */
@@ -108,6 +140,7 @@ export class Cloud {
   private async apply(session: Session | null): Promise<void> {
     const round = ++this.applying;
     this.stop();
+    this.userId = session?.user.id ?? null;
     if (!session) {
       this.set({ account: 'guest', email: null, sync: 'idle', conflicts: [], admin: false });
       return;
@@ -146,22 +179,36 @@ export class Cloud {
     }
   }
 
-  private async start(userId: string, workshop: string): Promise<void> {
+  private engine(userId: string, workshop: string): CloudSync {
     const local: LibraryStore = this.p.library.local;
     const store: ProjectStore = this.p.store.local;
-    const sync = new CloudSync({
-      remote: new SupabaseRemote(this.p.db, workshop),
+    const sync: CloudSync = new CloudSync({
+      remote: this.p.remote?.(workshop) ?? new SupabaseRemote(this.p.db, workshop),
       library: local,
       store,
       storage: this.p.storage,
       userId,
       copyLabel: this.copyLabel,
-      onState: () =>
-        this.set({ sync: sync.state, conflicts: [...sync.conflicts] }),
+      onState: () => this.set({ sync: sync.state, conflicts: [...sync.conflicts] }),
       onChange: () => this.set({ pulled: this.state.pulled + 1 }),
     });
+    return sync;
+  }
+
+  private async start(userId: string, workshop: string): Promise<void> {
+    const sync = this.engine(userId, workshop);
     this.sync = sync;
-    if (!sync.adopted) await sync.adopt(this.askUpload());
+    if (!sync.adopted) {
+      const work = await hasWork(this.p.library.local, this.p.store.local);
+      const upload = work && this.askUpload();
+      await sync.adopt(upload);
+      if (work && !upload) {
+        // The views hold the guest's work: read the page again before they can save it.
+        setGuestAside(this.p.storage);
+        this.reload();
+        return;
+      }
+    }
     this.p.library.attach(sync);
     this.p.store.attach(sync);
     void sync.sync();

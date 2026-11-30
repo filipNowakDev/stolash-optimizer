@@ -69,7 +69,7 @@ function hash(value: unknown): string {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36) + ':' + text.length;
 }
 
-const STORE_KEY = (userId: string) => `stolash.sync.${userId}.v1`;
+export const syncKey = (userId: string) => `stolash.sync.${userId}.v1`;
 
 export class CloudSync {
   state: SyncState = 'idle';
@@ -169,6 +169,13 @@ export class CloudSync {
   /** Whether anything is waiting to be sent. */
   get pending(): boolean {
     return Object.keys(this.meta.queue).length > 0 || this.meta.prefsDirty;
+  }
+
+  /** Whether this browser holds anything the server has not got, so would be lost with it. */
+  async unsent(): Promise<boolean> {
+    if (this.pending) return true;
+    const held = [...(await this.o.library.list()), ...this.o.library.loadCompositions().list];
+    return held.some((doc) => !this.meta.known[doc.id]);
   }
 
   private clearTimer() {
@@ -410,7 +417,7 @@ export class CloudSync {
 
   private load(): Meta {
     try {
-      const value = JSON.parse(this.o.storage.getItem(STORE_KEY(this.o.userId)) ?? 'null') as Meta | null;
+      const value = JSON.parse(this.o.storage.getItem(syncKey(this.o.userId)) ?? 'null') as Meta | null;
       return value ? { ...empty(), ...value } : empty();
     } catch {
       return empty();
@@ -419,7 +426,7 @@ export class CloudSync {
 
   private save(): void {
     try {
-      this.o.storage.setItem(STORE_KEY(this.o.userId), JSON.stringify(this.meta));
+      this.o.storage.setItem(syncKey(this.o.userId), JSON.stringify(this.meta));
     } catch (error) {
       console.warn('Could not keep the sync queue', error);
     }

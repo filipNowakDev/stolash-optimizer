@@ -134,6 +134,7 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 - [ ] Signed out, the app works as before and sends nothing (browser dev tools, Network: no request to `supabase.co`).
 - [ ] A second Google account stays "Waiting for approval" and sees nothing; after approval it gets its own empty workshop.
 - [ ] Make a box on one computer; it appears on another after sign-in.
+- [ ] A browser with no work signs in without being asked to upload; after sign-out it is empty again.
 - [ ] Go offline (dev tools), edit, come back online: the header says "Offline", then "Saved".
 - [ ] Edit the same box on two computers offline: one keeps its name, the other is kept as "... (copy)", and a notice says so.
 - [ ] Suspend the second account; its next request returns nothing.

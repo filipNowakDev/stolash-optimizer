@@ -16,7 +16,7 @@ const state = (over: Partial<CloudState>): CloudState => ({
 });
 
 const cloud = (over: Partial<Cloud> = {}) =>
-  ({ signIn: vi.fn().mockResolvedValue(undefined), signOut: vi.fn(), ...over }) as unknown as Cloud;
+  ({ signIn: vi.fn().mockResolvedValue(undefined), signOut: vi.fn().mockResolvedValue(undefined), ...over }) as unknown as Cloud;
 
 describe('AccountMenu', () => {
   it('offers a guest to sign in', () => {
