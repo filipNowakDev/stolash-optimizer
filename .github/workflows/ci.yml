@@ -49,6 +49,24 @@ jobs:
       - uses: actions/checkout@v7
       - run: supabase/tests/run.sh
 
+  # The whole stack, in Docker: real sign-in, real second factor, the real Data API.
+  # Not a condition of deploying, so that a change in the CLI cannot stop a release.
+  stack:
+    runs-on: ubuntu-latest
+    env:
+      # The config names the Google provider; local sign-in uses passwords.
+      GOOGLE_CLIENT_ID: ci
+      GOOGLE_CLIENT_SECRET: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: yarn install --immutable
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start
+      - run: supabase/tests/stack.sh
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [build, database]

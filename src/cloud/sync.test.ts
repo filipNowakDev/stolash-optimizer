@@ -4,64 +4,10 @@ import { newBox, type Box } from '../design/core/box';
 import { completeDefaults } from '../design/core/defaults';
 import { newComposition } from '../design/core/composition';
 import { LocalLibrary } from '../store/LibraryStore';
-import { LocalStore } from '../store/LocalStore';
 import { FakeRemote } from './fakeRemote';
-import { SyncedLibrary, SyncedProjectStore } from './SyncedLibrary';
-import { CloudSync } from './sync';
+import { browser, closeAll, MemoryStorage } from './testkit';
 
-class MemoryStorage implements Storage {
-  private items = new Map<string, string>();
-  get length() {
-    return this.items.size;
-  }
-  clear() {
-    this.items.clear();
-  }
-  getItem(key: string) {
-    return this.items.get(key) ?? null;
-  }
-  key(index: number) {
-    return [...this.items.keys()][index] ?? null;
-  }
-  removeItem(key: string) {
-    this.items.delete(key);
-  }
-  setItem(key: string, value: string) {
-    this.items.set(key, value);
-  }
-}
-
-const open: CloudSync[] = [];
-afterEach(() => open.splice(0).forEach((s) => s.close()));
-
-/** One browser: its own storage, signed in as the same user as the others. */
-function browser(remote: FakeRemote, storage = new MemoryStorage()) {
-  const rawLibrary = new LocalLibrary(storage);
-  const rawStore = new LocalStore(storage);
-  const library = new SyncedLibrary(rawLibrary);
-  const store = new SyncedProjectStore(rawStore);
-  let changes = 0;
-  const start = () => {
-    const sync = new CloudSync({
-      remote,
-      library: rawLibrary,
-      store: rawStore,
-      storage,
-      userId: 'user',
-      delay: 1_000_000,
-      newId: (() => {
-        let n = 0;
-        return () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-      })(),
-      onChange: () => changes++,
-    });
-    open.push(sync);
-    library.attach(sync);
-    store.attach(sync);
-    return sync;
-  };
-  return { storage, library, store, sync: start(), start, changes: () => changes };
-}
+afterEach(closeAll);
 
 const box = (id: string, name: string): Box => ({ ...newBox(id), name });
 

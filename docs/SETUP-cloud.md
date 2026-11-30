@@ -107,7 +107,7 @@ supabase start                    # prints the local URL and publishable key
 supabase db reset                 # applies the migrations
 ```
 
-and put the printed URL (`http://127.0.0.1:54321`) and key in `.env.local`. Without Docker, `supabase/tests/run.sh` still runs the access tests on any Postgres: set `PGHOST` and `PGUSER` first.
+and put the printed URL (`http://127.0.0.1:54321`) and key in `.env.local`. `supabase/tests/stack.sh` then runs the cloud tests against that stack. Without Docker, `supabase/tests/run.sh` still runs the access tests on any Postgres: set `PGHOST` and `PGUSER` first.
 
 ## 8. Make yourself the admin
 

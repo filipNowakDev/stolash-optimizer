@@ -46,6 +46,7 @@ steps: [docs/PRD-cloud.md](docs/PRD-cloud.md). **Setting up Supabase, Google, th
 |---|---|
 | `supabase/tests/run.sh` | Applies the migrations to a throwaway database on any Postgres (`PGHOST`, `PGUSER` set) and runs the access tests |
 | `supabase start` and `supabase db reset` | Local Supabase stack, with the migrations applied |
+| `supabase/tests/stack.sh` | The cloud tests against that stack: real sign-in, second factor and Data API (needs Docker) |
 
 ## Deployment
 

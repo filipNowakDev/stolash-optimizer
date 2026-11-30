@@ -62,18 +62,18 @@ create table private.platform_admins (
 
 -- ------------------------------------------------------------- functions
 
--- Policies read the status from the table, not from the sign-in token, so
--- suspending an account takes effect on its next request.
-create function private.is_member(workshop uuid) returns boolean
+-- The workshops of the caller, if the account is approved. Policies read it as a
+-- subquery with no reference to the row, `workshop_id in (select private.my_workshops())`,
+-- which Postgres runs once per statement instead of once per row. The status comes
+-- from the table, not from the sign-in token, so suspending takes effect on the
+-- account's next request.
+create function private.my_workshops() returns setof uuid
 language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1
-    from public.workshop_members m
-    join public.profiles p on p.id = m.user_id
-    where m.workshop_id = workshop
-      and m.user_id = (select auth.uid())
-      and p.status = 'approved'
-  );
+  select m.workshop_id
+  from public.workshop_members m
+  join public.profiles p on p.id = m.user_id
+  where m.user_id = (select auth.uid())
+    and p.status = 'approved'
 $$;
 
 -- An admin needs a second factor: the token must say it was used.
@@ -86,9 +86,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 grant usage on schema private to authenticated;
-revoke execute on function private.is_member(uuid) from public;
+revoke execute on function private.my_workshops() from public;
 revoke execute on function private.is_platform_admin() from public;
-grant execute on function private.is_member(uuid) to authenticated;
+grant execute on function private.my_workshops() to authenticated;
 grant execute on function private.is_platform_admin() to authenticated;
 
 -- A new account is pending. The status is a column the user cannot write.
@@ -242,18 +242,18 @@ create policy profiles_update on public.profiles for update to authenticated
 grant select on public.workshops to authenticated;
 grant select on public.workshop_members to authenticated;
 create policy workshops_select on public.workshops for select to authenticated
-  using (private.is_member(id));
+  using (id in (select private.my_workshops()));
 create policy members_select on public.workshop_members for select to authenticated
-  using (user_id = (select auth.uid()) and private.is_member(workshop_id));
+  using (user_id = (select auth.uid()) and workshop_id in (select private.my_workshops()));
 
 -- preferences: read and change the three documents; the row is made on approval.
 grant select on public.workshop_preferences to authenticated;
 grant update (settings, column_map, defaults) on public.workshop_preferences to authenticated;
 create policy preferences_select on public.workshop_preferences for select to authenticated
-  using (private.is_member(workshop_id));
+  using (workshop_id in (select private.my_workshops()));
 create policy preferences_update on public.workshop_preferences for update to authenticated
-  using (private.is_member(workshop_id))
-  with check (private.is_member(workshop_id));
+  using (workshop_id in (select private.my_workshops()))
+  with check (workshop_id in (select private.my_workshops()));
 
 -- documents: no delete right. Deleting sets deleted_at, so other devices learn
 -- of it and a mistake can be undone. workshop_id and kind never change.
@@ -262,9 +262,9 @@ grant insert (workshop_id, id, kind, name, schema_version, data)
   on public.documents to authenticated;
 grant update (name, schema_version, data, deleted_at) on public.documents to authenticated;
 create policy documents_select on public.documents for select to authenticated
-  using (private.is_member(workshop_id));
+  using (workshop_id in (select private.my_workshops()));
 create policy documents_insert on public.documents for insert to authenticated
-  with check (private.is_member(workshop_id));
+  with check (workshop_id in (select private.my_workshops()));
 create policy documents_update on public.documents for update to authenticated
-  using (private.is_member(workshop_id))
-  with check (private.is_member(workshop_id));
+  using (workshop_id in (select private.my_workshops()))
+  with check (workshop_id in (select private.my_workshops()));
