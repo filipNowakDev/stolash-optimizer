@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Status | Phases 1 to 3 built (section 12); the rest proposed. Tested against Supabase's local stack in CI; not yet run against a hosted project or with Google sign-in. |
-| Date | 2026-11-29 |
+| Date | 2026-11-29, hosting changed 2026-11-30 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
-**Scope for now:** a private, non-commercial project by one person. No company, no payments; the domain is a subdomain of the owner's existing one (section 8). Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
+**Scope for now:** a private, non-commercial project by one person. No company, no payments, no own domain, free plans only. Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
 
 ## 1. Decision: Supabase
 
@@ -210,28 +210,34 @@ This changes PRD.md sections 14, 15 and acceptance criterion 9 ("the user's file
 
 ## 8. Hosting and landing page
 
-Stays on GitHub Pages, from this repository, on **`stolash.filipnowakdev.pl`**, a subdomain of a domain the owner already has. Setup: [SETUP-cloud.md](SETUP-cloud.md).
+Cloudflare Workers with static assets, on the free plan, built and deployed from this repository by Workers Builds. Setup: [SETUP-cloud.md](SETUP-cloud.md). No own domain: the address is `stolash-optimizer.<account>.workers.dev`. Cloudflare's docs direct new projects to Workers rather than Pages.
 
-| Address under the domain's root | Content | Source |
+There is no Worker script, only the files in `dist/` (`wrangler.jsonc`). Requests for static assets are free and unlimited; the free plan also gives 3,000 build minutes a month. Checked on developers.cloudflare.com on 2026-11-30.
+
+| Address | Content | Source |
 |---|---|---|
 | `/` | Landing page: what the app does, screenshots, "Open the app", privacy note | `index.html`, `src/landing/` |
 | `/app/` | The app | `app/index.html`, `src/main.tsx` as now |
 | `/privacy/` | Privacy note | `privacy/index.html` |
 
-- One Vite build with several HTML entries, one CI workflow, one deployment.
+Until the landing page exists, the app is at `/`.
+
+- One Vite build with several HTML entries and one deployment. GitHub Actions still runs the tests.
 - The landing page is static HTML and Tailwind with a small script for English and Polish. It loads no React and no Supabase.
-- **Work in a browser does not survive the move to the new domain.** localStorage belongs to the origin, and `filipnowakdev.github.io` and `stolash.filipnowakdev.pl` are different origins. Before switching on the custom domain (the old address is redirected afterwards), save the workspace file on the old address and open it on the new one. Moving into `/app/` later changes only the path, so that move needs nothing.
-- The old `filipnowakdev.github.io/stolash-optimizer` address stops serving the app once the custom domain is set: GitHub redirects it to the new one.
-- A bookmark to the root now opens the landing page, one click from the app.
-- Check that the HiGHS file still loads from `/app/`, in the built site and not only in development.
+- Check that the HiGHS file loads in the deployed site, and again from `/app/` after the move.
 - The only sign-in redirect addresses are the production address (`/`, later `/app/`) and the local one, each listed in Supabase with its trailing slash.
+
+### Moving from GitHub Pages
+
+localStorage belongs to the origin, so work in a browser does **not** follow to the new address. Export the workspace file on the old site and import it on the new one. GitHub Pages keeps publishing, without cloud features, until that is done; then remove its deployment from CI, or leave a page there that points to the new address.
 
 ### Security outside the database
 
-- **Shared origin.** All Pages sites of the account share `filipnowakdev.github.io`, so any of them can read the sign-in token in localStorage. Today the other one is `symulator-kredytu`. The subdomain removes this for the app: `stolash.filipnowakdev.pl` is its own origin. Verify `filipnowakdev.pl` in the GitHub account settings, so nobody else can claim a subdomain of it. Any other site on the same registrable domain still shares cookies, not localStorage; keep third-party scripts off all of them.
-- **No security headers.** GitHub Pages cannot send them. A `Content-Security-Policy` meta tag limits scripts and connections but cannot stop the page being framed.
+- **Own origin.** The app no longer shares its origin, and so its sign-in token, with other sites. Add no third-party scripts all the same.
+- **Security headers** can come from a `public/_headers` file: a `Content-Security-Policy` that limits scripts, connections and framing. **Not added yet.**
+- **What gates a deployment.** Workers Builds runs the unit tests and the build; it does not wait for the database tests in GitHub Actions. Require them on `main` with a branch rule.
 - **Keys:** only the publishable key (`sb_publishable_...`) is in the build. It is public by design. The secret key is never in the front end or the repository. Do not use the legacy `anon` and `service_role` keys, which are being retired.
-- **Dashboard accounts** (Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data.
+- **Dashboard accounts** (Cloudflare, Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data or the site itself.
 - **Personal data:** other people's accounts and projects are stored, company or not. EU region, a short privacy note (who runs it, what is stored, how to have it deleted), account deletion. Export exists already: the workspace file.
 - Run Supabase's security advisor after every schema change.
 
@@ -241,7 +247,7 @@ On the free plan, a nightly `pg_dump`, encrypted, stored somewhere private. **No
 
 ## 10. Subscription (not planned now)
 
-Nothing is built for it beyond `workshops.plan`, which the client cannot write. If it ever becomes commercial, first settle: a legal form for taking money, a payment provider, Supabase Pro, a domain, and hosting that allows commercial use (check GitHub Pages' current terms). A subscription would belong to the workshop, and a lapsed one would leave reading and export working.
+Nothing is built for it beyond `workshops.plan`, which the client cannot write. If it ever becomes commercial, first settle: a legal form for taking money, a payment provider, Supabase Pro, a domain, and a check that the hosting terms allow commercial use. A subscription would belong to the workshop, and a lapsed one would leave reading and export working.
 
 ## 11. Testing
 
@@ -266,7 +272,7 @@ Existing tests run with no Supabase variables.
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 0 | Landing page, app moved to `/app/` | Deployed; stored work still there; HiGHS runs |
+| 0 | Deployment to Cloudflare Workers; landing page, app moved to `/app/` | Deployed; work imported at the new address; HiGHS runs |
 | 1 | Schema, policies, database tests, local stack, CI | All access tests pass |
 | 2 | Google sign-in, pending screen, admin page | A second account is useless until approved |
 | 3 | Sync of boxes, compositions and preferences | Work made on one computer appears on another, offline edits included |
@@ -290,9 +296,14 @@ Phase 0 needs no Supabase and can ship on its own.
 Made on 2026-11-29:
 
 - Google sign-in only.
-- Superseded on 2026-11-30: GitHub Pages on `stolash.filipnowakdev.pl`, a subdomain of an owned domain, instead of the `github.io` address.
+- No own domain.
 - Non-commercial; registrations approved by the owner.
 - Landing page in this repository, on the same site.
+
+Made on 2026-11-30:
+
+- Cloudflare Workers instead of GitHub Pages, also instead of the `stolash.filipnowakdev.pl` subdomain considered earlier that day.
+- Free plans only.
 
 Open:
 
@@ -303,8 +314,8 @@ Open:
 
 Step by step, with every variable and where it goes: [SETUP-cloud.md](SETUP-cloud.md).
 
-1. Docker for the local stack (phase 1, optional now: `supabase/tests/run.sh` needs only Postgres).
+1. A Cloudflare account connected to this repository (phase 0).
 2. A Supabase project in an EU region (phase 2).
 3. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
-4. A DNS record for `stolash.filipnowakdev.pl`, the domain verified in GitHub, and the custom domain set in the repository's Pages settings.
-5. The two build variables as GitHub repository variables.
+4. The two build variables in Cloudflare (phase 2).
+5. Optional: Docker for the local stack; `supabase/tests/run.sh` needs only Postgres.

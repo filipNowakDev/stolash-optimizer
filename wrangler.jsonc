@@ -1,0 +1,10 @@
+{
+  // Static assets only: there is no Worker script, so requests are free and unlimited.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "stolash-optimizer",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./dist"
+  }
+}
