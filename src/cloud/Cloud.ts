@@ -235,6 +235,7 @@ export class Cloud implements Sharing {
   private async start(userId: string, workshop: string): Promise<void> {
     const sync = this.engine(userId, workshop);
     this.sync = sync;
+    this.workshop = workshop;
     if (!sync.adopted) {
       const work = await hasWork(this.p.library.local, this.p.store.local);
       const upload = work && this.askUpload();
