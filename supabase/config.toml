@@ -11,9 +11,13 @@ site_url = "http://localhost:5173/"
 additional_redirect_urls = ["http://localhost:5173/"]
 enable_signup = true
 
-# Google is the only way in (section 3).
+# Production allows Google only (PRD section 3): there, in the dashboard, the Email
+# provider is off. This is the local stack, and the tests (supabase/tests/stack.sh) sign
+# in test users with passwords, which needs the provider on. In a hosted project, turning
+# the provider off also turns off password sign-in; this setting does the same locally.
 [auth.email]
-enable_signup = false
+enable_signup = true
+enable_confirmations = false
 
 [auth.external.google]
 enabled = true
