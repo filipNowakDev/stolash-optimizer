@@ -18,6 +18,10 @@ jobs:
       - run: yarn install --immutable
       - run: yarn test
       - run: yarn build
+        env:
+          # Public by design; unset, the app builds without cloud features.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -27,9 +31,45 @@ jobs:
         with:
           path: dist
 
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - run: supabase/tests/run.sh
+
+  # The whole stack, in Docker: real sign-in, real second factor, the real Data API.
+  # Not a condition of deploying, so that a change in the CLI cannot stop a release.
+  stack:
+    runs-on: ubuntu-latest
+    env:
+      # The config names the Google provider; local sign-in uses passwords.
+      GOOGLE_CLIENT_ID: ci
+      GOOGLE_CLIENT_SECRET: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: yarn install --immutable
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start
+      - run: supabase/tests/stack.sh
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, database]
     runs-on: ubuntu-latest
     permissions:
       pages: write
