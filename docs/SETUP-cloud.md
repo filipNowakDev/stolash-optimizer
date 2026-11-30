@@ -15,11 +15,14 @@ The app needs only two values at build time. Everything else is set in dashboard
 
 | Variable | Value | Secret? | Where it is set |
 |---|---|---|---|
-| `VITE_SUPABASE_URL` | `https://REF.supabase.co` | No | `.env.local` for development; Cloudflare **build variable** for the deployed site |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` | No, public by design | `.env.local`; Cloudflare **build variable** |
+| `VITE_SUPABASE_URL` | `https://REF.supabase.co` | No | `.env.local` for development; GitHub repository **variable** `SUPABASE_URL` for the deployed site (section 10) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` | No, public by design | `.env.local`; GitHub repository **variable** `SUPABASE_PUBLISHABLE_KEY` |
 | Google client id | `...apps.googleusercontent.com` | No | Supabase dashboard (and `GOOGLE_CLIENT_ID` for the local stack) |
 | Google client secret | `GOCSPX-...` | **Yes** | Supabase dashboard only (and `GOOGLE_CLIENT_SECRET` for the local stack, in `supabase/.env`, which git ignores) |
-| Supabase **secret** key (`sb_secret_...`), database password, access token | | **Yes** | Never in the app, the repository or a build variable. The secret key is not needed at all. |
+| Supabase access token, database password | | **Yes** | GitHub **environment secrets** of `production`, for the release (section 10). Nowhere else: not in the app, the repository or a variable. |
+| Cloudflare API token | | **Yes** | The same environment's secrets. |
+| Supabase project reference (`REF`), Cloudflare account id | | No | GitHub repository **variables** `SUPABASE_PROJECT_ID`, `CLOUDFLARE_ACCOUNT_ID` |
+| Supabase **secret** key (`sb_secret_...`) | | **Yes** | Not needed at all. Never in the app, the repository or a variable. |
 
 Do not use the legacy `anon` and `service_role` keys.
 
@@ -94,7 +97,9 @@ In the Worker, **Settings → Build → Variables and secrets** (the *build* var
 - `VITE_SUPABASE_URL` = `https://REF.supabase.co`
 - `VITE_SUPABASE_PUBLISHABLE_KEY` = the publishable key
 
-Then retry the latest build, or push to `main`. With both unset the app still builds, without a sign-in button. The GitHub repository variables of the same purpose (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) feed only the old GitHub Pages site: leave them unset.
+Then retry the latest build, or push to `main`. With both unset the app still builds, without a sign-in button.
+
+This is how the first deploy works, built by Cloudflare. Once releases run from GitHub (section 10), set the same two values as GitHub repository variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` instead, and disconnect Cloudflare's own build. (The old GitHub Pages site is built from the same artifact, so it will show a sign-in button that cannot finish: its address is not in Supabase's redirect list. It is there only to export old work from; unpublish it when you are done.)
 
 ## 7. Local development
 
@@ -140,6 +145,43 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 - [ ] Suspend the second account; its next request returns nothing.
 - [ ] Read-only links (they need the second migration, `supabase db push --remote` again): in the composition view, **Share a link** → **Create a link**; open the address in a private window with nobody signed in. It shows the composition with no editors, and its drawings and cut lists work. Stop sharing, reload that window: "This link does not work". Create a link again: the address is a new one, and the old one still does not work.
 - [ ] **Advisors → Security** is clean.
+
+## 10. Releases: the database, then the site
+
+Once this is set up, a merge to `main` releases by itself, in this order:
+
+1. CI runs: the tests, the build, and the database rules on a fresh Postgres.
+2. A job called `release` waits for **your approval**.
+3. It applies the new migrations to the Supabase project (`supabase db push`).
+4. Only if that worked, it deploys the site that CI built (`wrangler deploy`).
+
+A failed migration therefore stops the site from going out. It is one job, so one click approves both. Nothing is installed in it: the site was built earlier, by a job that holds no secret, and the only code the release job fetches is the Supabase CLI and Wrangler, at the versions in `mise.toml` and `package.json`.
+
+Until `SUPABASE_PROJECT_ID` is set (step 5 below) the job is skipped, so you can merge before you have done any of this.
+
+### Set it up, in this order
+
+The last step is the one that switches it on.
+
+1. **A Supabase access token.** Dashboard → your avatar → **Access Tokens** → generate one, named `stolash-ci`. It acts as you across the whole Supabase account, so it goes in one place only (step 4), and you replace it if it ever leaks.
+2. **A Cloudflare API token.** Dashboard → **My Profile → API Tokens → Create Token**, from the **Edit Cloudflare Workers** template, limited to your account. Note your **Account ID** (Workers & Pages overview, in the sidebar).
+3. **The database password** from section 1 (or reset it under **Project Settings → Database**).
+4. **A GitHub environment.** Repository **Settings → Environments → New environment**, named exactly `production`:
+   - **Required reviewers**: you. This is the approval of step 2 above, so do not skip it.
+   - **Deployment branches and tags**: *Selected branches* → `main`, so no other branch or pull request can reach the secrets.
+   - **Environment secrets**: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `CLOUDFLARE_API_TOKEN`.
+5. **Repository variables** (**Settings → Secrets and variables → Actions → Variables**): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CLOUDFLARE_ACCOUNT_ID`, and **last** `SUPABASE_PROJECT_ID` (the `REF` of section 1).
+6. **Stop Cloudflare building on its own.** Worker → **Settings → Builds** → disconnect the Git repository. Otherwise Cloudflare also builds and deploys on every push, before the migration has run, and the order is lost.
+
+Then merge anything to `main`. When CI is green, open the run in the **Actions** tab and press **Review deployments**. Before you approve, read the migration files in that commit: they run as the database owner.
+
+### Rules that keep it safe
+
+- **Migrations are additive.** Add a table, a column or a function in one release; remove what it replaces in a later one. The site and the database are never updated at the same instant, and a release can fail between the two, so each must work with the other's previous version. (The first sign of getting this wrong is an error in the browser console about a missing function.)
+- **Migrations only go forward.** There is no rollback. To undo something, write a new migration. Never edit one that has been applied.
+- **A failed migration stops the release.** Nothing is deployed. Fix it in a new commit, or, if only the connection failed, **Re-run failed jobs**: a migration that is already applied is skipped.
+- **Whoever can merge to `main` and gets your approval runs SQL on the production database.** That is why `main` needs its required checks (section "Keeping dependencies current") and why you read the migrations before approving.
+- **Forks, pull requests and Dependabot never see the secrets.** Only the `release` job reads them, only on `main`, only after approval.
 
 ## If something fails
 
