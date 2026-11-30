@@ -146,3 +146,14 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 | Approved, but the header never says "Saved" | Open dev tools, Console: a `permission denied` or `42501` error means a grant is missing; rerun `supabase db push` and the tests. |
 | The admin page asks for a code that never works | The phone's clock is off, or the authenticator app holds an older secret: remove the factor under **Authentication → Users** and enrol again. |
 | HTTPS cannot be enforced | DNS has not reached GitHub yet, or the CNAME points elsewhere. Wait, and check with `dig stolash.filipnowakdev.pl`. |
+
+## Keeping dependencies current
+
+`.github/dependabot.yml` opens a weekly pull request for npm packages and for GitHub Actions: minor and patch updates grouped, majors one by one. `.github/workflows/dependabot-automerge.yml` turns on auto-merge for the grouped ones. Three settings in the repository make it work, and none can be set from a file:
+
+1. **Settings → General → Pull Requests → Allow auto-merge**: on.
+2. **Settings → Branches → Add rule** for `main`: require status checks `build` and `database` to pass before merging. Without this, auto-merge has nothing to wait for. Add `stack` too if you want a Supabase change to hold a dependency update back, at the cost of a Supabase CLI release stopping them.
+3. **Settings → Advanced Security**: turn on **Dependabot alerts** and **Dependabot security updates**, so that a known vulnerability gets its own pull request at once, outside the weekly schedule.
+
+The tests are the safety net. A dependency update merges only when the unit tests, the production build and the database rules pass, so keep them honest.
+
