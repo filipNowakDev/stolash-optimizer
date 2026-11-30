@@ -30,7 +30,7 @@ export interface AccountRow {
   created_at: string;
 }
 
-/** A link to a composition, as its owner sees it. */
+/** The link to a composition, as its owner sees it. */
 export interface ShareRow {
   id: string;
   token: string;
@@ -40,11 +40,23 @@ export interface ShareRow {
 
 /** The part of the account that makes and stops links, for the dialog that does it. */
 export interface Sharing {
-  /** The links that still work. */
-  shares(compositionId: string): Promise<ShareRow[]>;
-  /** Makes a link; `days` null for one that lasts until it is stopped. Resolves to its token. */
+  /** The link to the composition if it works, or null when sharing is off. */
+  shareOf(compositionId: string): Promise<ShareRow | null>;
+  /**
+   * Turns sharing on; `days` null for a link that lasts until it is stopped. Resolves to its
+   * token, which is new if the composition was shared before. Rejects with `AlreadyShared`
+   * when its link still works.
+   */
   createShare(compositionId: string, days: number | null): Promise<string>;
+  /** Turns sharing off, for good: the same link never works again. */
   revokeShare(id: string): Promise<void>;
+}
+
+/** The composition has a link that works; there is only ever one. */
+export class AlreadyShared extends Error {
+  constructor() {
+    super('This composition already has a link');
+  }
 }
 
 /** The composition has not reached the cloud, so there is nothing yet to point a link at. */
@@ -286,18 +298,19 @@ export class Cloud implements Sharing {
 
   // ------------------------------------------------------------ read-only links
 
-  async shares(compositionId: string): Promise<ShareRow[]> {
-    if (!this.workshop) return [];
+  async shareOf(compositionId: string): Promise<ShareRow | null> {
+    if (!this.workshop) return null;
     const { data, error } = await this.p.db
       .from('shares')
-      .select('id, token, created_at, expires_at')
+      .select('id, token, created_at, expires_at, revoked_at')
       .eq('workshop_id', this.workshop)
       .eq('document_id', compositionId)
-      .is('revoked_at', null)
-      .order('created_at', { ascending: false });
+      .maybeSingle();
     if (error) throw error;
-    const now = Date.now();
-    return (data as ShareRow[]).filter((s) => !s.expires_at || Date.parse(s.expires_at) > now);
+    const row = data as (ShareRow & { revoked_at: string | null }) | null;
+    if (!row || row.revoked_at) return null;
+    if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return null;
+    return { id: row.id, token: row.token, created_at: row.created_at, expires_at: row.expires_at };
   }
 
   async createShare(compositionId: string, days: number | null): Promise<string> {
@@ -312,17 +325,14 @@ export class Cloud implements Sharing {
     });
     // no_data_found: there is no such composition on the server yet.
     if (error?.code === 'P0002') throw new NotSavedYet();
+    // unique_violation: its link still works.
+    if (error?.code === '23505') throw new AlreadyShared();
     if (error) throw error;
     return data as string;
   }
 
   async revokeShare(id: string): Promise<void> {
-    const { data, error } = await this.p.db
-      .from('shares')
-      .update({ revoked_at: new Date().toISOString() })
-      .eq('id', id)
-      .select('id');
+    const { error } = await this.p.db.rpc('revoke_share', { p_id: id });
     if (error) throw error;
-    if ((data as unknown[]).length === 0) throw new Error('Not allowed to stop this link');
   }
 }

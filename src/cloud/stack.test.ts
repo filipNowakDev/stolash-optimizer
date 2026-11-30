@@ -12,7 +12,7 @@ import { newBox } from '../design/core/box';
 import { newComposition } from '../design/core/composition';
 import { LocalLibrary } from '../store/LibraryStore';
 import { LocalStore } from '../store/LocalStore';
-import { Cloud, NotSavedYet } from './Cloud';
+import { AlreadyShared, Cloud, NotSavedYet } from './Cloud';
 import { fetchShared } from './sharedComposition';
 import { SupabaseRemote } from './SupabaseRemote';
 import { SyncedLibrary, SyncedProjectStore } from './SyncedLibrary';
@@ -302,7 +302,7 @@ describe.skipIf(!enabled)('against a Supabase stack', () => {
     await waitFor('the guest state', () => cloud.getState().account === 'guest');
   }, 60_000);
 
-  it('shares a composition by a read-only link that a guest can open, and the owner can stop', async () => {
+  it('shares a composition by one read-only link that a guest can open, and the owner can stop', async () => {
     const db = fresh();
     const storage = new MemoryStorage();
     const library = new SyncedLibrary(new LocalLibrary(storage));
@@ -313,11 +313,17 @@ describe.skipIf(!enabled)('against a Supabase stack', () => {
 
     const id = crypto.randomUUID();
     await library.saveCompositions({ current: id, list: [{ ...newComposition(id), name: 'Kitchen' }] });
+    expect(await cloud.shareOf(id)).toBeNull();
 
     // The link points at the cloud's copy, so making it sends the composition first.
     const token = await cloud.createShare(id, 7);
     expect(token).toMatch(/^[0-9a-f]{64}$/);
-    expect((await cloud.shares(id)).map((s) => s.token)).toEqual([token]);
+    const link = (await cloud.shareOf(id))!;
+    expect(link.token).toBe(token);
+
+    // There is one link to a composition: a second is refused, and changes nothing.
+    await expect(cloud.createShare(id, null)).rejects.toBeInstanceOf(AlreadyShared);
+    expect((await cloud.shareOf(id))?.token).toBe(token);
 
     // A guest with no account at all opens it, and can open nothing else.
     const guest = fresh();
@@ -326,17 +332,18 @@ describe.skipIf(!enabled)('against a Supabase stack', () => {
     expect((await guest.from('shares').select('token')).error).toBeTruthy();
     expect((await guest.from('documents').select('id')).error).toBeTruthy();
     expect((await guest.rpc('create_share', { p_workshop: workshopA, p_document: id })).error).toBeTruthy();
+    expect((await guest.rpc('revoke_share', { p_id: link.id })).error).toBeTruthy();
 
     // Another account neither sees the link nor stops it.
     expect((await b.from('shares').select('id')).data).toEqual([]);
-    const stopped = await b
-      .from('shares')
-      .update({ revoked_at: new Date().toISOString() })
-      .eq('token', token)
-      .select('id');
-    expect(stopped.data).toEqual([]);
-    expect(await fetchShared(guest, token)).not.toBeNull();
+    expect((await b.rpc('revoke_share', { p_id: link.id })).error).toBeTruthy();
     expect((await b.rpc('create_share', { p_workshop: workshopA, p_document: id })).error).toBeTruthy();
+    expect(await fetchShared(guest, token)).not.toBeNull();
+
+    // Not even its owner changes a link except by the two functions.
+    for (const change of [{ revoked_at: new Date().toISOString() }, { revoked_at: null }, { token: 'x' }])
+      expect((await db.from('shares').update(change).eq('id', link.id)).error).toBeTruthy();
+    expect((await db.from('shares').delete().eq('id', link.id)).error).toBeTruthy();
 
     // There is nothing to link to until the composition is in the cloud.
     await expect(cloud.createShare(crypto.randomUUID(), 7)).rejects.toBeInstanceOf(NotSavedYet);
@@ -347,11 +354,19 @@ describe.skipIf(!enabled)('against a Supabase stack', () => {
     await admin.rpc('set_account_status', { target: ids.a, new_status: 'approved' });
     expect(await fetchShared(guest, token)).not.toBeNull();
 
-    // Stopping it.
-    const [link] = await cloud.shares(id);
-    await cloud.revokeShare(link!.id);
+    // Switching off is for good.
+    await cloud.revokeShare(link.id);
     expect(await fetchShared(guest, token)).toBeNull();
-    expect(await cloud.shares(id)).toEqual([]);
+    expect(await cloud.shareOf(id)).toBeNull();
+    await expect(cloud.revokeShare(link.id)).rejects.toBeTruthy();
+
+    // Switching on again makes a new token, on the same link; the old one stays dead.
+    const again = await cloud.createShare(id, null);
+    expect(again).toMatch(/^[0-9a-f]{64}$/);
+    expect(again).not.toBe(token);
+    expect((await cloud.shareOf(id))?.id).toBe(link.id);
+    expect(await fetchShared(guest, token)).toBeNull();
+    expect((await fetchShared(guest, again))?.composition.name).toBe('Kitchen');
 
     await db.auth.signOut();
   }, 60_000);

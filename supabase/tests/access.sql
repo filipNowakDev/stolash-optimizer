@@ -75,7 +75,8 @@ declare
   doc uuid := '11111111-1111-1111-1111-111111111111';
   comp uuid := '22222222-2222-2222-2222-222222222222';
   tok text;
-  tok2 text;
+  old text;
+  shid uuid;
 begin
   -- A trigger made a pending profile for every account.
   perform t.ok((select count(*) from public.profiles where status = 'pending') = 4,
@@ -182,7 +183,8 @@ begin
   perform t.denied('select * from private.platform_admins', 'a guest reads the admin list');
   perform t.as_super();
 
-  -- Read-only links.
+  -- Read-only links: one to a composition, stopped by a function, and turned on again
+  -- with a new token.
   perform t.as_user(a);
   perform t.ok(t.changed(format(
     'insert into public.documents (workshop_id, id, kind, name, schema_version, data)
@@ -192,17 +194,24 @@ begin
   perform t.ok(length(tok) = 64, 'a link has a long token');
   perform t.ok(t.count(format('select 1 from public.shares where token = %L', tok)) = 1,
     'a member reads its links');
+  select s.id into shid from public.shares s where s.token = tok;
   perform t.denied(format('select public.create_share(%L, %L)', wa, doc), 'a link to a box');
   perform t.denied(format('select public.create_share(%L, %L, now() - interval ''1 day'')', wa, comp),
     'a link that expired before it began');
   perform t.denied(format('select public.create_share(%L, %L, now() + interval ''2 years'')', wa, comp),
     'a link that lasts years');
+  perform t.denied(format('select public.create_share(%L, %L)', wa, comp),
+    'a second link to a composition whose link works');
+  perform t.ok((select s.token from public.shares s where s.id = shid) = tok,
+    'and the refused attempt changed nothing');
   perform t.denied(format('update public.shares set token = ''x'' where token = %L', tok),
     'a token is rewritten');
   perform t.denied(format('update public.shares set expires_at = null where token = %L', tok),
     'an expiry is rewritten');
   perform t.denied(format('update public.shares set document_id = %L where token = %L', doc, tok),
     'a link is pointed elsewhere');
+  perform t.denied(format('update public.shares set revoked_at = now() where token = %L', tok),
+    'a link is stopped without the function');
   perform t.denied(format(
     'insert into public.shares (workshop_id, document_id, created_by) values (%L, %L, %L)', wa, comp, a),
     'a link is made without the function');
@@ -214,15 +223,16 @@ begin
   perform t.denied(format('select public.create_share(%L, %L)', wb, comp),
     'a link to a document that is not in the workshop named');
   perform t.ok(t.count('select 1 from public.shares') = 0, 'B reads A''s links');
-  perform t.ok(t.changed(format(
-    'update public.shares set revoked_at = now() where token = %L', tok)) = 0, 'B stops A''s link');
+  perform t.denied(format('select public.revoke_share(%L)', shid), 'B stops A''s link');
   perform t.as_user(c);
   perform t.denied(format('select public.create_share(%L, %L)', wa, comp), 'a pending account makes a link');
+  perform t.denied(format('select public.revoke_share(%L)', shid), 'a pending account stops a link');
   perform t.ok(t.count('select 1 from public.shares') = 0, 'a pending account reads links');
 
   perform t.as_anon();
   perform t.denied('select * from public.shares', 'a guest reads the links');
   perform t.denied(format('select public.create_share(%L, %L)', wa, comp), 'a guest makes a link');
+  perform t.denied(format('select public.revoke_share(%L)', shid), 'a guest stops a link');
   perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
     'a guest opens a link');
   perform t.ok((select name from public.get_shared_composition(tok)) = 'Kitchen', 'it is the composition');
@@ -231,26 +241,45 @@ begin
   perform t.ok(t.count('select * from public.get_shared_composition('''')') = 0, 'an empty token');
   perform t.ok(t.count('select * from public.get_shared_composition(null)') = 0, 'no token');
 
+  -- Switching off.
   perform t.as_user(a);
-  perform t.ok(t.changed(format(
-    'update public.shares set revoked_at = now() where token = %L', tok)) = 1, 'the owner stops a link');
+  perform public.revoke_share(shid);
   perform t.as_anon();
   perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 0,
     'a stopped link shows nothing');
   perform t.as_user(a);
-  perform t.ok(t.changed(format(
-    'update public.shares set revoked_at = null where token = %L', tok)) = 1, 'the owner resumes it');
-  perform t.as_anon();
-  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
-    'a resumed link works');
+  perform t.denied(format('select public.revoke_share(%L)', shid), 'a stopped link is stopped again');
+  perform t.denied(format('update public.shares set revoked_at = null where id = %L', shid),
+    'a stopped link is resumed');
 
-  perform t.as_user(a);
-  tok2 := public.create_share(wa, comp, now() + interval '1 day');
-  perform t.as_super();
-  update public.shares set expires_at = now() - interval '1 minute' where token = tok2;
+  -- Switching on again makes a new token, and the old one stays dead.
+  old := tok;
+  tok := public.create_share(wa, comp, now() + interval '1 day');
+  perform t.ok(tok <> old and length(tok) = 64, 'sharing again makes a new token');
+  perform t.ok(t.count(format('select 1 from public.shares where document_id = %L', comp)) = 1,
+    'there is still one link to the composition');
+  perform t.ok((select s.id from public.shares s where s.token = tok) = shid, 'it is the same link');
   perform t.as_anon();
-  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok2)) = 0,
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', old)) = 0,
+    'the old token stays dead');
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
+    'and the new one works');
+
+  -- An expired link: nothing shows, and sharing can begin again.
+  perform t.as_super();
+  update public.shares set expires_at = now() - interval '1 minute' where token = tok;
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 0,
     'an expired link shows nothing');
+  perform t.as_user(a);
+  old := tok;
+  tok := public.create_share(wa, comp);
+  perform t.ok(tok <> old, 'after it expired, sharing again makes a new token');
+  perform t.as_anon();
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', old)) = 0,
+    'the expired token stays dead');
+  perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
+    'the new one works');
 
   perform t.as_user(a);
   perform t.ok(t.changed(format(

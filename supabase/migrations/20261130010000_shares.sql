@@ -1,9 +1,11 @@
 -- Read-only links to a composition (docs/PRD-cloud.md section 15).
 --
--- A link holds a long random token. Whoever has it may read that one composition, through
--- one function, and nothing else: the table of links is closed to everyone but the members
--- of the workshop it belongs to. A link can be stopped, can expire, and stops working when
--- the composition is deleted or the account that made it is no longer approved.
+-- A composition has at most one link. Whoever has its token may read that one composition,
+-- through one function, and nothing else: the table of links is closed to everyone but the
+-- members of the workshop it belongs to. A link is switched off by revoke_share and on again
+-- by create_share, which then makes a new token, so a link that was stopped never works
+-- again. It also stops working when it expires, when the composition is deleted, or when the
+-- account that made it is no longer approved.
 
 create table public.shares (
   id uuid primary key default gen_random_uuid(),
@@ -17,25 +19,25 @@ create table public.shares (
   created_at timestamptz not null default now(),
   expires_at timestamptz,
   revoked_at timestamptz,
+  -- One link to a composition.
+  unique (workshop_id, document_id),
   foreign key (workshop_id, document_id)
     references public.documents (workshop_id, id) on delete cascade
 );
-create index shares_document on public.shares (workshop_id, document_id);
 
 alter table public.shares enable row level security;
 revoke all on public.shares from anon, authenticated;
 
--- Members read their workshop's links and may stop one. Nothing else is written
--- directly: links are made by create_share, which checks what they point at.
+-- Members read their workshop's links. Nothing is written directly: the two functions
+-- below check what a link points at, and are the only way to make or stop one.
 grant select on public.shares to authenticated;
-grant update (revoked_at) on public.shares to authenticated;
 create policy shares_select on public.shares for select to authenticated
   using (workshop_id in (select private.my_workshops()));
-create policy shares_update on public.shares for update to authenticated
-  using (workshop_id in (select private.my_workshops()))
-  with check (workshop_id in (select private.my_workshops()));
 
--- Makes a link to a composition of the caller's workshop and returns its token.
+-- Switches sharing on for a composition of the caller's workshop, and returns the token.
+-- If the composition had a link that is stopped or has expired, it gets a new token: the
+-- old one stays dead. If its link still works, this refuses (unique_violation), so that
+-- nothing is replaced by accident.
 create function public.create_share(
   p_workshop uuid,
   p_document uuid,
@@ -65,10 +67,37 @@ begin
     raise exception 'too many links' using errcode = 'check_violation';
   end if;
 
-  insert into public.shares (workshop_id, document_id, created_by, expires_at)
+  insert into public.shares as s (workshop_id, document_id, created_by, expires_at)
   values (p_workshop, p_document, (select auth.uid()), p_expires)
-  returning token into made;
+  on conflict (workshop_id, document_id) do update
+    set token = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+        created_by = excluded.created_by,
+        created_at = now(),
+        expires_at = excluded.expires_at,
+        revoked_at = null
+    where s.revoked_at is not null
+       or (s.expires_at is not null and s.expires_at <= now())
+  returning s.token into made;
+
+  if made is null then
+    raise exception 'this composition already has a link' using errcode = 'unique_violation';
+  end if;
   return made;
+end;
+$$;
+
+-- Switches sharing off. The link stops working at once, and for good.
+create function public.revoke_share(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.shares s
+  set revoked_at = now()
+  where s.id = p_id
+    and s.workshop_id in (select private.my_workshops())
+    and s.revoked_at is null;
+  if not found then
+    raise exception 'no such link' using errcode = '42501';
+  end if;
 end;
 $$;
 
@@ -92,5 +121,7 @@ $$;
 
 revoke execute on function public.create_share(uuid, uuid, timestamptz) from public, anon;
 grant execute on function public.create_share(uuid, uuid, timestamptz) to authenticated;
+revoke execute on function public.revoke_share(uuid) from public, anon;
+grant execute on function public.revoke_share(uuid) to authenticated;
 revoke execute on function public.get_shared_composition(text) from public;
 grant execute on function public.get_shared_composition(text) to anon, authenticated;
