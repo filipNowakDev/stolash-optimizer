@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Hosting configured in the repository; the rest not built |
+| Status | Phases 1 to 3 built (section 12); the rest proposed. Tested against Supabase's local stack in CI; not yet run against a hosted project or with Google sign-in. |
 | Date | 2026-11-29, hosting changed 2026-11-30 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
@@ -144,21 +144,18 @@ create table private.platform_admins (
 ## 6. Access rules
 
 ```sql
-create function private.is_member(workshop uuid) returns boolean
+create function private.my_workshops() returns setof uuid
 language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1
-    from public.workshop_members m
-    join public.profiles p on p.id = m.user_id
-    where m.workshop_id = workshop
-      and m.user_id = (select auth.uid())
-      and p.status = 'approved'
-  );
+  select m.workshop_id
+  from public.workshop_members m
+  join public.profiles p on p.id = m.user_id
+  where m.user_id = (select auth.uid())
+    and p.status = 'approved'
 $$;
 
 grant usage on schema private to authenticated;
-revoke execute on function private.is_member(uuid) from public;
-grant execute on function private.is_member(uuid) to authenticated;
+revoke execute on function private.my_workshops() from public;
+grant execute on function private.my_workshops() to authenticated;
 
 alter table public.documents enable row level security;
 
@@ -170,14 +167,15 @@ grant update (name, schema_version, data, deleted_at)
   on public.documents to authenticated;
 
 create policy documents_select on public.documents for select to authenticated
-  using (private.is_member(workshop_id));
+  using (workshop_id in (select private.my_workshops()));
 create policy documents_insert on public.documents for insert to authenticated
-  with check (private.is_member(workshop_id));
+  with check (workshop_id in (select private.my_workshops()));
 create policy documents_update on public.documents for update to authenticated
-  using (private.is_member(workshop_id))
-  with check (private.is_member(workshop_id));
+  using (workshop_id in (select private.my_workshops()))
+  with check (workshop_id in (select private.my_workshops()));
 ```
 
+- Policies ask `workshop_id in (select private.my_workshops())`, a subquery that does not mention the row. Postgres runs it once per statement, as a hashed subplan, not once per row (checked with `explain analyze` over 20,000 rows: one loop).
 - A trigger sets `revision`, `updated_at` and `updated_by`; the client cannot.
 - No delete right: deleting sets `deleted_at`, so other devices learn of it and mistakes can be undone. A scheduled job purges old rows.
 - Every other table follows the same pattern. `profiles`: read own row (admins read all), update `locale` only. `workshops` and `workshop_members`: read only; changes go through functions.
@@ -212,7 +210,7 @@ This changes PRD.md sections 14, 15 and acceptance criterion 9 ("the user's file
 
 ## 8. Hosting and landing page
 
-Cloudflare Workers with static assets, on the free plan, built and deployed from this repository by Workers Builds. No own domain: the address is `stolash-optimizer.<account>.workers.dev`. Cloudflare's docs direct new projects to Workers rather than Pages.
+Cloudflare Workers with static assets, on the free plan, built and deployed from this repository by Workers Builds. Setup: [SETUP-cloud.md](SETUP-cloud.md). No own domain: the address is `stolash-optimizer.<account>.workers.dev`. Cloudflare's docs direct new projects to Workers rather than Pages.
 
 There is no Worker script, only the files in `dist/` (`wrangler.jsonc`). Requests for static assets are free and unlimited; the free plan also gives 3,000 build minutes a month. Checked on developers.cloudflare.com on 2026-11-30.
 
@@ -227,16 +225,17 @@ Until the landing page exists, the app is at `/`.
 - One Vite build with several HTML entries and one deployment. GitHub Actions still runs the tests.
 - The landing page is static HTML and Tailwind with a small script for English and Polish. It loads no React and no Supabase.
 - Check that the HiGHS file loads in the deployed site, and again from `/app/` after the move.
-- The only sign-in redirect addresses are the production one and the local one.
+- The only sign-in redirect addresses are the production address (`/`, later `/app/`) and the local one, each listed in Supabase with its trailing slash.
 
 ### Moving from GitHub Pages
 
-localStorage belongs to the origin, so work in a browser does **not** follow to the new address. Export the workspace file on the old site and import it on the new one. GitHub Pages keeps publishing until that is done; then remove its deployment from CI, or leave a page there that points to the new address.
+localStorage belongs to the origin, so work in a browser does **not** follow to the new address. Export the workspace file on the old site and import it on the new one. GitHub Pages keeps publishing, without cloud features, until that is done; then remove its deployment from CI, or leave a page there that points to the new address.
 
 ### Security outside the database
 
 - **Own origin.** The app no longer shares its origin, and so its sign-in token, with other sites. Add no third-party scripts all the same.
-- **Security headers** come from a `public/_headers` file: a `Content-Security-Policy` that limits scripts, connections and framing. Added with sign-in (phase 2).
+- **Security headers** can come from a `public/_headers` file: a `Content-Security-Policy` that limits scripts, connections and framing. **Not added yet.**
+- **What gates a deployment.** Workers Builds runs the unit tests and the build; it does not wait for the database tests in GitHub Actions. Require them on `main` with a branch rule.
 - **Keys:** only the publishable key (`sb_publishable_...`) is in the build. It is public by design. The secret key is never in the front end or the repository. Do not use the legacy `anon` and `service_role` keys, which are being retired.
 - **Dashboard accounts** (Cloudflare, Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data or the site itself.
 - **Personal data:** other people's accounts and projects are stored, company or not. EU region, a short privacy note (who runs it, what is stored, how to have it deleted), account deletion. Export exists already: the workspace file.
@@ -252,10 +251,22 @@ Nothing is built for it beyond `workshops.plan`, which the client cannot write. 
 
 ## 11. Testing
 
-- Migrations in `supabase/migrations`, tools through mise, local stack with Docker.
-- Database tests (`supabase test db`, pgTAP) in CI, for each table and each of: guest, pending, approved, suspended, member of another workshop, admin. Includes the attacks: approving oneself, moving a document to another workshop, writing `plan`, reading others' rows.
-- Sync layer tested with a fake remote: offline, conflict, reload with a queue, sign-out, unknown schema version.
-- Existing tests run with no Supabase variables.
+Four layers, each catching what the one below cannot.
+
+| Layer | What it proves | Where | Runs |
+|---|---|---|---|
+| Access rules | Each role sees and changes only what it may, including the attacks: approving oneself, moving a document to another workshop, writing `plan`, reading others' rows, a suspended account at once | `supabase/tests/access.sql`, run by `run.sh` on plain Postgres with a stand-in for Supabase's `auth` schema | CI job `database`, no Docker |
+| Sync engine | Offline, reload with a queue, conflict, delete, newer schema, first sign-in | `src/cloud/sync.test.ts`, with a fake server | `yarn test` |
+| Convergence | Three browsers doing random work with lost networks and reloads end up equal to each other and to the server, and no work is lost unseen. 80 seeded runs; a failure names its seed | `src/cloud/convergence.test.ts` | `yarn test` |
+| The stack | Real sign-in, a real TOTP second factor, the Data API, row level security, `SupabaseRemote`, the `Cloud` class and two browsers syncing through the real database | `src/cloud/stack.test.ts`, run by `supabase/tests/stack.sh` | CI job `stack` (Docker); not a condition of deploying |
+
+Convergence has two halves. With each document edited by one browser only, the outcome is exactly predictable, so it is compared with a model and no conflict may occur. With everyone editing the same documents, the check is that all agree, that every name was saved by somebody, and that every saved version is still there, was edited into a later one by a browser that had it, or was deleted by one that had it.
+
+The tests were checked by breaking the code: ignoring remote deletions, not noting what was pulled, and letting a conflict overwrite the server each make them fail.
+
+Not covered: two tabs of one browser sharing one queue (the engine does not handle it yet), Google's own sign-in screen, and the pages' look. Before inviting anyone, run the checklist in [SETUP-cloud.md](SETUP-cloud.md).
+
+Existing tests run with no Supabase variables.
 
 ## 12. Phases
 
@@ -271,6 +282,15 @@ Nothing is built for it beyond `workshops.plan`, which the client cannot write. 
 
 Phase 0 needs no Supabase and can ship on its own.
 
+## 12a. What is built, and how it differs
+
+- `supabase/migrations`: the schema and rules of sections 5 and 6, plus `list_accounts` and `am_i_admin` for the admin page.
+- `supabase/tests`: access tests for guest, pending, approved, suspended, another workshop's member and admin, including the attacks of section 11. They are plain SQL run by `supabase/tests/run.sh` on any Postgres, with a small stand-in for Supabase's `auth` schema, so CI needs no Docker stack. **Instead of pgTAP**; `supabase test db` is not wired up.
+- `src/cloud`: Google sign-in, the pending and suspended screens, the admin page (accounts, second factor), and the sync layer of section 7 for boxes, compositions, defaults, settings and the column map. Tested against a fake server, and by random work on three browsers (section 11).
+- `src/cloud/stack.test.ts` and `supabase/tests/stack.sh`: the same code against the real local stack, in CI job `stack`: password sign-in, a real second factor, the Data API with row level security, and two browsers syncing. Its first run found one thing, that the local stack needs the email provider on for the test users, which production keeps off. Google's own sign-in and a hosted project are still untried.
+- Not built yet: the landing page and `/app/` move (phase 0); saved cut-list jobs (phase 4); backups, privacy note and account deletion (phase 5); `profiles.locale` (the language stays on the device); removing a user's local copy at sign-out. **The local copy stays in the browser after sign-out, so on a shared computer the next person sees it.** The sync queue is kept per user; the documents themselves are not.
+- Conflicts keep the server's version under its id and the local one as a copy named "... (copy)", as section 7 says. A deletion made elsewhere loses to an edit made here. Preferences are last writer wins.
+
 ## 13. Decisions
 
 Made on 2026-11-29:
@@ -282,7 +302,7 @@ Made on 2026-11-29:
 
 Made on 2026-11-30:
 
-- Cloudflare Workers instead of GitHub Pages.
+- Cloudflare Workers instead of GitHub Pages, also instead of the `stolash.filipnowakdev.pl` subdomain considered earlier that day.
 - Free plans only.
 
 Open:
@@ -292,7 +312,10 @@ Open:
 
 ## 14. What the owner has to set up
 
+Step by step, with every variable and where it goes: [SETUP-cloud.md](SETUP-cloud.md).
+
 1. A Cloudflare account connected to this repository (phase 0).
-2. Docker for the local stack (phase 1).
-3. A Supabase project in an EU region (phase 2).
-4. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
+2. A Supabase project in an EU region (phase 2).
+3. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
+4. The two build variables in Cloudflare (phase 2).
+5. Optional: Docker for the local stack; `supabase/tests/run.sh` needs only Postgres.

@@ -30,8 +30,23 @@ yarn install
 |---|---|
 | `src/core` | Pure logic: parse, classify, pack, order rows |
 | `src/i18n` | English and Polish strings |
-| `src/store` | `ProjectStore` and its `localStorage` implementation |
+| `src/store` | `ProjectStore`, `LibraryStore` and their `localStorage` implementations |
+| `src/cloud` | Optional accounts and cloud storage: Supabase sign-in and the sync layer |
+| `supabase` | Database migrations and their access tests |
 | `src/ui` | React components |
+
+## Cloud (optional)
+
+Without an account nothing leaves the browser. With the two variables in
+[`.env.example`](.env.example) set, the app offers Google sign-in; approved accounts keep
+boxes, compositions and settings in Supabase, synced behind the local copy. Design and setup
+steps: [docs/PRD-cloud.md](docs/PRD-cloud.md). **Setting up Supabase, Google, Cloudflare and the variables: [docs/SETUP-cloud.md](docs/SETUP-cloud.md).**
+
+| Command | Does |
+|---|---|
+| `supabase/tests/run.sh` | Applies the migrations to a throwaway database on any Postgres (`PGHOST`, `PGUSER` set) and runs the access tests |
+| `supabase start` and `supabase db reset` | Local Supabase stack, with the migrations applied |
+| `supabase/tests/stack.sh` | The cloud tests against that stack: real sign-in, second factor and Data API (needs Docker) |
 
 ## Deployment
 
