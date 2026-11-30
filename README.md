@@ -40,7 +40,7 @@ yarn install
 Without an account nothing leaves the browser. With the two variables in
 [`.env.example`](.env.example) set, the app offers Google sign-in; approved accounts keep
 boxes, compositions and settings in Supabase, synced behind the local copy. Design and setup
-steps: [docs/PRD-cloud.md](docs/PRD-cloud.md).
+steps: [docs/PRD-cloud.md](docs/PRD-cloud.md). **Setting up Supabase, Google, the domain and the variables: [docs/SETUP-cloud.md](docs/SETUP-cloud.md).**
 
 | Command | Does |
 |---|---|

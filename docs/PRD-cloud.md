@@ -6,7 +6,7 @@
 | Date | 2026-11-29 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
-**Scope for now:** a private, non-commercial project by one person. No company, no payments, no own domain. Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
+**Scope for now:** a private, non-commercial project by one person. No company, no payments; the domain is a subdomain of the owner's existing one (section 8). Registration is open, but only accounts the owner approves get anything. Workshops with a subscription remain a possible later step (section 10).
 
 ## 1. Decision: Supabase
 
@@ -212,9 +212,9 @@ This changes PRD.md sections 14, 15 and acceptance criterion 9 ("the user's file
 
 ## 8. Hosting and landing page
 
-Stays on GitHub Pages, from this repository, without an own domain.
+Stays on GitHub Pages, from this repository, on **`stolash.filipnowakdev.pl`**, a subdomain of a domain the owner already has. Setup: [SETUP-cloud.md](SETUP-cloud.md).
 
-| Address under `/stolash-optimizer/` | Content | Source |
+| Address under the domain's root | Content | Source |
 |---|---|---|
 | `/` | Landing page: what the app does, screenshots, "Open the app", privacy note | `index.html`, `src/landing/` |
 | `/app/` | The app | `app/index.html`, `src/main.tsx` as now |
@@ -222,14 +222,15 @@ Stays on GitHub Pages, from this repository, without an own domain.
 
 - One Vite build with several HTML entries, one CI workflow, one deployment.
 - The landing page is static HTML and Tailwind with a small script for English and Polish. It loads no React and no Supabase.
-- Work already in a browser survives the move: localStorage belongs to the origin, not the path.
+- **Work in a browser does not survive the move to the new domain.** localStorage belongs to the origin, and `filipnowakdev.github.io` and `stolash.filipnowakdev.pl` are different origins. Before switching on the custom domain (the old address is redirected afterwards), save the workspace file on the old address and open it on the new one. Moving into `/app/` later changes only the path, so that move needs nothing.
+- The old `filipnowakdev.github.io/stolash-optimizer` address stops serving the app once the custom domain is set: GitHub redirects it to the new one.
 - A bookmark to the root now opens the landing page, one click from the app.
 - Check that the HiGHS file still loads from `/app/`, in the built site and not only in development.
-- The only sign-in redirect addresses are the production `/app/` and the local one.
+- The only sign-in redirect addresses are the production address (`/`, later `/app/`) and the local one, each listed in Supabase with its trailing slash.
 
 ### Security outside the database
 
-- **Shared origin.** All Pages sites of the account share `filipnowakdev.github.io`, so any of them can read the sign-in token in localStorage. Today the other one is `symulator-kredytu`. Accepted while every site there is the owner's own: add no third-party scripts to any of them. An own domain removes this.
+- **Shared origin.** All Pages sites of the account share `filipnowakdev.github.io`, so any of them can read the sign-in token in localStorage. Today the other one is `symulator-kredytu`. The subdomain removes this for the app: `stolash.filipnowakdev.pl` is its own origin. Verify `filipnowakdev.pl` in the GitHub account settings, so nobody else can claim a subdomain of it. Any other site on the same registrable domain still shares cookies, not localStorage; keep third-party scripts off all of them.
 - **No security headers.** GitHub Pages cannot send them. A `Content-Security-Policy` meta tag limits scripts and connections but cannot stop the page being framed.
 - **Keys:** only the publishable key (`sb_publishable_...`) is in the build. It is public by design. The secret key is never in the front end or the repository. Do not use the legacy `anon` and `service_role` keys, which are being retired.
 - **Dashboard accounts** (Supabase, GitHub, Google) have two-factor sign-in: whoever holds them holds all data.
@@ -278,7 +279,7 @@ Phase 0 needs no Supabase and can ship on its own.
 Made on 2026-11-29:
 
 - Google sign-in only.
-- No own domain; stay on GitHub Pages.
+- Superseded on 2026-11-30: GitHub Pages on `stolash.filipnowakdev.pl`, a subdomain of an owned domain, instead of the `github.io` address.
 - Non-commercial; registrations approved by the owner.
 - Landing page in this repository, on the same site.
 
@@ -289,6 +290,10 @@ Open:
 
 ## 14. What the owner has to set up
 
-1. Docker for the local stack (phase 1).
+Step by step, with every variable and where it goes: [SETUP-cloud.md](SETUP-cloud.md).
+
+1. Docker for the local stack (phase 1, optional now: `supabase/tests/run.sh` needs only Postgres).
 2. A Supabase project in an EU region (phase 2).
 3. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
+4. A DNS record for `stolash.filipnowakdev.pl`, the domain verified in GitHub, and the custom domain set in the repository's Pages settings.
+5. The two build variables as GitHub repository variables.
