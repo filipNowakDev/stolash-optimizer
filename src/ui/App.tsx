@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccountMenu } from '../cloud/AccountMenu';
+import type { Cloud } from '../cloud/Cloud';
+import { useCloud } from '../cloud/useCloud';
 import type { Solver } from '../core/columns';
 import { calculateVersions } from '../core/job';
 import { isMapComplete, parseRows, proposeMap, type Encoding, type Table } from '../core/parse';
@@ -57,9 +60,11 @@ const stable = (value: unknown) =>
 interface Props {
   store: ProjectStore;
   library?: LibraryStore;
+  /** Absent when the build has no cloud; the app then works as a guest's does. */
+  cloud?: Cloud;
 }
 
-export function App({ store, library: given }: Props) {
+export function App({ store, library: given, cloud }: Props) {
   const [library] = useState(() => given ?? new LocalLibrary(window.localStorage));
   const [locale, setLocale] = useState<Locale>(
     () => store.loadLocale() ?? detectLocale(navigator.language),
@@ -73,6 +78,9 @@ export function App({ store, library: given }: Props) {
   const [page, setPage] = useState<'cutLists' | 'design' | 'compose'>('cutLists');
   const [defaults, setDefaults] = useState<Defaults>(() => library.loadDefaults());
   const [choosingDefaults, setChoosingDefaults] = useState(false);
+  const account = useCloud(cloud);
+  /** Moves each time the cloud brought changes in, so that the views read them afresh. */
+  const [synced, setSynced] = useState(0);
   const changeDefaults = (next: Defaults) => {
     setDefaults(next);
     void library.saveDefaults(next).catch(console.error);
@@ -129,6 +137,32 @@ export function App({ store, library: given }: Props) {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  useEffect(() => {
+    if (!cloud) return;
+    cloud.copyLabel = t(locale, 'account.copy');
+    cloud.askUpload = () => window.confirm(t(locale, 'account.upload'));
+  }, [cloud, locale]);
+
+  useEffect(() => {
+    if (account.pulled === 0) return;
+    // What came from the cloud is in the local copy; read it again.
+    setShelf(loadShelf());
+    setDefaults(library.loadDefaults());
+    setSettings(store.loadSettings());
+    setSynced((n) => n + 1);
+  }, [account.pulled]);
+
+  useEffect(() => {
+    if (!cloud) return;
+    const onVisible = () => (document.hidden ? cloud.flush() : cloud.refresh());
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, [cloud]);
 
   useEffect(() => {
     if (!scrollToResults.current) return;
@@ -395,7 +429,7 @@ export function App({ store, library: given }: Props) {
     label: t(locale, `setup.tab.${group}`),
     content: () => (
       <SettingsPanel
-        key={`${locale}-${resets}`}
+        key={`${locale}-${resets}-${synced}`}
         locale={locale}
         group={group}
         settings={settings}
@@ -525,6 +559,11 @@ export function App({ store, library: given }: Props) {
                 </button>
               ))}
             </nav>
+            {cloud && (
+              <div className="mr-3">
+                <AccountMenu locale={locale} cloud={cloud} state={account} />
+              </div>
+            )}
             <HeaderMenu
               locale={locale}
               onLocaleChange={(next) => {
@@ -543,6 +582,17 @@ export function App({ store, library: given }: Props) {
           </div>
         </header>
         <Notice locale={locale} notice={notice} onClose={closeNotice} />
+        {account.conflicts.length > 0 && (
+          <p
+            role="status"
+            className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 text-sm text-amber-800 print:hidden"
+          >
+            {t(locale, 'account.conflicts', { names: account.conflicts.join(', ') })}
+            <button type="button" className="btn" onClick={() => cloud?.dismissConflicts()}>
+              {t(locale, 'account.dismiss')}
+            </button>
+          </p>
+        )}
         {busy && (
           // Wherever the page is scrolled to, as when strips are paired below the results.
           <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center print:hidden">
@@ -563,7 +613,7 @@ export function App({ store, library: given }: Props) {
         {page === 'design' && (
           <main className="mx-auto max-w-[110rem] p-4 print:max-w-none print:p-0">
             <DesignView
-              key={`${locale}:${edited?.id ?? ''}`}
+              key={`${locale}:${edited?.id ?? ''}:${synced}`}
               locale={locale}
               library={library}
               // A box of the composition is edited as it stands there, links applied.
@@ -596,6 +646,7 @@ export function App({ store, library: given }: Props) {
         {page === 'compose' && (
           <main className="mx-auto max-w-[110rem] p-4">
             <CompositionView
+              key={synced}
               locale={locale}
               library={library}
               composition={composition}

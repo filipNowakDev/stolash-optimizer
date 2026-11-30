@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposal, nothing built |
+| Status | Phases 1 to 3 built (section 12); the rest proposed. Not yet run against a real Supabase project. |
 | Date | 2026-11-29 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
@@ -264,6 +264,14 @@ Nothing is built for it beyond `workshops.plan`, which the client cannot write. 
 | Later | Workshop members; subscription | Not scheduled |
 
 Phase 0 needs no Supabase and can ship on its own.
+
+## 12a. What is built, and how it differs
+
+- `supabase/migrations`: the schema and rules of sections 5 and 6, plus `list_accounts` and `am_i_admin` for the admin page.
+- `supabase/tests`: access tests for guest, pending, approved, suspended, another workshop's member and admin, including the attacks of section 11. They are plain SQL run by `supabase/tests/run.sh` on any Postgres, with a small stand-in for Supabase's `auth` schema, so CI needs no Docker stack. **Instead of pgTAP**; `supabase test db` is not wired up.
+- `src/cloud`: Google sign-in, the pending and suspended screens, the admin page (accounts, second factor), and the sync layer of section 7 for boxes, compositions, defaults, settings and the column map. Tested against a fake server.
+- Not built yet: the landing page and `/app/` move (phase 0); saved cut-list jobs (phase 4); backups, privacy note and account deletion (phase 5); `profiles.locale` (the language stays on the device); removing a user's local copy at sign-out. **The local copy stays in the browser after sign-out, so on a shared computer the next person sees it.** The sync queue is kept per user; the documents themselves are not.
+- Conflicts keep the server's version under its id and the local one as a copy named "... (copy)", as section 7 says. A deletion made elsewhere loses to an edit made here. Preferences are last writer wins.
 
 ## 13. Decisions
 
