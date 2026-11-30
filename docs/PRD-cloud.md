@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Phases 1 to 3 built (section 12); the rest proposed. Tested against Supabase's local stack in CI; not yet run against a hosted project or with Google sign-in. |
+| Status | Phases 1 to 3 built (section 12); the rest proposed. Tested against Supabase's local stack in CI. Deployed on Cloudflare with a hosted project: Google sign-in, the second factor and self-approval work (2026-11-30); sync between two devices is not yet checked. |
 | Date | 2026-11-29, hosting changed 2026-11-30 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
@@ -287,7 +287,7 @@ Phase 0 needs no Supabase and can ship on its own.
 - `supabase/migrations`: the schema and rules of sections 5 and 6, plus `list_accounts` and `am_i_admin` for the admin page.
 - `supabase/tests`: access tests for guest, pending, approved, suspended, another workshop's member and admin, including the attacks of section 11. They are plain SQL run by `supabase/tests/run.sh` on any Postgres, with a small stand-in for Supabase's `auth` schema, so CI needs no Docker stack. **Instead of pgTAP**; `supabase test db` is not wired up.
 - `src/cloud`: Google sign-in, the pending and suspended screens, the admin page (accounts, second factor), and the sync layer of section 7 for boxes, compositions, defaults, settings and the column map. Tested against a fake server, and by random work on three browsers (section 11).
-- `src/cloud/stack.test.ts` and `supabase/tests/stack.sh`: the same code against the real local stack, in CI job `stack`: password sign-in, a real second factor, the Data API with row level security, and two browsers syncing. Its first run found one thing, that the local stack needs the email provider on for the test users, which production keeps off. Google's own sign-in and a hosted project are still untried.
+- `src/cloud/stack.test.ts` and `supabase/tests/stack.sh`: the same code against the real local stack, in CI job `stack`: password sign-in, a real second factor, the Data API with row level security, and two browsers syncing. Its first run found one thing, that the local stack needs the email provider on for the test users, which production keeps off. Google sign-in on the hosted project works; sync there is not yet checked between two devices.
 - Not built yet: the landing page and `/app/` move (phase 0); saved cut-list jobs (phase 4); backups, privacy note and account deletion (phase 5); `profiles.locale` (the language stays on the device); removing a user's local copy at sign-out. **The local copy stays in the browser after sign-out, so on a shared computer the next person sees it.** The sync queue is kept per user; the documents themselves are not.
 - Conflicts keep the server's version under its id and the local one as a copy named "... (copy)", as section 7 says. A deletion made elsewhere loses to an edit made here. Preferences are last writer wins.
 
