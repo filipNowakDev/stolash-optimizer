@@ -138,6 +138,7 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 - [ ] Go offline (dev tools), edit, come back online: the header says "Offline", then "Saved".
 - [ ] Edit the same box on two computers offline: one keeps its name, the other is kept as "... (copy)", and a notice says so.
 - [ ] Suspend the second account; its next request returns nothing.
+- [ ] Read-only links (they need the second migration, `supabase db push --remote` again): in the composition view, **Share a link** → **Create a link**; open the address in a private window with nobody signed in. It shows the composition with no editors, and its drawings and cut lists work. Stop sharing, reload that window: "This link does not work". Create a link again: the address is a new one, and the old one still does not work.
 - [ ] **Advisors → Security** is clean.
 
 ## If something fails
