@@ -1,31 +1,12 @@
 // Helpers for tests of the sync layer: a browser with its own storage and engine.
 import { LocalLibrary } from '../store/LibraryStore';
 import { LocalStore } from '../store/LocalStore';
+import { MemoryStorage } from '../store/MemoryStorage';
 import type { Remote } from './remote';
 import { SyncedLibrary, SyncedProjectStore } from './SyncedLibrary';
 import { CloudSync } from './sync';
 
-export class MemoryStorage implements Storage {
-  private items = new Map<string, string>();
-  get length() {
-    return this.items.size;
-  }
-  clear() {
-    this.items.clear();
-  }
-  getItem(key: string) {
-    return this.items.get(key) ?? null;
-  }
-  key(index: number) {
-    return [...this.items.keys()][index] ?? null;
-  }
-  removeItem(key: string) {
-    this.items.delete(key);
-  }
-  setItem(key: string, value: string) {
-    this.items.set(key, value);
-  }
-}
+export { MemoryStorage };
 
 const open: CloudSync[] = [];
 let copies = 0;

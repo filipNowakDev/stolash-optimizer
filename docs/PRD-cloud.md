@@ -290,6 +290,8 @@ Phase 0 needs no Supabase and can ship on its own.
 - `src/cloud/stack.test.ts` and `supabase/tests/stack.sh`: the same code against the real local stack, in CI job `stack`: password sign-in, a real second factor, the Data API with row level security, and two browsers syncing. Its first run found one thing, that the local stack needs the email provider on for the test users, which production keeps off. Google sign-in on the hosted project works; sync there is not yet checked between two devices.
 - Not built yet: the landing page and `/app/` move (phase 0); saved cut-list jobs (phase 4); backups, privacy note and account deletion (phase 5); `profiles.locale` (the language stays on the device).
 - Sign-out removes the account's work from the browser, after sending what is waiting or asking. Only an explicit sign-out does: an expired session leaves the copy, so nothing unsent is lost. Other open tabs are not cleared.
+- Releases (`release` job in `.github/workflows/ci.yml`; setup in SETUP-cloud.md section 10): after CI passes on `main` and the owner approves, the migrations are applied, and only then is the site deployed. Secrets live in a GitHub environment, not in the repository.
+- Read-only links to a composition (section 15), built on top of phase 3: a `shares` table and three functions (`create_share`, `revoke_share`, `get_shared_composition`), the share dialog for owners, and the same app in a read-only mode for whoever opens a link.
 - Conflicts keep the server's version under its id and the local one as a copy named "... (copy)", as section 7 says. A deletion made elsewhere loses to an edit made here. Preferences are last writer wins.
 
 ## 13. Decisions
@@ -320,3 +322,44 @@ Step by step, with every variable and where it goes: [SETUP-cloud.md](SETUP-clou
 3. A Google OAuth client, with its id and secret entered in the Supabase dashboard (phase 2).
 4. The two build variables in Cloudflare (phase 2).
 5. Optional: Docker for the local stack; `supabase/tests/run.sh` needs only Postgres.
+
+## 15. Read-only links to a composition
+
+A signed-in owner can switch sharing on for a composition, which gives it one link. Whoever opens it, with no account, can look at the composition in the front and plan views and in 3D, print its drawings, see its parts, hardware and shopping list, and make its cut lists. They cannot change the composition, and nothing of theirs is mixed into it.
+
+### What a link is
+
+`https://stolash.filipnowakdev.pl/#share=<token>`. The token is 64 hex characters, made of two random uuids, about 244 bits from the server's own strong random source. It is the only credential.
+
+- **After the `#`.** A browser never sends the fragment to any server, so the token is in no web server's log and not in a `Referer` header. The page reads it and asks the database.
+- **One door.** Guests have no right to any table. They can call exactly one function, `get_shared_composition(token)`, which returns the composition's name, data, schema version and time, and nothing about the workshop, the owner or other documents. It gives the same empty answer to every failure, so a wrong token and a stopped link look alike.
+- **Live, not a snapshot.** The link shows the version in the cloud when it is opened. An edit the owner makes appears there after it syncs (about two seconds). This is what a preview is for; a frozen copy would be a separate feature.
+- **One link per composition.** A unique key on the composition. Sharing is on or off: while it is on, a second `create_share` is refused, so nothing is replaced by accident.
+- **Who may switch it on.** An approved member of the workshop, through `create_share`, for a composition that is in the cloud and not deleted. The dialog first sends what is waiting, and says to wait if the composition has not reached the cloud.
+- **Who may see and switch it off.** Members of the workshop: they read their workshop's links through RLS, and stop one through `revoke_share`. Nobody has any right to write the table directly, so a token, an expiry, the composition it points at and the stopped state cannot be edited.
+- **A stopped link never comes back.** Switching sharing on again makes a new token for the same link. Whoever kept the old address gets nothing, which is the point of stopping a link that has leaked.
+
+### When a link stops working
+
+Right away, with no cache to wait out, when: the owner switches sharing off (for good), its expiry passes (7 days, 30 days or none; at most a year; after that, switching on again makes a new token), the composition is deleted (the same link works again if the composition is brought back), or the account that made it is suspended (it works again once approved). A workshop may have 200 working links.
+
+### What the viewer gets
+
+The same app in a read-only mode, so everything that already draws and counts is the same code:
+
+- The composition view without its editors: no adding or removing boxes, no parameters, no plinth settings, no undo, no dragging (a box can be picked, to see which it is and how big), no list of other compositions.
+- "Drawings for printing" and "Make cut lists", which take the composition into the cut-list page and the optimizer.
+- No design page, no import of other files beside the composition's own parts, no workspace file, no box defaults.
+- The composition lives in memory in a library of its own. The visitor's own saved boxes and compositions are neither shown nor touched, and nothing is written to them, even by the owner opening their own link.
+- The cut lists use the **visitor's own** settings (saw kerf, boards, banding), not the owner's. The share carries the composition only.
+
+### What it does not protect
+
+- **Anyone with the link can open it, and can pass it on.** There are no passwords and no per-person access. Treat it as you would treat a shared photo: stop it when it has done its job.
+- **The visitor can keep what they see**: drawings printed, parts copied. A read-only mode in a browser cannot prevent that; it prevents changing the owner's composition, and that is enforced by the database, not by hiding buttons: a guest has no way to write.
+- **No count of who looked.**
+- **Availability.** A link works only while the Supabase project is up. On the free plan a project left idle is paused (section 1); a visit through a link counts as activity.
+
+### Testing
+
+`supabase/tests/access.sql` covers the rules: a guest opens a good link and nothing else, and not the table; another workshop's member and a pending account cannot make, see or stop one; a second link to a composition whose link works is refused; a token, an expiry, the target and the stopped state cannot be written directly; a stopped or expired link shows nothing and its old token stays dead after sharing is switched on again; deleted-composition and suspended-owner links show nothing, and work again when they should. `src/cloud/stack.test.ts` does it through the real API. `Shared.test.tsx` and `CompositionView.readOnly.test.tsx` check the viewer: what is missing, that a dragged box does not move, that the visitor's own work is not touched.

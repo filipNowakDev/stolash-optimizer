@@ -55,10 +55,14 @@ interface Props {
   list: ReactNode;
   /** Kept above this view, so that it outlasts a visit to a box's design. */
   history: History;
+  /** Looking only: nothing here can change the composition. */
+  readOnly?: boolean;
+  /** More buttons, with the ones that make the cut lists and the drawings. */
+  actions?: ReactNode;
 }
 
 export function CompositionView(props: Props) {
-  const { locale, library, composition, onChange } = props;
+  const { locale, library, composition, onChange, readOnly = false } = props;
   const [selected, setSelected] = useState<string | null>(null);
   const [hideFronts, setHideFronts] = useState(false);
   const [from, setFrom] = useState<'front' | 'top'>('front');
@@ -142,23 +146,29 @@ export function CompositionView(props: Props) {
         {props.list}
         <section className="card" aria-label={t(locale, 'compose.title')}>
           <h2 className="font-semibold">{t(locale, 'compose.title')}</h2>
-          <label className="field">
-            {t(locale, 'compose.name')}
-            <input
-              className="input w-full"
-              value={composition.name}
-              onChange={(event) => onChange({ ...composition, name: event.target.value })}
+          {readOnly ? (
+            <p className="font-medium">{composition.name.trim() || t(locale, 'nav.compose')}</p>
+          ) : (
+            <label className="field">
+              {t(locale, 'compose.name')}
+              <input
+                className="input w-full"
+                value={composition.name}
+                onChange={(event) => onChange({ ...composition, name: event.target.value })}
+              />
+            </label>
+          )}
+          {!readOnly && (
+            <AddBoxDialog
+              locale={locale}
+              library={library}
+              onAdd={(box, sourceId) => {
+                const id = crypto.randomUUID();
+                onChange(addBox(composition, box, id, sourceId));
+                setSelected(id);
+              }}
             />
-          </label>
-          <AddBoxDialog
-            locale={locale}
-            library={library}
-            onAdd={(box, sourceId) => {
-              const id = crypto.randomUUID();
-              onChange(addBox(composition, box, id, sourceId));
-              setSelected(id);
-            }}
-          />
+          )}
           {composition.boxes.length === 0 ? (
             <p className="muted">{t(locale, 'compose.empty')}</p>
           ) : (
@@ -177,7 +187,7 @@ export function CompositionView(props: Props) {
               ))}
             </ul>
           )}
-          {composition.boxes.length > 0 && (
+          {!readOnly && composition.boxes.length > 0 && (
             <button
               type="button"
               className="btn text-red-700"
@@ -192,65 +202,69 @@ export function CompositionView(props: Props) {
           )}
         </section>
 
-        <section className="card" aria-label={t(locale, 'compose.parameters')}>
-          <h2 className="font-semibold">{t(locale, 'compose.parameters')}</h2>
-          <p className="muted">{t(locale, 'compose.parametersHint')}</p>
-          {composition.parameters.map((parameter, i) => (
-            <div key={parameter.id} className="grid grid-cols-[1fr_5.5rem_auto] items-end gap-2">
-              <label className="field">
-                {t(locale, 'compose.parameterName', { n: i + 1 })}
-                <input
-                  className="input w-full"
-                  value={parameter.name}
-                  onChange={(event) =>
-                    onChange(changeParameter(composition, parameter.id, { name: event.target.value }))
+        {!readOnly && (
+          <section className="card" aria-label={t(locale, 'compose.parameters')}>
+            <h2 className="font-semibold">{t(locale, 'compose.parameters')}</h2>
+            <p className="muted">{t(locale, 'compose.parametersHint')}</p>
+            {composition.parameters.map((parameter, i) => (
+              <div key={parameter.id} className="grid grid-cols-[1fr_5.5rem_auto] items-end gap-2">
+                <label className="field">
+                  {t(locale, 'compose.parameterName', { n: i + 1 })}
+                  <input
+                    className="input w-full"
+                    value={parameter.name}
+                    onChange={(event) =>
+                      onChange(changeParameter(composition, parameter.id, { name: event.target.value }))
+                    }
+                  />
+                </label>
+                <NumberInput
+                  locale={locale}
+                  label={t(locale, 'compose.parameterValue', { n: i + 1 })}
+                  value={parameter.value}
+                  onChange={(value) =>
+                    onChange(changeParameter(composition, parameter.id, { value }))
                   }
                 />
-              </label>
-              <NumberInput
-                locale={locale}
-                label={t(locale, 'compose.parameterValue', { n: i + 1 })}
-                value={parameter.value}
-                onChange={(value) =>
-                  onChange(changeParameter(composition, parameter.id, { value }))
-                }
-              />
-              <button
-                type="button"
-                className="btn"
-                aria-label={t(locale, 'compose.deleteParameter', { name: parameter.name })}
-                onClick={() => onChange(removeParameter(composition, parameter.id))}
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              onChange(
-                addParameter(
-                  composition,
-                  crypto.randomUUID(),
-                  composition.parameters.length === 0
-                    ? t(locale, 'design.D')
-                    : t(locale, 'compose.parameter', { n: composition.parameters.length + 1 }),
-                  current?.box.params.D ?? 560,
-                ),
-              )
-            }
-          >
-            {t(locale, 'compose.addParameter')}
-          </button>
-        </section>
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label={t(locale, 'compose.deleteParameter', { name: parameter.name })}
+                  onClick={() => onChange(removeParameter(composition, parameter.id))}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                onChange(
+                  addParameter(
+                    composition,
+                    crypto.randomUUID(),
+                    composition.parameters.length === 0
+                      ? t(locale, 'design.D')
+                      : t(locale, 'compose.parameter', { n: composition.parameters.length + 1 }),
+                    current?.box.params.D ?? 560,
+                  ),
+                )
+              }
+            >
+              {t(locale, 'compose.addParameter')}
+            </button>
+          </section>
+        )}
 
-        <PlinthSettings
-          locale={locale}
-          composition={composition}
-          resolved={resolved}
-          onChange={onChange}
-        />
+        {!readOnly && (
+          <PlinthSettings
+            locale={locale}
+            composition={composition}
+            resolved={resolved}
+            onChange={onChange}
+          />
+        )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-6 lg:row-span-2 xl:row-span-1">
@@ -267,25 +281,27 @@ export function CompositionView(props: Props) {
                 {t(locale, `sketch.${id}`)}
               </button>
             ))}
-            <span className="muted">{t(locale, 'compose.hint')}</span>
-            <div className="ml-auto flex gap-2">
-              <button
-                type="button"
-                className="btn"
-                disabled={!props.history.canUndo}
-                onClick={props.history.undo}
-              >
-                {t(locale, 'history.undo')}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={!props.history.canRedo}
-                onClick={props.history.redo}
-              >
-                {t(locale, 'history.redo')}
-              </button>
-            </div>
+            {!readOnly && <span className="muted">{t(locale, 'compose.hint')}</span>}
+            {!readOnly && (
+              <div className="ml-auto flex gap-2">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!props.history.canUndo}
+                  onClick={props.history.undo}
+                >
+                  {t(locale, 'history.undo')}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!props.history.canRedo}
+                  onClick={props.history.redo}
+                >
+                  {t(locale, 'history.redo')}
+                </button>
+              </div>
+            )}
             <label className="check">
               <input
                 type="checkbox"
@@ -305,6 +321,7 @@ export function CompositionView(props: Props) {
               clashing={clashing}
               hideFronts={hideFronts}
               plinth={composition.plinth?.sides.includes('front') ? paint(plinth, plinthFinish(resolved)) : []}
+              readOnly={readOnly}
               onSelect={setSelected}
               onDrop={(id, x, y, snap) => onChange(drop(composition, id, x, y, snap))}
             />
@@ -317,6 +334,7 @@ export function CompositionView(props: Props) {
               selected={selected}
               clashing={clashing}
               plinth={paint(plinth, plinthFinish(resolved))}
+              readOnly={readOnly}
               onSelect={setSelected}
               onDrop={(id, x, z, snap) => onChange(dropOnPlan(composition, id, x, z, snap))}
             />
@@ -405,6 +423,7 @@ export function CompositionView(props: Props) {
           >
             {t(locale, 'drawings.open')}
           </button>
+          {props.actions}
           {drawing && (
             <Suspense fallback={<p className="muted">…</p>}>
               <CompositionDrawings
@@ -424,7 +443,18 @@ export function CompositionView(props: Props) {
         aria-label={t(locale, 'compose.selected')}
       >
         <h2 className="font-semibold">{t(locale, 'compose.selected')}</h2>
-        {current ? (
+        {current && readOnly ? (
+          <>
+            <p className="font-medium">{names.get(current.placed.id)}</p>
+            <p className="muted">
+              {t(locale, 'shared.size', {
+                w: formatNumber(locale, current.size.x),
+                h: formatNumber(locale, current.size.y),
+                d: formatNumber(locale, current.size.z),
+              })}
+            </p>
+          </>
+        ) : current ? (
           <>
             <PlacedBoxPanel
               key={current.placed.id}

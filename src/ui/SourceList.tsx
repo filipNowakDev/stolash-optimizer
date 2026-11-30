@@ -11,14 +11,16 @@ interface Props {
   fresh: string[];
   onRemove: (id: string) => void;
   onClear: () => void;
+  /** Nothing can be loaded beside what is here, so there is no more to ask for. */
+  closed?: boolean;
 }
 
-export function SourceList({ locale, sources, parts, fresh, onRemove, onClear }: Props) {
+export function SourceList({ locale, sources, parts, fresh, onRemove, onClear, closed }: Props) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="flex flex-wrap items-center gap-2">
         <span className="badge">{t(locale, 'import.loaded', { n: parts.length })}</span>
-        <span className="muted">{t(locale, 'sources.hint')}</span>
+        {!closed && <span className="muted">{t(locale, 'sources.hint')}</span>}
         {sources.length > 1 && (
           <button type="button" className="btn ml-auto" onClick={onClear}>
             {t(locale, 'sources.clear')}

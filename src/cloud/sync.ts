@@ -166,6 +166,11 @@ export class CloudSync {
     this.clearTimer();
   }
 
+  /** Whether this document has changes the server has not got. */
+  isQueued(id: string): boolean {
+    return id in this.meta.queue;
+  }
+
   /** Whether anything is waiting to be sent. */
   get pending(): boolean {
     return Object.keys(this.meta.queue).length > 0 || this.meta.prefsDirty;

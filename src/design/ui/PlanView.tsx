@@ -35,6 +35,8 @@ interface Props {
   plinth: Board[];
   onSelect: (id: string | null) => void;
   onDrop: (id: string, x: number, z: number, snap: number) => void;
+  /** Looking only: a box can be picked, not moved. */
+  readOnly?: boolean;
 }
 
 const points = (list: { x: number; z: number }[], by = { x: 0, z: 0 }) =>
@@ -72,6 +74,10 @@ export function PlanView(props: Props) {
   const start = (event: PointerEvent<SVGElement>, id: string) => {
     event.preventDefault();
     event.stopPropagation();
+    if (props.readOnly) {
+      props.onSelect(id);
+      return;
+    }
     const svg = event.currentTarget.closest('svg')!;
     const screen = svg.getBoundingClientRect();
     svg.setPointerCapture?.(event.pointerId);
@@ -154,7 +160,7 @@ export function PlanView(props: Props) {
             key={id}
             data-testid={`plan-${id}`}
             aria-label={names.get(id)}
-            className="cursor-move"
+            className={props.readOnly ? 'cursor-pointer' : 'cursor-move'}
             onPointerDown={(event) => start(event, id)}
           >
             <polygon

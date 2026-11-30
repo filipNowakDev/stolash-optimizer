@@ -67,6 +67,48 @@ jobs:
       - run: supabase start
       - run: supabase/tests/stack.sh
 
+  # The release: the database first, then the site. One job, so that a failed migration
+  # stops the site, and one approval (the `production` environment has a required reviewer).
+  # Skipped until SUPABASE_PROJECT_ID is set, so nothing runs before the setup in
+  # docs/SETUP-cloud.md section 10 is done. No dependencies are installed here: the site was
+  # built by the `build` job, which holds no secret, and arrives as an artifact. Each secret
+  # is given to the one step that needs it.
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SUPABASE_PROJECT_ID != ''
+    needs: [build, database]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          # The version in mise.toml.
+          version: 3.4.0
+      - name: Link the Supabase project
+        run: supabase link --project-ref "$PROJECT"
+        env:
+          PROJECT: ${{ vars.SUPABASE_PROJECT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      - name: Apply the migrations
+        run: supabase db push --remote
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+      - name: Deploy the site
+        # The wrangler version in package.json, fetched on its own: nothing else is installed.
+        run: npx --yes "wrangler@$(node -p "require('./package.json').devDependencies.wrangler")" deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [build, database]

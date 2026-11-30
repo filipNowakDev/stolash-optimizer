@@ -73,6 +73,8 @@ interface Props {
   plinth: Board[];
   onSelect: (id: string | null) => void;
   onDrop: (id: string, x: number, y: number, snap: number) => void;
+  /** Looking only: a box can be picked, not moved. */
+  readOnly?: boolean;
 }
 
 export function Elevation(props: Props) {
@@ -101,6 +103,10 @@ export function Elevation(props: Props) {
   const start = (event: PointerEvent<SVGElement>, id: string) => {
     event.preventDefault();
     event.stopPropagation();
+    if (props.readOnly) {
+      props.onSelect(id);
+      return;
+    }
     const svg = event.currentTarget.closest('svg')!;
     const screen = svg.getBoundingClientRect();
     svg.setPointerCapture?.(event.pointerId);
@@ -171,7 +177,7 @@ export function Elevation(props: Props) {
             key={placed.id}
             data-testid={`placed-${placed.id}`}
             aria-label={names.get(placed.id)}
-            className="cursor-move"
+            className={props.readOnly ? 'cursor-pointer' : 'cursor-move'}
             onPointerDown={(event) => start(event, placed.id)}
           >
             <rect
