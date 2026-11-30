@@ -30,3 +30,7 @@ Thumbs.db
 # Wrangler local state
 .wrangler/
 .dev.vars*
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
