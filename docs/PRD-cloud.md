@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Phases 1 to 3 built (section 12); the rest proposed. Tested against Supabase's local stack in CI; not yet run against a hosted project or with Google sign-in. |
+| Status | Phases 1 to 3 built (section 12); the rest proposed. Tested against Supabase's local stack in CI. Deployed on Cloudflare with a hosted project: Google sign-in, the second factor and self-approval work (2026-11-30); sync between two devices is not yet checked. |
 | Date | 2026-11-29, hosting changed 2026-11-30 |
 | Follows | PRD.md section 16, PRD-designer.md phase 7 |
 
@@ -197,7 +197,7 @@ views -> LibraryStore / ProjectStore -> local copy (localStorage, later IndexedD
 - **Load:** on start, on sign-in and when the tab regains focus, fetch ids and revisions, then only what changed. No realtime subscriptions yet.
 - **Conflict:** an update names the revision it was based on. If the server has moved on, keep both: the server's version under its id, the local one as a copy. This replaces "last write wins" from PRD.md section 16, which would silently lose work once a workshop has several people.
 - **Shown state:** saved, saving, offline, or conflict, in the header.
-- **First sign-in:** ask whether to upload what is already in this browser.
+- **Sign-in with guest work in the browser:** ask whether to upload it. If not, set it aside and bring it back at sign-out. A browser with no work is not asked.
 - **Shared computer:** the local copy is kept per user id and removed at sign-out, after unsent changes are sent or the user agrees to lose them. Guest data is separate.
 - **Older app, newer data:** a document with an unknown `schema_version` is left alone. It is never treated as deleted or overwritten. Only an explicit delete deletes.
 - **Whole-list saves:** `saveCompositions` takes the whole shelf, so the sync layer compares compositions one by one.
@@ -287,8 +287,9 @@ Phase 0 needs no Supabase and can ship on its own.
 - `supabase/migrations`: the schema and rules of sections 5 and 6, plus `list_accounts` and `am_i_admin` for the admin page.
 - `supabase/tests`: access tests for guest, pending, approved, suspended, another workshop's member and admin, including the attacks of section 11. They are plain SQL run by `supabase/tests/run.sh` on any Postgres, with a small stand-in for Supabase's `auth` schema, so CI needs no Docker stack. **Instead of pgTAP**; `supabase test db` is not wired up.
 - `src/cloud`: Google sign-in, the pending and suspended screens, the admin page (accounts, second factor), and the sync layer of section 7 for boxes, compositions, defaults, settings and the column map. Tested against a fake server, and by random work on three browsers (section 11).
-- `src/cloud/stack.test.ts` and `supabase/tests/stack.sh`: the same code against the real local stack, in CI job `stack`: password sign-in, a real second factor, the Data API with row level security, and two browsers syncing. Its first run found one thing, that the local stack needs the email provider on for the test users, which production keeps off. Google's own sign-in and a hosted project are still untried.
-- Not built yet: the landing page and `/app/` move (phase 0); saved cut-list jobs (phase 4); backups, privacy note and account deletion (phase 5); `profiles.locale` (the language stays on the device); removing a user's local copy at sign-out. **The local copy stays in the browser after sign-out, so on a shared computer the next person sees it.** The sync queue is kept per user; the documents themselves are not.
+- `src/cloud/stack.test.ts` and `supabase/tests/stack.sh`: the same code against the real local stack, in CI job `stack`: password sign-in, a real second factor, the Data API with row level security, and two browsers syncing. Its first run found one thing, that the local stack needs the email provider on for the test users, which production keeps off. Google sign-in on the hosted project works; sync there is not yet checked between two devices.
+- Not built yet: the landing page and `/app/` move (phase 0); saved cut-list jobs (phase 4); backups, privacy note and account deletion (phase 5); `profiles.locale` (the language stays on the device).
+- Sign-out removes the account's work from the browser, after sending what is waiting or asking. Only an explicit sign-out does: an expired session leaves the copy, so nothing unsent is lost. Other open tabs are not cleared.
 - Conflicts keep the server's version under its id and the local one as a copy named "... (copy)", as section 7 says. A deletion made elsewhere loses to an edit made here. Preferences are last writer wins.
 
 ## 13. Decisions

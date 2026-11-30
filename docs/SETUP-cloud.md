@@ -32,17 +32,17 @@ Do not use the legacy `anon` and `service_role` keys.
 
 ## 2. Database
 
-Install the Supabase CLI ([docs](https://supabase.com/docs/guides/local-development/cli/getting-started)), then, in the repository:
+`mise install` provides the Supabase CLI, at the version pinned in `mise.toml`. In the repository:
 
 ```sh
 supabase login
 supabase link --project-ref REF        # asks for the database password
-supabase db push                       # applies supabase/migrations
+supabase db push --remote              # applies supabase/migrations
 ```
 
 Check in the dashboard: **Table Editor** shows `profiles`, `workshops`, `workshop_members`, `workshop_preferences`, `documents`, each marked as having row level security. Then run **Advisors → Security** and read what it says; it should list nothing about these tables.
 
-Every later schema change is a new file in `supabase/migrations/`, tested with `supabase/tests/run.sh`, then applied with `supabase db push`. Never edit a file that has been pushed.
+Every later schema change is a new file in `supabase/migrations/`, tested with `supabase/tests/run.sh`, then applied with `supabase db push --remote`. Never edit a file that has been pushed.
 
 ## 3. Google sign-in
 
@@ -134,6 +134,7 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 - [ ] Signed out, the app works as before and sends nothing (browser dev tools, Network: no request to `supabase.co`).
 - [ ] A second Google account stays "Waiting for approval" and sees nothing; after approval it gets its own empty workshop.
 - [ ] Make a box on one computer; it appears on another after sign-in.
+- [ ] A browser with no work signs in without being asked to upload; after sign-out it is empty again.
 - [ ] Go offline (dev tools), edit, come back online: the header says "Offline", then "Saved".
 - [ ] Edit the same box on two computers offline: one keeps its name, the other is kept as "... (copy)", and a notice says so.
 - [ ] Suspend the second account; its next request returns nothing.
@@ -147,7 +148,7 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 | Google says `redirect_uri_mismatch` | The redirect URI in the Google client is not exactly `https://REF.supabase.co/auth/v1/callback`. |
 | After Google, the app opens on the wrong page or Supabase says the URL is not allowed | The address is missing from Supabase **Redirect URLs**, or the trailing slash differs. |
 | "The account could not be checked" | The migrations were not pushed, or the project is paused (free plan, after a week idle): restore it in the dashboard. |
-| Approved, but the header never says "Saved" | Open dev tools, Console: a `permission denied` or `42501` error means a grant is missing; rerun `supabase db push` and the tests. |
+| Approved, but the header never says "Saved" | Open dev tools, Console: a `permission denied` or `42501` error means a grant is missing; rerun `supabase db push --remote` and the tests. |
 | The admin page asks for a code that never works | The phone's clock is off, or the authenticator app holds an older secret: remove the factor under **Authentication → Users** and enrol again. |
 | The Cloudflare build fails on the name | The Worker's name differs from `name` in `wrangler.jsonc`. |
 

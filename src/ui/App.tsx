@@ -142,6 +142,7 @@ export function App({ store, library: given, cloud }: Props) {
     if (!cloud) return;
     cloud.copyLabel = t(locale, 'account.copy');
     cloud.askUpload = () => window.confirm(t(locale, 'account.upload'));
+    cloud.askLose = () => window.confirm(t(locale, 'account.lose'));
   }, [cloud, locale]);
 
   useEffect(() => {

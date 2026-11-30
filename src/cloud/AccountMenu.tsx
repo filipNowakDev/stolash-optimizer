@@ -60,7 +60,7 @@ export function AccountMenu({ locale, cloud, state }: Props) {
           {t(locale, 'admin.open')}
         </button>
       )}
-      <button type="button" className="btn" onClick={() => void cloud.signOut()}>
+      <button type="button" className="btn" onClick={() => void cloud.signOut().catch(console.error)}>
         {t(locale, 'account.signOut')}
       </button>
       {admin && <AdminDialog locale={locale} cloud={cloud} onClose={() => setAdmin(false)} />}
