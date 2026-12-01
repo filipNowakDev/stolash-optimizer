@@ -12,7 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # The two public Supabase values are variables of the `production` environment.
+    # The two public Supabase values are variables of the `production` environment. With
+    # required reviewers on it, this job waits for the same approval as `release`.
     environment: production
     steps:
       - uses: actions/checkout@v7
@@ -70,7 +71,7 @@ jobs:
       - run: supabase/tests/stack.sh
 
   # The release: the database first, then the site. One job, so that a failed migration
-  # stops the site, and one approval (the `production` environment has a required reviewer).
+  # stops the site, and one approval if the `production` environment has required reviewers.
   # Skipped until SUPABASE_PROJECT_ID is set, so nothing runs before the setup in
   # docs/SETUP-cloud.md section 10 is done. No dependencies are installed here: the site was
   # built by the `build` job, which holds no secret, and arrives as an artifact. Each secret

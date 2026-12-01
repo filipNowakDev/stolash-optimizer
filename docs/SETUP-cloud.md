@@ -161,11 +161,11 @@ Settings that the database cannot enforce, so they are checked here (the reasons
 Once this is set up, a merge to `main` releases by itself, in this order:
 
 1. CI runs: the tests, the build, and the database rules on a fresh Postgres.
-2. A job called `release` waits for **your approval**.
+2. A job called `release` runs next. If the `production` environment has **Required reviewers** (recommended, but optional), it waits for your approval first; without them it runs at once.
 3. It applies the new migrations to the Supabase project (`supabase db push`).
 4. Only if that worked, it deploys the site that CI built (`wrangler deploy`).
 
-A failed migration therefore stops the site from going out. It is one job, so one click approves both. Nothing is installed in it: the site was built earlier, by a job that holds no secret, and the only code the release job fetches is the Supabase CLI and Wrangler, at the versions in `mise.toml` and `package.json`.
+A failed migration therefore stops the site from going out. It is one job, so one approval covers both, if you use reviewers. Nothing is installed in it: the site was built earlier, by a job that holds no secret, and the only code the release job fetches is the Supabase CLI and Wrangler, at the versions in `mise.toml` and `package.json`.
 
 Until `SUPABASE_PROJECT_ID` is set (step 5 below) the job is skipped, so you can merge before you have done any of this.
 
@@ -177,21 +177,21 @@ The last step is the one that switches it on.
 2. **A Cloudflare API token.** Dashboard → **My Profile → API Tokens → Create Token**, from the **Edit Cloudflare Workers** template, limited to your account. Note your **Account ID** (Workers & Pages overview, in the sidebar).
 3. **The database password** from section 1 (or reset it under **Project Settings → Database**).
 4. **A GitHub environment.** Repository **Settings → Environments → New environment**, named exactly `production`:
-   - **Required reviewers**: you. This is the approval of step 2 above, so do not skip it.
+   - **Required reviewers**: you (optional but recommended). This is the approval of step 2 above. Without it, every merge to `main` that passes CI migrates and deploys the production database and site by itself. Note that the `build` job also uses this environment, so with reviewers it waits for the same approval.
    - **Deployment branches and tags**: *Selected branches* → `main`, so no other branch or pull request can reach the secrets.
    - **Environment secrets**: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `CLOUDFLARE_API_TOKEN`.
 5. **Variables.** In the environment `production` (step 4), as environment **variables**, not secrets: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. As **repository variables** (**Settings → Secrets and variables → Actions → Variables**): `CLOUDFLARE_ACCOUNT_ID`, and **last** `SUPABASE_PROJECT_ID` (the `REF` of section 1).
 6. **Stop Cloudflare building on its own.** Worker → **Settings → Builds** → disconnect the Git repository. Otherwise Cloudflare also builds and deploys on every push, before the migration has run, and the order is lost.
 
-Then merge anything to `main`. When CI is green, open the run in the **Actions** tab and press **Review deployments**. Before you approve, read the migration files in that commit: they run as the database owner.
+Then merge anything to `main`. If the environment has required reviewers, open the run in the **Actions** tab when CI is green and press **Review deployments**; before you approve, read the migration files in that commit, because they run as the database owner. Without reviewers, the release starts by itself.
 
 ### Rules that keep it safe
 
 - **Migrations are additive.** Add a table, a column or a function in one release; remove what it replaces in a later one. The site and the database are never updated at the same instant, and a release can fail between the two, so each must work with the other's previous version. (The first sign of getting this wrong is an error in the browser console about a missing function.)
 - **Migrations only go forward.** There is no rollback. To undo something, write a new migration. Never edit one that has been applied.
 - **A failed migration stops the release.** Nothing is deployed. Fix it in a new commit, or, if only the connection failed, **Re-run failed jobs**: a migration that is already applied is skipped.
-- **Whoever can merge to `main` and gets your approval runs SQL on the production database.** That is why `main` needs its required checks (section "Keeping dependencies current") and why you read the migrations before approving.
-- **Forks, pull requests and Dependabot never see the secrets.** Only the `release` job reads them, only on `main`, only after approval.
+- **Whoever can merge to `main` (and gets your approval, if reviewers are set) runs SQL on the production database.** That is why `main` needs its required checks (section "Keeping dependencies current") and why you read the migrations before approving.
+- **Forks, pull requests and Dependabot never see the secrets.** Only the `release` job reads them, only on `main`, and only after approval if reviewers are set.
 
 ## If something fails
 
