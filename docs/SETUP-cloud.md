@@ -15,8 +15,8 @@ The app needs only two values at build time. Everything else is set in dashboard
 
 | Variable | Value | Secret? | Where it is set |
 |---|---|---|---|
-| `VITE_SUPABASE_URL` | `https://REF.supabase.co` | No | `.env.local` for development; variable `SUPABASE_URL` of the GitHub environment `build` for the deployed site (section 10) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` | No, public by design | `.env.local`; variable `SUPABASE_PUBLISHABLE_KEY` of the GitHub environment `build` |
+| `VITE_SUPABASE_URL` | `https://REF.supabase.co` | No | `.env.local` for development; variable `SUPABASE_URL` of the GitHub environment `production` for the deployed site (section 10) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` | No, public by design | `.env.local`; variable `SUPABASE_PUBLISHABLE_KEY` of the GitHub environment `production` |
 | Google client id | `...apps.googleusercontent.com` | No | Supabase dashboard (and `GOOGLE_CLIENT_ID` for the local stack) |
 | Google client secret | `GOCSPX-...` | **Yes** | Supabase dashboard only (and `GOOGLE_CLIENT_SECRET` for the local stack, in `supabase/.env`, which git ignores) |
 | Supabase access token, database password | | **Yes** | GitHub **environment secrets** of `production`, for the release (section 10). Nowhere else: not in the app, the repository or a variable. |
@@ -99,7 +99,7 @@ In the Worker, **Settings → Build → Variables and secrets** (the *build* var
 
 Then retry the latest build, or push to `main`. With both unset the app still builds, without a sign-in button.
 
-This is how the first deploy works, built by Cloudflare. Once releases run from GitHub (section 10), set the same two values as variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` of the GitHub environment `build` instead (**Settings → Environments → build → Environment variables**; it needs no protection rules), and disconnect Cloudflare's own build. (The old GitHub Pages site is built from the same artifact, so it will show a sign-in button that cannot finish: its address is not in Supabase's redirect list. It is there only to export old work from; unpublish it when you are done.)
+This is how the first deploy works, built by Cloudflare. Once releases run from GitHub (section 10), set the same two values as variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` of the GitHub environment `production` instead (**Settings → Environments → production → Environment variables**), and disconnect Cloudflare's own build. (The old GitHub Pages site is built from the same artifact, so it will show a sign-in button that cannot finish: its address is not in Supabase's redirect list. It is there only to export old work from; unpublish it when you are done.)
 
 ## 7. Local development
 
@@ -180,7 +180,7 @@ The last step is the one that switches it on.
    - **Required reviewers**: you. This is the approval of step 2 above, so do not skip it.
    - **Deployment branches and tags**: *Selected branches* → `main`, so no other branch or pull request can reach the secrets.
    - **Environment secrets**: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `CLOUDFLARE_API_TOKEN`.
-5. **Variables.** In the environment `build` (**Settings → Environments → New environment**, no reviewers or branch rules, so pull requests can build): `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. As **repository variables** (**Settings → Secrets and variables → Actions → Variables**): `CLOUDFLARE_ACCOUNT_ID`, and **last** `SUPABASE_PROJECT_ID` (the `REF` of section 1).
+5. **Variables.** In the environment `production` (step 4), as environment **variables**, not secrets: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. As **repository variables** (**Settings → Secrets and variables → Actions → Variables**): `CLOUDFLARE_ACCOUNT_ID`, and **last** `SUPABASE_PROJECT_ID` (the `REF` of section 1).
 6. **Stop Cloudflare building on its own.** Worker → **Settings → Builds** → disconnect the Git repository. Otherwise Cloudflare also builds and deploys on every push, before the migration has run, and the order is lost.
 
 Then merge anything to `main`. When CI is green, open the run in the **Actions** tab and press **Review deployments**. Before you approve, read the migration files in that commit: they run as the database owner.
