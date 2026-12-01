@@ -12,6 +12,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Holds the two public Supabase values (Settings -> Environments -> build -> Variables).
+    # Deliberately not `production`: that one has a required reviewer, which would stop every
+    # build, and is limited to `main`, which would break pull requests. GitHub creates this
+    # one, with no protection rules, the first time a run uses it.
+    environment: build
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
