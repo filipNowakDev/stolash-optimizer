@@ -6,10 +6,10 @@ import { parseInput, validate, type NumericField } from './validate';
 
 export type SettingsGroup = 'board' | 'edging' | 'optimisation' | 'prices';
 
-type Toggle = 'subtractEdge' | 'shortStrips' | 'fitNarrower' | 'billWholeMeters';
+type Toggle = 'trimBoardEdge' | 'subtractEdge' | 'shortStrips' | 'fitNarrower' | 'billWholeMeters';
 
 const GROUPS: Record<SettingsGroup, { toggles: Toggle[]; fields: NumericField[] }> = {
-  board: { toggles: [], fields: ['maxLength', 'maxWidth', 'sawKerf', 'trimAllowance'] },
+  board: { toggles: ['trimBoardEdge'], fields: ['maxLength', 'maxWidth', 'sawKerf', 'trimAllowance'] },
   edging: { toggles: ['subtractEdge'], fields: ['defaultEdgeThickness'] },
   optimisation: {
     toggles: ['fitNarrower', 'shortStrips'],

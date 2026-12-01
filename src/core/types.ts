@@ -40,6 +40,8 @@ export interface Settings {
    * mills the edge by that amount before gluing.
    */
   subtractEdge: boolean;
+  /** The wholesaler trims one long edge of each board first, a cut of the board's length. */
+  trimBoardEdge: boolean;
   defaultEdgeThickness: number;
   /** null until the user edits it; the UI then generates it from locale and thickness. */
   defaultEdgeLabel: string | null;

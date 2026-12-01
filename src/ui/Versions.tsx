@@ -20,6 +20,7 @@ const cutsFrom = (locale: Locale, { metrics: { cuts } }: Result) =>
     strips: formatNumber(locale, cuts.strips / 1000, 2),
     short: formatNumber(locale, cuts.short / 1000, 2),
     whole: formatNumber(locale, cuts.whole / 1000, 2),
+    trim: formatNumber(locale, cuts.trim / 1000, 2),
   });
 
 const columns = (settings: Settings, selfCut: string[]): Column[] => [

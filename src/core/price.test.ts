@@ -8,7 +8,8 @@ import { estimate, estimateResult, quantitiesOf, type Quantities } from './price
 import { FACTORY_SETTINGS } from './settings';
 import type { Settings } from './types';
 
-const settings: Settings = { ...FACTORY_SETTINGS };
+// Without the board trim, which boardTrim.test.ts covers.
+const settings: Settings = { ...FACTORY_SETTINGS, trimBoardEdge: false };
 
 /**
  * A wholesaler's invoice: 7 boards LF Y121 FS01 18 mm 2800 × 2070 at 230.00 gross, cutting 93 m at

@@ -65,11 +65,12 @@ export function WhoDoesWhat({
       {sources.strips + sources.short + sources.whole > 0 && (
         <p className="text-sm">
           <strong>{t(locale, 'who.wholesalerCuts')}:</strong>{' '}
-          {formatNumber(locale, (sources.strips + sources.short + sources.whole) / 1000, 2)} m (
+          {formatNumber(locale, (sources.strips + sources.short + sources.whole + sources.trim) / 1000, 2)} m (
           {t(locale, 'who.cutsFrom', {
             strips: formatNumber(locale, sources.strips / 1000, 2),
             short: formatNumber(locale, sources.short / 1000, 2),
             whole: formatNumber(locale, sources.whole / 1000, 2),
+            trim: formatNumber(locale, sources.trim / 1000, 2),
           })}
           )
         </p>

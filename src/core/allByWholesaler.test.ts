@@ -8,7 +8,8 @@ import { decodeFile, parseRows, proposeMap, readTable, suggestGrainLock } from '
 import { FACTORY_SETTINGS } from './settings';
 import type { Edge, Part, Settings } from './types';
 
-const settings: Settings = { ...FACTORY_SETTINGS, algorithm: 'optimized' };
+// Lengths here are worked out by hand, without the board trim (tested in boardTrim.test.ts).
+const settings: Settings = { ...FACTORY_SETTINGS, algorithm: 'optimized', trimBoardEdge: false };
 
 const edges = (...sides: Edge[]) =>
   Object.fromEntries(sides.map((s) => [s, { label: null, thickness: null }]));
@@ -66,7 +67,7 @@ describe('all cuts by the wholesaler', () => {
   it('counts every cut as the wholesaler`s', () => {
     const v = everything(run(parts))!;
     expect(v.metrics.cutLength).toBeGreaterThan(0);
-    expect(v.metrics.cuts).toEqual({ strips: 0, short: 0, whole: v.metrics.cutLength });
+    expect(v.metrics.cuts).toEqual({ strips: 0, short: 0, whole: v.metrics.cutLength, trim: 0 });
     expect(v.metrics.cutLength).toBeCloseTo(
       v.boards.reduce((sum, b) => sum + b.cutLength, 0),
       6,

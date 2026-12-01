@@ -161,6 +161,7 @@ First visit writes the factory settings. After that, the stored object wins, inc
 | `shortStripRatio` | 0.40 | Short-strip threshold against usable length | 0–1 |
 | `orderDecimals` | 1 | Decimal places on ordered length and width, and on the packing group width | integer 0–3 |
 | `algorithm` | `highs` | Packing algorithm, section 13 | `highs`, `optimized`, `ffd` |
+| `trimBoardEdge` | yes | The wholesaler trims one long edge of each board first: one cut of the board's length per board, counted in the wholesaler's cut meters and the price. It does not change the layout, so `maxWidth` must already leave room for it | yes / no |
 | `minOffcut` | 300 mm | A leftover with both sides at least this long counts as reusable | > 0 |
 | `fitNarrower` | yes | Narrower parts may go on wider strips when that orders less material | yes / no |
 | `priceBoard` | 230 | Price of one board, with VAT, in złoty. From the invoice in section 13a | ≥ 0 |
@@ -515,7 +516,7 @@ It usually needs fewer boards and more cut meters than the other versions; the p
 
 ### Where the wholesaler's cut meters come from
 
-The wholesaler's cut meters are every cut that frees a blank from its board: the strips ordered full length, the strips ordered short (which also need a cut across, to their length), and the elements cut to size. Each cut is made when one blank is placed, so each belongs to exactly one blank, and the three kinds add up to the total. The versions table, the cut map and the "Who does what" summary show the total with the three kinds, so none can be missing from it. Boards bought whole add no wholesaler cuts.
+The wholesaler's cut meters are the trim of each board (with `trimBoardEdge`) and every cut that frees a blank from its board: the strips ordered full length, the strips ordered short (which also need a cut across, to their length), and the elements cut to size. Each cut is made when one blank is placed, so each belongs to exactly one blank, and the three kinds, with the trim counted by itself, add up to the total. The versions table, the cut map and the "Who does what" summary show the total with the three kinds and the trim, so none can be missing from it. Boards bought whole add no wholesaler cuts.
 
 ## 13a. Price estimate
 
@@ -533,7 +534,7 @@ The estimate follows an invoice, with four kinds of line, each omitted when ther
 - A board type bought whole and cut in the shop (section 14) is only a board to buy: it adds no cutting, banding or tape.
 - The estimate is for the version chosen and shown under the versions table; the versions table shows each version's gross price, with the same board types bought whole. Prices take effect at once, without a new generation.
 
-**Defaults from an invoice.** 7 boards LF Y121 FS01 18 mm 2800 × 2070 at 230.00; cutting 93 m at 6.03; edge banding 82 m at 6.52; edge tape 98 m at 2.51; VAT 23 %. Net 2,399.52, VAT 551.89, gross 2,951.41. The estimate of 7 boards, 92.4 m of cutting and 81.6 m of banding is exactly that invoice (81.6 × 1.195 = 97.5 m of tape, billed as 98). The tape allowance of 19.5 % comes from this one invoice, and rounding up from its whole-meter quantities; both are settings, to be set from the next.
+**Defaults from an invoice.** 7 boards LF Y121 FS01 18 mm 2800 × 2070 at 230.00; cutting 93 m at 6.03; edge banding 82 m at 6.52; edge tape 98 m at 2.51; VAT 23 %. Net 2,399.52, VAT 551.89, gross 2,951.41. An estimate from the quantities 7 boards, 92.4 m of cutting and 81.6 m of banding is exactly that invoice (81.6 × 1.195 = 97.5 m of tape, billed as 98). The tape allowance of 19.5 % comes from this one invoice, and rounding up from its whole-meter quantities; both are settings, to be set from the next.
 
 ## 14. Views
 

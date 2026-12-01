@@ -6,7 +6,8 @@ import { calculateVersions } from './job';
 import { FACTORY_SETTINGS } from './settings';
 import type { Part, Settings, Strip, StripFlag } from './types';
 
-const settings: Settings = { ...FACTORY_SETTINGS, algorithm: 'optimized' };
+// Lengths here are worked out by hand, without the board trim (tested in boardTrim.test.ts).
+const settings: Settings = { ...FACTORY_SETTINGS, algorithm: 'optimized', trimBoardEdge: false };
 
 function strip(width: number, orderLength: number, flags: StripFlag[] = [], material = 'Dąb'): Strip {
   return {
@@ -41,7 +42,7 @@ describe('the wholesaler`s cut meters', () => {
     expect(boards).toHaveLength(1);
     expect(boards[0]!.cutLength).toBe(2630);
     expect(boards[0]!.cuts).toBe(2);
-    expect(cutBreakdown(boards, [])).toEqual({ strips: 0, short: 0, whole: 2630 });
+    expect(cutBreakdown(boards, [])).toEqual({ strips: 0, short: 0, whole: 2630, trim: 0 });
   });
 
   it('counts the two cuts of a short strip: along it, and across to its length', () => {
@@ -50,14 +51,14 @@ describe('the wholesaler`s cut meters', () => {
     const strips = [strip(100, 820, ['short'])];
     const boards = layoutBoards(strips, settings);
     expect(boards[0]!.cutLength).toBe(2850);
-    expect(cutBreakdown(boards, strips)).toEqual({ strips: 0, short: 2850, whole: 0 });
+    expect(cutBreakdown(boards, strips)).toEqual({ strips: 0, short: 2850, whole: 0, trim: 0 });
   });
 
   it('counts only one cut for a strip as long as the board', () => {
     const strips = [strip(100, 2760)];
     const boards = layoutBoards(strips, settings);
     expect(boards[0]!.cutLength).toBe(2760);
-    expect(cutBreakdown(boards, strips)).toEqual({ strips: 2760, short: 0, whole: 0 });
+    expect(cutBreakdown(boards, strips)).toEqual({ strips: 2760, short: 0, whole: 0, trim: 0 });
   });
 
   it('adds up strips, short strips and elements, each counted once', () => {
@@ -72,7 +73,7 @@ describe('the wholesaler`s cut meters', () => {
   });
 
   it('puts no cut under a blank that is not there', () => {
-    expect(cutBreakdown([], [])).toEqual({ strips: 0, short: 0, whole: 0 });
+    expect(cutBreakdown([], [])).toEqual({ strips: 0, short: 0, whole: 0, trim: 0 });
     expect(layoutBoards([], settings, undefined, [])).toEqual([]);
   });
 

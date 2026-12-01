@@ -57,8 +57,10 @@ export interface Board {
   free: Rect[];
   /** The wholesaler's cuts. */
   cuts: number;
-  /** mm */
+  /** mm, with the trim. */
   cutLength: number;
+  /** The cut that trims one long edge of the board, mm; 0 when the setting is off. */
+  trim: number;
 }
 
 type Item = Omit<Blank, 'x' | 'y' | 'cutLength'>;
@@ -371,6 +373,8 @@ export function layoutChoices(
     // Elements alone have no strips to follow, and are placed freely.
     const search = longer && indexes.length === 0;
     const packed = pack(list, um(size.length), um(size.width), um(sawKerf), restarts, search);
+    // One cut along the whole board, the same for every layout, so it does not steer the search.
+    const trim = settings.trimBoardEdge ? size.length : 0;
     const board = (sheet: Sheet): Board => ({
       material,
       thickness,
@@ -381,8 +385,9 @@ export function layoutChoices(
         dx: f.dx / 1000,
         dy: f.dy / 1000,
       })),
-      cuts: sheet.cuts,
-      cutLength: sheet.cutLength / 1000,
+      cuts: sheet.cuts + (trim > 0 ? 1 : 0),
+      cutLength: sheet.cutLength / 1000 + trim,
+      trim,
     });
     result.forEach((layout, i) => {
       const top = packed[choices[i % choices.length]!];
@@ -410,12 +415,18 @@ export interface CutBreakdown {
   short: number;
   /** Elements delivered cut to size. */
   whole: number;
+  /** Trimming one long edge of each board. */
+  trim: number;
 }
 
-/** Every blank carries the cuts made to free it, so each cut is counted once, under what it frees. */
+/**
+ * Every blank carries the cuts made to free it, so each cut is counted once, under what it frees.
+ * The trim frees nothing and is counted by itself.
+ */
 export function cutBreakdown(boards: Board[], strips: Strip[]): CutBreakdown {
-  const sum: CutBreakdown = { strips: 0, short: 0, whole: 0 };
+  const sum: CutBreakdown = { strips: 0, short: 0, whole: 0, trim: 0 };
   for (const board of boards) {
+    sum.trim += board.trim;
     for (const blank of board.blanks) {
       const short = blank.strips.some((i) => strips[i]?.flags.includes('short'));
       sum[blank.whole ? 'whole' : short ? 'short' : 'strips'] += blank.cutLength;

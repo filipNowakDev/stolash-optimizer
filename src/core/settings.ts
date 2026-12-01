@@ -8,6 +8,7 @@ export const FACTORY_SETTINGS: Readonly<Settings> = {
   sawKerf: 3.2,
   trimAllowance: 10,
   subtractEdge: false,
+  trimBoardEdge: true,
   defaultEdgeThickness: 0.8,
   defaultEdgeLabel: null,
   minStripWidth: 70,

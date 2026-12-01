@@ -138,6 +138,7 @@ export function Results({ locale, settings, priceSettings, result, selfCut, onSe
               strips: formatNumber(locale, sources.strips / 1000, 2),
               short: formatNumber(locale, sources.short / 1000, 2),
               whole: formatNumber(locale, sources.whole / 1000, 2),
+              trim: formatNumber(locale, sources.trim / 1000, 2),
             })}
           </p>
         )}
