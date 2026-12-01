@@ -496,6 +496,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
     parameters('board'),
     parameters('edging'),
     parameters('optimisation'),
+    parameters('prices'),
     {
       id: 'columns',
       label: t(locale, 'setup.tab.columns'),
@@ -762,6 +763,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
                 )}
                 <Versions
                   locale={locale}
+                  settings={settings}
                   versions={versions}
                   selected={result.id}
                   onSelect={(version) => changeSession({ ...session, version })}
@@ -770,6 +772,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
               <Results
                 locale={locale}
                 settings={generated.settings}
+                priceSettings={settings}
                 result={result}
                 skipped={skipped}
                 doubled={session.doubledGroups}

@@ -12,7 +12,9 @@ export type ReasonId =
   | 'adjacentEdges'
   | 'finishedPart'
   | 'mixedEdgeProducts'
-  | 'narrowEnds';
+  | 'narrowEnds'
+  /** Only in the version where the wholesaler makes every cut: a part laid straight on a board. */
+  | 'allByWholesaler';
 
 export type StripFlag = 'short' | 'narrow' | 'doubled' | 'acrossGrain' | 'trimTight';
 
@@ -50,6 +52,23 @@ export interface Settings {
   fitNarrower: boolean;
   /** A leftover with both sides at least this long counts as reusable. */
   minOffcut: number;
+  // Prices (PRD section 13a). All include VAT, as on the wholesaler's invoice, in złoty.
+  /** One board, unless its material has a price of its own. */
+  priceBoard: number;
+  /** Per material name, for a material that costs other than the usual. */
+  boardPrices?: Record<string, number>;
+  /** Per meter the wholesaler cuts. */
+  priceCutting: number;
+  /** Per meter of edge banding: the work. */
+  priceBanding: number;
+  /** Per meter of edge tape: the material. */
+  priceTape: number;
+  /** Tape bought over the banded length, in percent. */
+  tapeAllowance: number;
+  /** In percent. */
+  vat: number;
+  /** Meters are billed rounded up to a whole meter, as on the invoice. */
+  billWholeMeters: boolean;
 }
 
 /** null means "take it from settings", so a settings change applies to parsed parts. */

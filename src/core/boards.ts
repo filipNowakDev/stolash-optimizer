@@ -41,6 +41,12 @@ export interface Blank extends Rect {
   length: number;
   /** Across the strip. */
   width: number;
+  /**
+   * The wholesaler's cuts made to free it from the board, mm. Each cut of a board is made
+   * when one blank is placed, so over a board these add up to its `cutLength`, whatever the
+   * blank is: a strip, a short strip or an element delivered cut to size.
+   */
+  cutLength: number;
 }
 
 export interface Board {
@@ -55,7 +61,7 @@ export interface Board {
   cutLength: number;
 }
 
-type Item = Omit<Blank, 'x' | 'y'>;
+type Item = Omit<Blank, 'x' | 'y' | 'cutLength'>;
 
 /** Integer micrometers keep sums and comparisons exact. */
 const um = (mm: number) => Math.round(mm * 1000);
@@ -168,9 +174,11 @@ function place(
     const dy = um(way.dy);
     const f = sheet.free.splice(choice.at, 1)[0]!;
     const alongX = split(f, dx, dy);
+    let made = 0;
     const cut = (length: number) => {
       sheet.cuts++;
       sheet.cutLength += length;
+      made += length;
     };
     const keep = (rect: Rect) => {
       if (rect.dx > 0 && rect.dy > 0) sheet.free.push(rect);
@@ -179,7 +187,7 @@ function place(
     if (dx < f.dx) cut(alongX ? dy : f.dy);
     keep({ x: f.x, y: f.y + dy + kerf, dx: alongX ? f.dx : dx, dy: f.dy - dy - kerf });
     keep({ x: f.x + dx + kerf, y: f.y, dx: f.dx - dx - kerf, dy: alongX ? dy : f.dy });
-    sheet.blanks.push({ ...way, x: f.x / 1000, y: f.y / 1000 });
+    sheet.blanks.push({ ...way, x: f.x / 1000, y: f.y / 1000, cutLength: made / 1000 });
   }
   return sheets;
 }
@@ -344,6 +352,28 @@ export const layoutBoards = (
   effort?: number,
   wholes?: Whole[],
 ): Board[] => layoutChoices(strips, settings, effort, wholes)[0]!;
+
+/** Where the wholesaler's cut meters come from, mm. Adds up to the boards' `cutLength`. */
+export interface CutBreakdown {
+  /** Strips ordered at the board's full length. */
+  strips: number;
+  /** Strips ordered shorter than the board, which also need a cut across. */
+  short: number;
+  /** Elements delivered cut to size. */
+  whole: number;
+}
+
+/** Every blank carries the cuts made to free it, so each cut is counted once, under what it frees. */
+export function cutBreakdown(boards: Board[], strips: Strip[]): CutBreakdown {
+  const sum: CutBreakdown = { strips: 0, short: 0, whole: 0 };
+  for (const board of boards) {
+    for (const blank of board.blanks) {
+      const short = blank.strips.some((i) => strips[i]?.flags.includes('short'));
+      sum[blank.whole ? 'whole' : short ? 'short' : 'strips'] += blank.cutLength;
+    }
+  }
+  return sum;
+}
 
 /** Waste share, the shop's cuts and every leftover rectangle of one board. */
 export function boardStats(board: Board, strips: Strip[], settings: Settings) {

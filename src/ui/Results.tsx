@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { boardTypes, orderedOnly } from '../core/boardTypes';
+import { cutBreakdown } from '../core/boards';
 import type { Result } from '../core/job';
 import type { SkippedRow } from '../core/parse';
 import { canDouble } from '../core/order';
@@ -10,6 +11,7 @@ import { DataTable } from './DataTable';
 import { downloadCsv, downloadXlsx, toTsv } from './export';
 import { formatNumber, materialName } from './format';
 import { OrderReport, reportSections, typeName } from './OrderReport';
+import { PriceEstimate } from './PriceEstimate';
 import { PrintPanel, PrintSheet, PRINT_SECTIONS, type PrintSection } from './Print';
 import { StripView } from './StripView';
 import { Tabs } from './Tabs';
@@ -23,13 +25,15 @@ const TABS: Tab[] = ['order', 'finished', 'map', 'strips', 'report', 'wholesaler
 interface Props {
   locale: Locale;
   settings: Settings;
+  /** The current settings, for the prices: they apply at once, without a new generation. */
+  priceSettings: Settings;
   result: Result;
   skipped: SkippedRow[];
   doubled: Record<string, boolean>;
   onDoubledChange: (doubled: Record<string, boolean>) => void;
 }
 
-export function Results({ locale, settings, result, skipped, doubled, onDoubledChange }: Props) {
+export function Results({ locale, settings, priceSettings, result, skipped, doubled, onDoubledChange }: Props) {
   const [tab, setTab] = useState<Tab>('order');
   const [printed, setPrinted] = useState<PrintSection[]>([...PRINT_SECTIONS]);
   const [mono, setMono] = useState(false);
@@ -104,6 +108,11 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
     .flatMap((type) => type.boards)
     .reduce((sum, board) => sum + board.cutLength, 0);
 
+  const sources = cutBreakdown(
+    types.filter((type) => !isSelfCut(type.key)).flatMap((type) => type.boards),
+    result.strips,
+  );
+
   const boards = (heading?: ReactNode) => {
     const intro = (
       <>
@@ -112,6 +121,15 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
           {t(locale, 'boards.title', { n: result.boards.length })} ·{' '}
           {t(locale, 'who.wholesalerCuts')}: {formatNumber(locale, cutLength / 1000, 2)} m
         </h3>
+        {sources.strips + sources.short + sources.whole > 0 && (
+          <p className="text-sm">
+            {t(locale, 'who.cutsFrom', {
+              strips: formatNumber(locale, sources.strips / 1000, 2),
+              short: formatNumber(locale, sources.short / 1000, 2),
+              whole: formatNumber(locale, sources.whole / 1000, 2),
+            })}
+          </p>
+        )}
         <p className="text-sm">{t(locale, 'boards.note')}</p>
         <div className="print:hidden">{legend}</div>
       </>
@@ -256,6 +274,8 @@ export function Results({ locale, settings, result, skipped, doubled, onDoubledC
             <p className="muted">{t(locale, 'report.chooseHint')}</p>
           </fieldset>
         )}
+
+        <PriceEstimate locale={locale} settings={priceSettings} result={result} selfCut={selfCut} />
 
         <PrintPanel
           locale={locale}

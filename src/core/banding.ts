@@ -7,6 +7,7 @@ export const WHOLE_REASONS: ReasonId[] = [
   'adjacentEdges',
   'mixedEdgeProducts',
   'narrowEnds',
+  'allByWholesaler',
 ];
 
 export interface Banding {

@@ -207,23 +207,31 @@ describe('acceptance', () => {
     const { parts } = load(FORMATEK_CSV);
     const versions = calculateVersions(parts, OPTIMIZED, {}, {});
     expect(versions.length).toBeGreaterThan(1);
-    expect(versions.length).toBeLessThanOrEqual(4);
+    // Three goals, the short strips and the one where the wholesaler makes every cut.
+    expect(versions.length).toBeLessThanOrEqual(5);
     expect(versions[0]!.goals).toContain('cuts');
     const [first, ...others] = versions;
     for (const other of others) {
-      if (!other.short) expect(other.metrics.boards).toBeGreaterThanOrEqual(first!.metrics.boards);
+      // The short-strip and the all-wholesaler versions are not held to the board count of the first.
+      if (!other.short && !other.allByWholesaler) {
+        expect(other.metrics.boards).toBeGreaterThanOrEqual(first!.metrics.boards);
+      }
       expect(other.metrics).not.toEqual(first!.metrics);
     }
-    // Every version cuts the same parts.
+    // Every version made of strips cuts the same parts. The all-wholesaler one has no strips.
     const pieces = (v: (typeof versions)[number]) =>
       v.strips.flatMap((s) => s.pieces.map((p) => `${p.length}x${p.width}`)).sort();
-    for (const other of others) expect(pieces(other)).toEqual(pieces(first!));
+    for (const other of others.filter((v) => !v.allByWholesaler)) {
+      expect(pieces(other)).toEqual(pieces(first!));
+    }
   });
 
   it('adds a short-strips version last, without changing the default', () => {
     const { parts } = load(FORMATEK_CSV);
     const versions = calculateVersions(parts, OPTIMIZED, {}, {});
-    const short = versions.at(-1)!;
+    // Last of the versions made of strips; the one with every cut at the wholesaler follows it.
+    const short = versions.filter((v) => !v.allByWholesaler).at(-1)!;
+    expect(versions.at(-1)!.allByWholesaler).toBe(true);
     expect(short.short).toBe(true);
     expect(short.strips.some((s) => s.flags.includes('short'))).toBe(true);
     expect(short.metrics.boards).toBeLessThan(versions[0]!.metrics.boards);
