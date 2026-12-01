@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Generating includes a search for the all-wholesaler layout; slow machines need the room.
+    testTimeout: 20_000,
   },
 });

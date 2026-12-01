@@ -192,7 +192,7 @@ function allByWholesaler(
   // With nothing new to lay it would be the same as the other versions.
   if (laid === 0) return null;
   const strips: Strip[] = [];
-  const layouts = layoutChoices(strips, settings, undefined, wholes).map((boards) => ({
+  const layouts = layoutChoices(strips, settings, undefined, wholes, true).map((boards) => ({
     strips,
     boards,
     metrics: measureBoards(strips, boards, settings),

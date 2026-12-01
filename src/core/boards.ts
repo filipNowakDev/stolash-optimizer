@@ -209,9 +209,19 @@ const chunks = (sheets: Sheet[]) =>
 /** Near-best layouts kept per choice, so there is something to compare. */
 const KEPT = 4;
 
+/** Element placements tried by the longer search, shared out over the elements. */
+const SEARCH_PLACEMENTS = 150_000;
+
+/** How full the boards are, squared: higher when one board is on its way to being empty. */
+const crowding = (sheets: Sheet[]) =>
+  sheets.reduce((sum, s) => sum + s.blanks.reduce((a, b) => a + (b.dx * b.dy) / 1e6, 0) ** 2, 0);
+
 /**
  * Tries many orders and rules and keeps the best few different ones for each
  * choice, best first. A heuristic, not a proof.
+ *
+ * With `search`, for boards holding elements only, it goes on to change the
+ * best order bit by bit, turning elements whose grain is free either way.
  */
 function pack(
   list: Item[],
@@ -219,6 +229,7 @@ function pack(
   boardDy: number,
   kerf: number,
   restarts: number,
+  search = false,
 ): Record<Choice, Sheet[][]> {
   const choices = Object.keys(CHOICES) as Choice[];
   const kept = Object.fromEntries(choices.map((c) => [c, []])) as unknown as Record<
@@ -236,6 +247,7 @@ function pack(
       top.sort((a, b) => compare(a.score, b.score));
       top.length = Math.min(top.length, KEPT);
     }
+    return sheets;
   };
   const sorted = ORDERS.map((key) => [...list].sort((a, b) => compare(key(b), key(a))));
   // Turning is tried as well as not: the greedy choice to turn can cost a board.
@@ -261,6 +273,39 @@ function pack(
     }
     consider(order, random(FITS.length), random(SPLITS.length), turnable && random(2) === 0);
   }
+  if (search && list.length > 1) {
+    const score = (sheets: Sheet[]) => [sheets.length, -crowding(sheets), total(sheets)];
+    const steps = Math.ceil(SEARCH_PLACEMENTS / list.length);
+    // Begins again now and then, so as not to stay in one dead end.
+    const round = Math.ceil(steps / 8);
+    let current = { order: sorted[0]!, fit: 0, split: 0, score: [Infinity] };
+    for (let step = 0; step < steps; step++) {
+      if (step % round === 0) {
+        current = { order: sorted[(step / round) % sorted.length]!, fit: 0, split: 0, score: [Infinity] };
+      }
+      const order = [...current.order];
+      for (let moves = 1 + random(3); moves > 0; moves--) {
+        const a = random(order.length);
+        const kind = random(turnable ? 3 : 2);
+        if (kind === 0) {
+          const b = random(order.length);
+          [order[a], order[b]] = [order[b]!, order[a]!];
+        } else if (kind === 1) {
+          order.splice(random(order.length), 0, ...order.splice(a, 1));
+        } else {
+          const item = order[a]!;
+          const turned = rotate(item);
+          // Only an element with free grain, and only if it still fits a board.
+          if (item.either && um(turned.dx) <= boardDx && um(turned.dy) <= boardDy) order[a] = turned;
+        }
+      }
+      const fit = random(10) === 0 ? random(FITS.length) : current.fit;
+      const split = random(10) === 0 ? random(SPLITS.length) : current.split;
+      const next = score(consider(order, fit, split, false));
+      // An equal one is taken too, to drift across layouts that score the same.
+      if (compare(next, current.score) <= 0) current = { order, fit, split, score: next };
+    }
+  }
   return Object.fromEntries(choices.map((c) => [c, kept[c].map((k) => k.sheets)])) as Record<
     Choice,
     Sheet[][]
@@ -277,6 +322,8 @@ export function layoutChoices(
   settings: Settings,
   effort?: number,
   wholes: Whole[] = [],
+  /** Spends longer on boards holding elements only. */
+  longer = false,
 ): Board[][] {
   const { sawKerf } = settings;
   interface Stock {
@@ -321,7 +368,9 @@ export function layoutChoices(
     // Fewer restarts for big jobs, to stay responsive.
     const restarts = effort ?? (list.length > 80 ? 200 : 1500);
     const size = materialSize(settings, material);
-    const packed = pack(list, um(size.length), um(size.width), um(sawKerf), restarts);
+    // Elements alone have no strips to follow, and are placed freely.
+    const search = longer && indexes.length === 0;
+    const packed = pack(list, um(size.length), um(size.width), um(sawKerf), restarts, search);
     const board = (sheet: Sheet): Board => ({
       material,
       thickness,
