@@ -144,7 +144,17 @@ Approving anyone else later: they sign in, you open **Accounts**, press **Approv
 - [ ] Edit the same box on two computers offline: one keeps its name, the other is kept as "... (copy)", and a notice says so.
 - [ ] Suspend the second account; its next request returns nothing.
 - [ ] Read-only links (they need the second migration, `supabase db push --remote` again): in the composition view, **Share a link** → **Create a link**; open the address in a private window with nobody signed in. It shows the composition with no editors, and its drawings and cut lists work. Stop sharing, reload that window: "This link does not work". Create a link again: the address is a new one, and the old one still does not work.
-- [ ] **Advisors → Security** is clean.
+- [ ] **Advisors → Security**: the only warnings are about the functions the app calls on purpose (`create_share`, `revoke_share`, `get_shared_composition`, `am_i_admin`, `list_accounts`, `set_account_status`). Anything else is worth reading.
+
+Settings that the database cannot enforce, so they are checked here (the reasons are in PRD-cloud section 6a):
+
+- [ ] **Authentication → Sign In / Providers**: *Allow anonymous sign-ins* is **off**, and the **Email** provider is **off**. Only Google is on.
+- [ ] **Authentication → URL Configuration**: the redirect URLs are exact addresses, with no wildcard.
+- [ ] **Project Settings → API** (Data API): the exposed schemas are `public` and `graphql_public`, and **not** `private`.
+- [ ] **Database → Publications**: `supabase_realtime` lists none of `documents`, `profiles`, `shares`, `workshops`, `workshop_members`, `workshop_preferences`.
+- [ ] If the dashboard offers to **enable row level security automatically on new tables**, turn it on.
+- [ ] No Supabase **secret** key (`sb_secret_...`) or legacy `service_role` key is in any variable, secret or file.
+- [ ] Two-factor sign-in is on for the Supabase, GitHub, Google and Cloudflare accounts, and `main` is protected (required checks, no force-push): what merges to `main` is released to production.
 
 ## 10. Releases: the database, then the site
 

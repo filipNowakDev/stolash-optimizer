@@ -21,6 +21,20 @@ begin
   raise exception 'FAILED (allowed): %', what;
 end $$;
 
+-- The statement must raise, with a message containing `fragment`.
+create function t.denied_with(sql text, fragment text, what text) returns void language plpgsql as $$
+begin
+  begin
+    execute sql;
+  exception when others then
+    if position(fragment in sqlerrm) = 0 then
+      raise exception 'FAILED (wrong reason, got "%"): %', sqlerrm, what;
+    end if;
+    return;
+  end;
+  raise exception 'FAILED (allowed): %', what;
+end $$;
+
 create function t.count(sql text) returns bigint language plpgsql as $$
 declare n bigint;
 begin
@@ -241,6 +255,12 @@ begin
   perform t.ok(t.count('select * from public.get_shared_composition('''')') = 0, 'an empty token');
   perform t.ok(t.count('select * from public.get_shared_composition(null)') = 0, 'no token');
 
+  -- A missing workshop is refused as not allowed, before anything else is looked at.
+  perform t.as_user(a);
+  perform t.denied_with('select public.create_share(null, null)', 'not allowed', 'no workshop named');
+  perform t.denied_with(format('select public.create_share(null, %L)', comp), 'not allowed',
+    'a composition but no workshop named');
+
   -- Switching off.
   perform t.as_user(a);
   perform public.revoke_share(shid);
@@ -280,6 +300,26 @@ begin
     'the expired token stays dead');
   perform t.ok(t.count(format('select * from public.get_shared_composition(%L)', tok)) = 1,
     'the new one works');
+
+  -- The limit of 200 counts only links that work.
+  perform t.as_super();
+  insert into public.documents (workshop_id, id, kind, name, schema_version, data)
+    select wa, gen_random_uuid(), 'composition', 'limit-' || n, 1, '{}'
+    from generate_series(1, 200) n;
+  insert into public.shares (workshop_id, document_id, created_by, expires_at)
+    select wa, d.id, a, now() - interval '1 day' from public.documents d where d.name like 'limit-%';
+  perform t.as_user(a);
+  perform t.ok(length(public.create_share(wa, (select id from public.documents where name = 'limit-1'))) = 64,
+    '200 expired links hold no slot: a link can still be made');
+  perform t.as_super();
+  update public.shares set expires_at = now() + interval '1 day'
+    where document_id in (select id from public.documents where name like 'limit-%');
+  perform t.as_user(a);
+  perform t.denied_with(format('select public.create_share(%L, %L)', wa, comp), 'too many links',
+    '200 working links are the limit');
+  perform t.as_super();
+  delete from public.shares where document_id in (select id from public.documents where name like 'limit-%');
+  delete from public.documents where name like 'limit-%';
 
   perform t.as_user(a);
   perform t.ok(t.changed(format(

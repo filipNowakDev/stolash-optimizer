@@ -5,9 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 db="stolash_test_$$"
-trap 'dropdb --if-exists "$db"; psql -d postgres -qc "drop role if exists anon" -c "drop role if exists authenticated"' EXIT
+trap 'dropdb --if-exists "$db"; psql -d postgres -qc "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role"' EXIT
 createdb "$db"
 export PGDATABASE="$db"
 psql -v ON_ERROR_STOP=1 -q -f tests/auth_stub.sql
 for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
 psql -v ON_ERROR_STOP=1 -q -f tests/access.sql
+psql -v ON_ERROR_STOP=1 -q -f tests/surface.sql

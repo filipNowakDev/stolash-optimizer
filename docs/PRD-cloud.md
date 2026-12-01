@@ -183,6 +183,24 @@ create policy documents_update on public.documents for update to authenticated
 - New tables are not exposed to the Data API by default, so each migration states its grants.
 - A trigger limits the number and total size of documents per workshop.
 
+## 6a. Hardening of the API surface
+
+`supabase/migrations/20261201000000_harden_api_surface.sql` changes no behaviour. It removes what nobody uses and makes what a later migration adds closed by default.
+
+- **Nobody calls the trigger functions.** `handle_new_user`, `limit_documents`, `stamp_document`, `stamp_preferences` and `is_platform_admin` are executable by no API role. A trigger's function needs no `EXECUTE` right when the trigger fires (the right is checked once, when the trigger is made), so they keep working; a test adds an account as a role with no such right and checks the profile appears.
+- **One helper stays callable.** `private.my_workshops()` is run by the row level security policies with the caller's own rights, so signed-in users must be able to execute it. It returns the caller's workshops and nothing else, and `private` is not an exposed schema.
+- **The six public functions are the only ones the API can run.** `get_shared_composition` for guests; `am_i_admin`, `create_share`, `list_accounts`, `revoke_share`, `set_account_status` for signed-in users. Each checks who is asking before it does anything.
+- **A second lock on every table.** Beside each permissive policy there is a restrictive one that repeats it. Restrictive policies are ANDed with the permissive ones, so a policy added later by mistake (`using (true)`) cannot open a table past its workshop or user. `force row level security` is not used: the functions that run as the table owner (to approve an account, to read a share) rely on being outside the policies.
+- **Closed by default.** Postgres makes every new function executable by everyone, and hosted Supabase also grants every new table and function in `public` to its API roles. Default privileges now take both back, so a table or function a later migration creates is invisible to the API until that migration grants it on purpose.
+
+### The surface, as a test
+
+`supabase/tests/surface.sql` states the whole exposed surface as lists: every table has row level security and two kinds of policy, a guest holds nothing, a signed-in user reads six tables and writes only the columns named, exactly these functions run for each role, and nothing is a view. A migration that adds a table without row level security, or opens a function, fails there until the list is changed on purpose. It also attacks each lock: the trigger functions called by hand, truncate and delete on every table, a mistaken `using (true)` policy on each table, and the defaults for a table and a function created next. Each of these was checked by undoing the lock.
+
+### Settings in the dashboards that this cannot enforce
+
+Checked by hand, in [SETUP-cloud.md](SETUP-cloud.md) section 9: anonymous sign-ins off, the Email provider off, only `public` (and `graphql_public`) in the exposed schemas, none of our tables in the realtime publication, exact redirect URLs, and two-factor sign-in on every account that can reach the project.
+
 ## 7. Automatic saving
 
 The designer reads the draft, compositions and defaults synchronously at first render. So the local store stays what the views read, and a sync layer runs behind it.
@@ -255,7 +273,7 @@ Four layers, each catching what the one below cannot.
 
 | Layer | What it proves | Where | Runs |
 |---|---|---|---|
-| Access rules | Each role sees and changes only what it may, including the attacks: approving oneself, moving a document to another workshop, writing `plan`, reading others' rows, a suspended account at once | `supabase/tests/access.sql`, run by `run.sh` on plain Postgres with a stand-in for Supabase's `auth` schema | CI job `database`, no Docker |
+| Access rules and the surface | Each role sees and changes only what it may, the exposed surface equals a list in `supabase/tests/surface.sql`, including the attacks: approving oneself, moving a document to another workshop, writing `plan`, reading others' rows, a suspended account at once | `supabase/tests/access.sql`, run by `run.sh` on plain Postgres with a stand-in for Supabase's `auth` schema | CI job `database`, no Docker |
 | Sync engine | Offline, reload with a queue, conflict, delete, newer schema, first sign-in | `src/cloud/sync.test.ts`, with a fake server | `yarn test` |
 | Convergence | Three browsers doing random work with lost networks and reloads end up equal to each other and to the server, and no work is lost unseen. 80 seeded runs; a failure names its seed | `src/cloud/convergence.test.ts` | `yarn test` |
 | The stack | Real sign-in, a real TOTP second factor, the Data API, row level security, `SupabaseRemote`, the `Cloud` class and two browsers syncing through the real database | `src/cloud/stack.test.ts`, run by `supabase/tests/stack.sh` | CI job `stack` (Docker); not a condition of deploying |
@@ -341,7 +359,7 @@ A signed-in owner can switch sharing on for a composition, which gives it one li
 
 ### When a link stops working
 
-Right away, with no cache to wait out, when: the owner switches sharing off (for good), its expiry passes (7 days, 30 days or none; at most a year; after that, switching on again makes a new token), the composition is deleted (the same link works again if the composition is brought back), or the account that made it is suspended (it works again once approved). A workshop may have 200 working links.
+Right away, with no cache to wait out, when: the owner switches sharing off (for good), its expiry passes (7 days, 30 days or none; at most a year; after that, switching on again makes a new token), the composition is deleted (the same link works again if the composition is brought back), or the account that made it is suspended (it works again once approved). A workshop may have 200 working links; stopped and expired ones hold no slot.
 
 ### What the viewer gets
 
@@ -357,8 +375,16 @@ The same app in a read-only mode, so everything that already draws and counts is
 
 - **Anyone with the link can open it, and can pass it on.** There are no passwords and no per-person access. Treat it as you would treat a shared photo: stop it when it has done its job.
 - **The visitor can keep what they see**: drawings printed, parts copied. A read-only mode in a browser cannot prevent that; it prevents changing the owner's composition, and that is enforced by the database, not by hiding buttons: a guest has no way to write.
+- **Bandwidth.** A link serves the whole composition (up to 2 MB) to anyone holding it, as often as they ask, and the free plan allows 5 GB of egress a month. Stop a link that is being used more than it should be.
 - **No count of who looked.**
 - **Availability.** A link works only while the Supabase project is up. On the free plan a project left idle is paused (section 1); a visit through a link counts as activity.
+
+### What was checked when this was reviewed
+
+- **Privileges as hosted Supabase sets them.** Its default grants to `anon` and `authenticated` were recreated on a plain Postgres before the migrations, and the result listed: a guest can execute `get_shared_composition` and nothing else, nobody has blanket `PUBLIC` execute, and on `shares` only `authenticated` can read.
+- **Two requests turning sharing on at the same instant.** Of 30 races, exactly one created the link and the other was refused each time, and every composition ended with one row.
+- **Hostile tokens** (quotes, `%`, `_`, 64 non-ASCII characters, a 3 MB token): no rows, no error, the table untouched, 0.1 s.
+- **Hostile composition data.** Nothing in the app turns a composition's text into HTML or a URL, and a name containing `<script>` is shown as text. Data that cannot be drawn gives a message, not a blank page (an error boundary around the viewer).
 
 ### Testing
 
