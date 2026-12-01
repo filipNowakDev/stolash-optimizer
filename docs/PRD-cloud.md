@@ -341,7 +341,7 @@ A signed-in owner can switch sharing on for a composition, which gives it one li
 
 ### When a link stops working
 
-Right away, with no cache to wait out, when: the owner switches sharing off (for good), its expiry passes (7 days, 30 days or none; at most a year; after that, switching on again makes a new token), the composition is deleted (the same link works again if the composition is brought back), or the account that made it is suspended (it works again once approved). A workshop may have 200 working links.
+Right away, with no cache to wait out, when: the owner switches sharing off (for good), its expiry passes (7 days, 30 days or none; at most a year; after that, switching on again makes a new token), the composition is deleted (the same link works again if the composition is brought back), or the account that made it is suspended (it works again once approved). A workshop may have 200 working links; stopped and expired ones hold no slot.
 
 ### What the viewer gets
 
@@ -357,8 +357,16 @@ The same app in a read-only mode, so everything that already draws and counts is
 
 - **Anyone with the link can open it, and can pass it on.** There are no passwords and no per-person access. Treat it as you would treat a shared photo: stop it when it has done its job.
 - **The visitor can keep what they see**: drawings printed, parts copied. A read-only mode in a browser cannot prevent that; it prevents changing the owner's composition, and that is enforced by the database, not by hiding buttons: a guest has no way to write.
+- **Bandwidth.** A link serves the whole composition (up to 2 MB) to anyone holding it, as often as they ask, and the free plan allows 5 GB of egress a month. Stop a link that is being used more than it should be.
 - **No count of who looked.**
 - **Availability.** A link works only while the Supabase project is up. On the free plan a project left idle is paused (section 1); a visit through a link counts as activity.
+
+### What was checked when this was reviewed
+
+- **Privileges as hosted Supabase sets them.** Its default grants to `anon` and `authenticated` were recreated on a plain Postgres before the migrations, and the result listed: a guest can execute `get_shared_composition` and nothing else, nobody has blanket `PUBLIC` execute, and on `shares` only `authenticated` can read.
+- **Two requests turning sharing on at the same instant.** Of 30 races, exactly one created the link and the other was refused each time, and every composition ended with one row.
+- **Hostile tokens** (quotes, `%`, `_`, 64 non-ASCII characters, a 3 MB token): no rows, no error, the table untouched, 0.1 s.
+- **Hostile composition data.** Nothing in the app turns a composition's text into HTML or a URL, and a name containing `<script>` is shown as text. Data that cannot be drawn gives a message, not a blank page (an error boundary around the viewer).
 
 ### Testing
 

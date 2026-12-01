@@ -47,7 +47,8 @@ language plpgsql security definer set search_path = '' as $$
 declare
   made text;
 begin
-  if p_workshop not in (select private.my_workshops()) then
+  -- A missing workshop is refused here too: `null not in (...)` is null, not true.
+  if p_workshop is null or p_workshop not in (select private.my_workshops()) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   if not exists (
@@ -60,9 +61,12 @@ begin
   if p_expires is not null and (p_expires <= now() or p_expires > now() + interval '1 year') then
     raise exception 'expiry must lie within the next year' using errcode = 'check_violation';
   end if;
+  -- Only links that work count: a stopped or expired one holds no slot.
   if (
     select count(*) from public.shares s
-    where s.workshop_id = p_workshop and s.revoked_at is null
+    where s.workshop_id = p_workshop
+      and s.revoked_at is null
+      and (s.expires_at is null or s.expires_at > now())
   ) >= 200 then
     raise exception 'too many links' using errcode = 'check_violation';
   end if;

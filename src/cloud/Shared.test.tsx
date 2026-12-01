@@ -124,6 +124,26 @@ describe('a read-only link', () => {
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
+  it('shows a message, not a blank page, when the composition cannot be drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Saved by something other than this app: a name that is not text breaks the page.
+    const broken = { ...kitchen(), name: { not: 'text' } };
+    render(<SharedLoader token={TOKEN} db={database(answer(broken))} store={new LocalStore(localStorage)} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be loaded');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the app' })).toBeTruthy();
+  });
+
+  it('does not run anything hidden in a composition`s name', async () => {
+    const sly = { ...kitchen(), name: '<img src=x onerror=alert(1)><script>alert(1)</script>' };
+    const db = database(answer(sly));
+    render(<SharedLoader token={TOKEN} db={db} store={new LocalStore(localStorage)} />);
+    await screen.findByText(/You are looking at a shared composition/);
+    expect(document.querySelectorAll('script, img[onerror]')).toHaveLength(0);
+    // It is shown as the text it is.
+    expect(screen.getByText(sly.name)).toBeTruthy();
+  });
+
   it('says so in a build without the cloud', () => {
     render(<SharedLoader token={TOKEN} db={null} store={new LocalStore(localStorage)} />);
     expect(screen.getByRole('alert').textContent).toContain('no cloud connection');
