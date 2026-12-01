@@ -1,6 +1,7 @@
 import { suggestGrainLock } from '../core/parse';
 import { materialSize } from '../core/settings';
 import type { Part, Settings } from '../core/types';
+import { BoardPriceInput } from './BoardPriceInput';
 import { BoardSizeInput } from './BoardSizeInput';
 import { t, type Locale } from '../i18n';
 import { materialName } from './format';
@@ -70,6 +71,18 @@ export function Materials({ locale, parts, grainLock, settings, onSettings, onCh
               if (size) sizes[material] = size;
               else delete sizes[material];
               onSettings({ ...settings, boardSizes: sizes });
+            }}
+          />
+          <BoardPriceInput
+            locale={locale}
+            material={material}
+            usual={settings.priceBoard}
+            own={settings.boardPrices?.[material]}
+            onChange={(price) => {
+              const prices = { ...settings.boardPrices };
+              if (price === undefined) delete prices[material];
+              else prices[material] = price;
+              onSettings({ ...settings, boardPrices: prices });
             }}
           />
           <label className="check">

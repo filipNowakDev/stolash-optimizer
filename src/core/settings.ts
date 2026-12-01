@@ -8,6 +8,7 @@ export const FACTORY_SETTINGS: Readonly<Settings> = {
   sawKerf: 3.2,
   trimAllowance: 10,
   subtractEdge: false,
+  trimBoardEdge: true,
   defaultEdgeThickness: 0.8,
   defaultEdgeLabel: null,
   minStripWidth: 70,
@@ -16,6 +17,16 @@ export const FACTORY_SETTINGS: Readonly<Settings> = {
   orderDecimals: 1,
   fitNarrower: true,
   minOffcut: 300,
+  // From a wholesaler's invoice for 7 boards (2800 × 2070 × 18 mm), 93 m of cutting, 82 m of
+  // banding and 98 m of tape: the unit prices as printed, with VAT, and the tape bought over the
+  // banded length (98 for 82). The same quantities at these prices come to the invoice's total.
+  priceBoard: 230,
+  priceCutting: 6.03,
+  priceBanding: 6.52,
+  priceTape: 2.51,
+  tapeAllowance: 19.5,
+  vat: 23,
+  billWholeMeters: true,
 };
 
 /** Blockboard is sold smaller than chipboard. */

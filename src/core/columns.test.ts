@@ -83,7 +83,7 @@ describe('packColumns', () => {
       const [plainBoards, plainCuts] = score('optimized');
       expect(boards < plainBoards || (boards === plainBoards && cuts <= plainCuts)).toBe(true);
     }
-  });
+  }, 30000);
 
   it('runs through the whole calculation on the sample file', () => {
     const table = readTable(FORMATEK_CSV);

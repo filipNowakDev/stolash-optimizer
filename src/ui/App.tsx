@@ -77,6 +77,8 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
   );
   const [settings, setSettings] = useState<Settings>(() => store.loadSettings());
   const [session, changeSession] = useState<Session | null>(null);
+  /** Board types bought whole and cut in the shop; the prices of every version follow them. */
+  const [selfCut, setSelfCut] = useState<string[]>([]);
   /** The source whose columns are shown. */
   const [columnsOf, setColumnsOf] = useState<string | null>(null);
   const [tab, setTab] = useState<SetupTab>('elements');
@@ -211,6 +213,10 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
     setPage('cutLists');
     document.documentElement.scrollTop = 0;
   };
+  useEffect(() => {
+    if (!session) setSelfCut([]);
+  }, [session]);
+
   /** Takes out of the job, with the way back. */
   const takeOut = (next: Session | null, name?: string) => {
     const before = session;
@@ -325,6 +331,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
       // A plain backup has no job in it, so the one at hand stays.
       if (opened.session !== undefined) {
         changeSession(opened.session);
+        setSelfCut([]);
         setColumnsOf(null);
         setTab('elements');
       }
@@ -496,6 +503,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
     parameters('board'),
     parameters('edging'),
     parameters('optimisation'),
+    parameters('prices'),
     {
       id: 'columns',
       label: t(locale, 'setup.tab.columns'),
@@ -762,7 +770,9 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
                 )}
                 <Versions
                   locale={locale}
+                  settings={settings}
                   versions={versions}
+                  selfCut={selfCut}
                   selected={result.id}
                   onSelect={(version) => changeSession({ ...session, version })}
                 />
@@ -770,7 +780,10 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
               <Results
                 locale={locale}
                 settings={generated.settings}
+                priceSettings={settings}
                 result={result}
+                selfCut={selfCut}
+                onSelfCutChange={setSelfCut}
                 skipped={skipped}
                 doubled={session.doubledGroups}
                 onDoubledChange={(doubledGroups) =>

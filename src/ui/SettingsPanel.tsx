@@ -1,23 +1,36 @@
 import { useState } from 'react';
 import { ALGORITHMS, type Algorithm, type Settings } from '../core/types';
-import { t, type Locale } from '../i18n';
+import { t, type Locale, type MessageId } from '../i18n';
 import { defaultEdgeLabel, formatNumber } from './format';
 import { parseInput, validate, type NumericField } from './validate';
 
-export type SettingsGroup = 'board' | 'edging' | 'optimisation';
+export type SettingsGroup = 'board' | 'edging' | 'optimisation' | 'prices';
 
-type Toggle = 'subtractEdge' | 'shortStrips' | 'fitNarrower';
+type Toggle = 'trimBoardEdge' | 'subtractEdge' | 'shortStrips' | 'fitNarrower' | 'billWholeMeters';
 
 const GROUPS: Record<SettingsGroup, { toggles: Toggle[]; fields: NumericField[] }> = {
-  board: { toggles: [], fields: ['maxLength', 'maxWidth', 'sawKerf', 'trimAllowance'] },
+  board: { toggles: ['trimBoardEdge'], fields: ['maxLength', 'maxWidth', 'sawKerf', 'trimAllowance'] },
   edging: { toggles: ['subtractEdge'], fields: ['defaultEdgeThickness'] },
   optimisation: {
     toggles: ['fitNarrower', 'shortStrips'],
     fields: ['shortStripRatio', 'minStripWidth', 'minOffcut', 'orderDecimals'],
   },
+  prices: {
+    toggles: ['billWholeMeters'],
+    fields: ['priceBoard', 'priceCutting', 'priceBanding', 'priceTape', 'tapeAllowance', 'vat'],
+  },
 };
 
 const UNITLESS: NumericField[] = ['shortStripRatio', 'orderDecimals'];
+/** What a field is measured in, where it is not millimeters. */
+const UNIT: Partial<Record<NumericField, MessageId>> = {
+  priceBoard: 'unit.pln',
+  priceCutting: 'unit.plnPerM',
+  priceBanding: 'unit.plnPerM',
+  priceTape: 'unit.plnPerM',
+  tapeAllowance: 'unit.percent',
+  vat: 'unit.percent',
+};
 
 interface Props {
   locale: Locale;
@@ -58,6 +71,7 @@ export function SettingsPanel({ locale, group, settings, onChange }: Props) {
           <span className="muted font-normal">{t(locale, `algorithm.${settings.algorithm}.hint`)}</span>
         </label>
       )}
+      {group === 'prices' && <p className="muted max-w-3xl">{t(locale, 'settings.pricesHint')}</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {fields.map((field) => {
           const text = draft(field, formatNumber(locale, settings[field]));
@@ -81,7 +95,9 @@ export function SettingsPanel({ locale, group, settings, onChange }: Props) {
                     }
                   }}
                 />
-                {!UNITLESS.includes(field) && <span className="text-slate-500">mm</span>}
+                {!UNITLESS.includes(field) && (
+                  <span className="text-slate-500">{UNIT[field] ? t(locale, UNIT[field]!) : 'mm'}</span>
+                )}
               </span>
               {invalid && error(t(locale, invalid))}
             </label>

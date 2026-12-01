@@ -3,7 +3,8 @@ import { boardStats, layoutBoards, layoutChoices, type Board } from './boards';
 import { FACTORY_SETTINGS } from './settings';
 import type { Strip, StripFlag } from './types';
 
-const settings = { ...FACTORY_SETTINGS };
+// Without the board trim, which boardTrim.test.ts covers.
+const settings = { ...FACTORY_SETTINGS, trimBoardEdge: false };
 
 function strip(
   stripWidth: number,

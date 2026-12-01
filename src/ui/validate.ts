@@ -18,6 +18,12 @@ export function validate(
 ): MessageId | null {
   switch (field) {
     case 'sawKerf':
+    case 'priceBoard':
+    case 'priceCutting':
+    case 'priceBanding':
+    case 'priceTape':
+    case 'tapeAllowance':
+    case 'vat':
       return value === null ? 'invalid.nonNegative' : null;
     case 'trimAllowance':
       if (value === null) return 'invalid.nonNegative';

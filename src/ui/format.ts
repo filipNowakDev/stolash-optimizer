@@ -8,6 +8,12 @@ export function formatNumber(locale: Locale, value: number, decimals = 3): strin
   return locale === 'pl' ? text.replace('.', ',') : text;
 }
 
+/** Money to the grosz, always with two decimals: 2951.41 or 2951,41. */
+export function formatMoney(locale: Locale, value: number): string {
+  const text = value.toFixed(2);
+  return locale === 'pl' ? text.replace('.', ',') : text;
+}
+
 export function defaultEdgeLabel(locale: Locale, settings: Settings): string {
   return (
     settings.defaultEdgeLabel ??

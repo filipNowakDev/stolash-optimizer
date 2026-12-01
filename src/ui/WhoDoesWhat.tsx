@@ -1,5 +1,6 @@
 import { materialSize } from '../core/settings';
 import { banding, WHOLE_REASONS } from '../core/banding';
+import { cutBreakdown } from '../core/boards';
 import { typeKey, type BoardType } from '../core/boardTypes';
 import type { Result } from '../core/job';
 import type { Part, PartException, Settings } from '../core/types';
@@ -36,6 +37,11 @@ export function WhoDoesWhat({
     settings,
   );
   const banded = bands.reduce((sum, b) => sum + b.strips + b.whole, 0);
+  // The wholesaler cuts only what is ordered from them, whatever the strips and elements are.
+  const sources = cutBreakdown(
+    types.filter((type) => !selfCut.includes(type.key)).flatMap((type) => type.boards),
+    result.strips,
+  );
   const strips = result.rows.reduce((sum, row) => sum + row.quantity, 0);
   const pieces = result.strips.reduce((sum, strip) => sum + strip.pieces.length, 0);
   const rips = result.strips.filter((s) => s.flags.includes('doubled')).length / 2;
@@ -56,6 +62,19 @@ export function WhoDoesWhat({
         <strong>{t(locale, 'who.wholesaler')}:</strong>{' '}
         {t(locale, 'who.ordered', { strips, whole: quantity(whole) })}
       </p>
+      {sources.strips + sources.short + sources.whole > 0 && (
+        <p className="text-sm">
+          <strong>{t(locale, 'who.wholesalerCuts')}:</strong>{' '}
+          {formatNumber(locale, (sources.strips + sources.short + sources.whole + sources.trim) / 1000, 2)} m (
+          {t(locale, 'who.cutsFrom', {
+            strips: formatNumber(locale, sources.strips / 1000, 2),
+            short: formatNumber(locale, sources.short / 1000, 2),
+            whole: formatNumber(locale, sources.whole / 1000, 2),
+            trim: formatNumber(locale, sources.trim / 1000, 2),
+          })}
+          )
+        </p>
+      )}
       {bought.length > 0 && (
         <p>
           <strong>{t(locale, 'who.boughtWhole')}:</strong>{' '}
@@ -65,7 +84,8 @@ export function WhoDoesWhat({
         </p>
       )}
       <p>
-        <strong>{t(locale, 'who.you')}:</strong> {t(locale, 'who.cut', { pieces, rips })}
+        <strong>{t(locale, 'who.you')}:</strong>{' '}
+        {result.allByWholesaler ? t(locale, bought.length > 0 ? 'who.allByWholesalerPartly' : 'who.allByWholesaler') : t(locale, 'who.cut', { pieces, rips })}
       </p>
       {bands.length > 0 && (
         <div>

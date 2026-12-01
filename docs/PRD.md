@@ -161,8 +161,17 @@ First visit writes the factory settings. After that, the stored object wins, inc
 | `shortStripRatio` | 0.40 | Short-strip threshold against usable length | 0–1 |
 | `orderDecimals` | 1 | Decimal places on ordered length and width, and on the packing group width | integer 0–3 |
 | `algorithm` | `highs` | Packing algorithm, section 13 | `highs`, `optimized`, `ffd` |
+| `trimBoardEdge` | yes | The wholesaler trims one long edge of each board first: one cut of the board's length per board, counted in the wholesaler's cut meters and the price. It does not change the layout, so `maxWidth` must already leave room for it | yes / no |
 | `minOffcut` | 300 mm | A leftover with both sides at least this long counts as reusable | > 0 |
 | `fitNarrower` | yes | Narrower parts may go on wider strips when that orders less material | yes / no |
+| `priceBoard` | 230 | Price of one board, with VAT, in złoty. From the invoice in section 13a | ≥ 0 |
+| `boardPrices` | none | A price per material name, for a material that costs other than `priceBoard`. Set on the Materials tab; emptied, it goes back to the usual | ≥ 0 |
+| `priceCutting` | 6.03 | Per meter the wholesaler cuts, with VAT | ≥ 0 |
+| `priceBanding` | 6.52 | Per meter of edge banding, the work, with VAT | ≥ 0 |
+| `priceTape` | 2.51 | Per meter of edge tape, the material, with VAT | ≥ 0 |
+| `tapeAllowance` | 19.5 % | Tape bought over the banded length (98 m of tape for 82 m banded on the invoice) | ≥ 0 |
+| `vat` | 23 % | VAT rate, to split a price into net and VAT | ≥ 0 |
+| `billWholeMeters` | yes | Meters of cutting, banding and tape are billed rounded up to a whole meter | yes / no |
 
 The untouched edge label is "0.8 mm edge" in English and "Obrzeże 0,8 mm" in Polish, using the current thickness. Once the user edits the label, that text is stored and kept across language switches. Reset preferences restores the generated label.
 
@@ -488,9 +497,44 @@ Up to three different results are offered, never two with the same figures:
 
 When `shortStrips` is off, one more version follows, labelled "short strips": every part-filled strip is ordered at the length of its parts plus trim, ranked like goal 1. It is listed after the others and is never the default, even when it needs fewer boards.
 
+After the short-strips version comes the last one, **all cuts by the wholesaler** (see below).
+
 The three goals compare only layouts with the strip lengths as set. All rank fewest boards first. A layout that wins several goals is listed once under all of them, and other different layouts fill the list as alternatives. The first is the default.
 
-A table above the results shows, per version, boards, wholesaler cut meters, banding meters, shop cut meters, waste, reusable leftover area and the largest leftover. Any column sorts it, best first. The chosen version drives the order, drawings, export and print, and is stored in the session. Waste is board area that ends up in no part, so versions with the same board count differ in how the waste is split rather than in its total.
+A table above the results shows, per version, boards, wholesaler cut meters, shop cut meters, banding meters, waste, reusable leftover area, the largest leftover and the estimated price (section 13a). Resting on the wholesaler cut meters says where they come from. Any column sorts it, best first. The chosen version drives the order, drawings, export and print, and is stored in the session. Waste is board area that ends up in no part, so versions with the same board count differ in how the waste is split rather than in its total.
+
+### All cuts by the wholesaler
+
+The last version, offered after the short-strips one, never the default and not when no part would go on a strip (it would be the same as the rest). The wholesaler makes every cut: **there are no strips.** Each part, and each element that is cut to size in the other versions, is laid straight on a board as an element delivered cut to size and banded, so nothing is left to cut in the shop (shop cut meters are 0).
+
+- With no strips to follow, the elements are placed freely: under grain lock the grain stays along the board, and without it each element may lie either way, whichever packs better. Each material and thickness is on boards of its own, and every cut is a guillotine cut that costs `sawKerf`. The search for this version is longer than for the elements beside strips (about half a second), so that it does not lose a board to the versions with strips. The layout is ranked like goal 1: fewest boards, then fewest wholesaler cut meters.
+- A part too wide to be a strip can be laid on a board all the same, turned when its grain is free. A part that fits no board stays on the list of what nothing covers, as in every version.
+- Each banded edge is banded once, at the part's own length. Nothing is ordered over it, so a strip's tail is not banded.
+- Every part is listed with the reason "cut to size by the wholesaler" (`allByWholesaler`), and the strip order is empty. The empty strip order and strip drawings are left off the printout, the Strips tab says that no strips are ordered, and the cut map note speaks of elements only. With a board type bought whole (section 14), the summary says that those boards are cut and banded in the shop.
+
+It usually needs fewer boards and more cut meters than the other versions; the price estimate says which pays.
+
+### Where the wholesaler's cut meters come from
+
+The wholesaler's cut meters are the trim of each board (with `trimBoardEdge`) and every cut that frees a blank from its board: the strips ordered full length, the strips ordered short (which also need a cut across, to their length), and the elements cut to size. Each cut is made when one blank is placed, so each belongs to exactly one blank, and the three kinds, with the trim counted by itself, add up to the total. The versions table, the cut map and the "Who does what" summary show the total with the three kinds and the trim, so none can be missing from it. Boards bought whole add no wholesaler cuts.
+
+## 13a. Price estimate
+
+The estimate follows an invoice, with four kinds of line, each omitted when there is none of it:
+
+| Line | Quantity | Price |
+|---|---|---|
+| Boards, one line per board type | boards of that type | `boardPrices[material]`, else `priceBoard` |
+| Cutting | the wholesaler's cut meters | `priceCutting` |
+| Edge banding | banding meters, strips and elements together | `priceBanding` |
+| Edge tape | banding meters × (1 + `tapeAllowance`) | `priceTape` |
+
+- Prices include VAT. A line is its quantity times its price, rounded to the grosz; its net is that divided by (1 + `vat`), rounded to the grosz; the totals are the sums of the lines, and the VAT is gross less net. This reproduces an invoice to the grosz.
+- With `billWholeMeters` a quantity of meters is rounded up to a whole meter, as on the invoice. A hair above a whole meter is not rounded up from floating-point error.
+- A board type bought whole and cut in the shop (section 14) is only a board to buy: it adds no cutting, banding or tape.
+- The estimate is for the version chosen and shown under the versions table; the versions table shows each version's gross price, with the same board types bought whole. Prices take effect at once, without a new generation.
+
+**Defaults from an invoice.** 7 boards LF Y121 FS01 18 mm 2800 × 2070 at 230.00; cutting 93 m at 6.03; edge banding 82 m at 6.52; edge tape 98 m at 2.51; VAT 23 %. Net 2,399.52, VAT 551.89, gross 2,951.41. An estimate from the quantities 7 boards, 92.4 m of cutting and 81.6 m of banding is exactly that invoice (81.6 × 1.195 = 97.5 m of tape, billed as 98). The tape allowance of 19.5 % comes from this one invoice, and rounding up from its whole-meter quantities; both are settings, to be set from the next.
 
 ## 14. Views
 

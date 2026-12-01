@@ -1,13 +1,22 @@
 // The whole calculation from parsed parts to result lists. Pure.
 import { banding } from './banding';
 import { materialSize } from './settings';
-import { boardStats, layoutBoards, layoutChoices, WHOLE, type Board, type Whole } from './boards';
+import {
+  boardStats,
+  cutBreakdown,
+  layoutBoards,
+  layoutChoices,
+  WHOLE,
+  type Board,
+  type CutBreakdown,
+  type Whole,
+} from './boards';
 import { classify } from './classify';
 import { packColumns, type Solver } from './columns';
 import { mergeStrips, type Score } from './fill';
 import { applyDoubling, collapseExceptions, collapseParts, orderRows } from './order';
 import { pack } from './pack';
-import type { Part, Settings, Strip } from './types';
+import type { Part, PartException, ReasonId, Settings, Strip } from './types';
 
 export const GOALS = ['cuts', 'offcuts', 'work'] as const;
 export type Goal = (typeof GOALS)[number];
@@ -16,8 +25,10 @@ const VERSIONS = 3;
 
 export interface Metrics {
   boards: number;
-  /** Wholesaler cuts, mm. */
+  /** Wholesaler cuts, mm: strips, short strips and elements cut to size together. */
   cutLength: number;
+  /** The same cuts by what they free from the board; adds up to `cutLength`. */
+  cuts: CutBreakdown;
   /** Edge banding on strips and whole elements, mm. */
   banding: number;
   /** The shop's cuts, mm. */
@@ -41,6 +52,7 @@ function measureBoards(strips: Strip[], boards: Board[], settings: Settings): Me
   const metrics: Metrics = {
     boards: boards.length,
     cutLength: 0,
+    cuts: cutBreakdown(boards, strips),
     banding: 0,
     ownLength: 0,
     waste:
@@ -139,6 +151,57 @@ function layouts(
 }
 
 /**
+ * The version where the wholesaler makes every cut: no strips, every part is laid straight on a
+ * board and delivered cut to size and banded, so nothing is left to cut in the shop. Parts that
+ * are elements cut to size anyway are laid the same way. A part too big for a board stays on
+ * its list only, as in every other version.
+ */
+function allByWholesaler(
+  classified: ReturnType<typeof classify>,
+  settings: Settings,
+  grainLock: Record<string, boolean>,
+) {
+  const mayTurn = (material: string) => !(grainLock[material] ?? true);
+  // Too wide, or too thin, to be a strip does not stop a part being cut to size and laid on a board.
+  const asStrip = (reason: ReasonId) => reason === 'widthExceedsBoard' || reason === 'nonPositiveWidth';
+  const wholes: Whole[] = classified.exceptions
+    .filter((e) => WHOLE.includes(e.reason))
+    .map(({ part }) => ({ part, mayTurn: mayTurn(part.material) }));
+  const exceptions: PartException[] = classified.exceptions.filter((e) => !asStrip(e.reason));
+  const parts = [
+    ...classified.candidates.map((c) => c.part),
+    ...classified.exceptions.filter((e) => asStrip(e.reason)).map((e) => e.part),
+  ];
+  let laid = 0;
+  for (const part of parts) {
+    const { length, width } = materialSize(settings, part.material);
+    const positive = part.length > 0 && part.width > 0;
+    const along = part.length <= length && part.width <= width;
+    const turned = mayTurn(part.material) && part.width <= length && part.length <= width;
+    if (positive && (along || turned)) {
+      wholes.push({ part, mayTurn: mayTurn(part.material) });
+      exceptions.push({ part, reason: 'allByWholesaler' });
+      laid++;
+    } else {
+      exceptions.push({
+        part,
+        reason: !positive ? 'nonPositiveWidth' : part.length > length ? 'longerThanBoard' : 'widthExceedsBoard',
+      });
+    }
+  }
+  // With nothing new to lay it would be the same as the other versions.
+  if (laid === 0) return null;
+  const strips: Strip[] = [];
+  const layouts = layoutChoices(strips, settings, undefined, wholes, true).map((boards) => ({
+    strips,
+    boards,
+    metrics: measureBoards(strips, boards, settings),
+  }));
+  layouts.sort((a, b) => compare(RANK.cuts(a.metrics), RANK.cuts(b.metrics)));
+  return { candidate: { proven: false, ...layouts[0]! }, exceptions };
+}
+
+/**
  * Different ways to cut the job: up to three with the strip lengths as set, the
  * first being the best for fewest boards and wholesaler cuts, and then one with
  * every part-filled strip ordered short. `goals` says what a version is best at
@@ -169,7 +232,8 @@ export function calculateVersions(
       .concat(m.boards)
       .join();
   const same = (a: Candidate, b: Candidate) => shown(a) === shown(b);
-  const chosen: { candidate: Candidate; goals: Goal[]; short: boolean }[] = [];
+  /** `everything` is set for the version where the wholesaler makes every cut: its list of parts. */
+  const chosen: { candidate: Candidate; goals: Goal[]; short: boolean; everything?: PartException[] }[] = [];
   const ranked = (goal: Goal, from = candidates) =>
     [...from].sort((a, b) => compare(RANK[goal](a.metrics), RANK[goal](b.metrics)));
   for (const goal of GOALS) {
@@ -207,35 +271,41 @@ export function calculateVersions(
     }
   }
 
-  const lists = (candidate: Candidate) => ({
+  // Offered after the others, so it never becomes the default: no strips at all, every part cut
+  // to size by the wholesaler. With nothing to put on strips it would be the same as the rest.
+  const all = allByWholesaler(classified, settings, grainLock);
+  if (all) chosen.push({ candidate: all.candidate, goals: [], short: false, everything: all.exceptions });
+
+  const lists = ({ candidate, everything }: (typeof chosen)[number]) => ({
     rows: orderRows(candidate.strips, settings),
-    exceptions: collapseExceptions([...classified.exceptions, ...exceptions]),
+    exceptions: collapseExceptions(everything ?? [...classified.exceptions, ...exceptions]),
     unbanded: collapseParts(classified.unbanded),
   });
   const withBanding = chosen.map((entry) => {
-    const bands = banding(
-      entry.candidate.strips,
-      lists(entry.candidate).exceptions,
-      settings,
-    );
+    const bands = banding(entry.candidate.strips, lists(entry).exceptions, settings);
     const total = bands.reduce((sum, b) => sum + b.strips + b.whole, 0);
     return { ...entry, bands, total };
   });
-  return withBanding.map(({ candidate, goals, short, bands, total }, i) => ({
-    id: short ? 'short' : goals.length > 0 ? goals.join('+') : `other${i}`,
+  return withBanding.map((entry, i) => {
+    const { candidate, goals, short, bands, total, everything } = entry;
+    return {
+    id: everything ? 'wholesaler' : short ? 'short' : goals.length > 0 ? goals.join('+') : `other${i}`,
     number: i + 1,
     goals,
     short,
+    /** The wholesaler makes every cut: no strips, every part delivered cut to size. */
+    allByWholesaler: everything !== undefined,
     ...candidate,
-    ...lists(candidate),
+    ...lists(entry),
     metrics: { ...candidate.metrics, banding: total },
     /** Per edge product. */
     banding: bands,
     /** Least strip area any packing could order, mm²; only HiGHS gives one. */
-    areaBound: short ? null : areaBound,
+    areaBound: short || everything ? null : areaBound,
     /** mm of wholesaler cuts over all boards. */
     cutLength: candidate.metrics.cutLength,
-  }));
+    };
+  });
 }
 
 /** The default version. */
