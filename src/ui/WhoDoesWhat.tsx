@@ -84,7 +84,7 @@ export function WhoDoesWhat({
       )}
       <p>
         <strong>{t(locale, 'who.you')}:</strong>{' '}
-        {result.allByWholesaler ? t(locale, 'who.allByWholesaler') : t(locale, 'who.cut', { pieces, rips })}
+        {result.allByWholesaler ? t(locale, bought.length > 0 ? 'who.allByWholesalerPartly' : 'who.allByWholesaler') : t(locale, 'who.cut', { pieces, rips })}
       </p>
       {bands.length > 0 && (
         <div>

@@ -509,7 +509,7 @@ The last version, offered after the short-strips one, never the default and not 
 - It is laid like the whole elements of section 14: the grain along the board, turned only when the material has no grain lock and it fits no other way, each material and thickness on boards of its own, every cut a guillotine cut that costs `sawKerf`. The layout is ranked like goal 1: fewest boards, then fewest wholesaler cut meters.
 - A part too wide to be a strip can be laid on a board all the same, turned when its grain is free. A part that fits no board stays on the list of what nothing covers, as in every version.
 - Each banded edge is banded once, at the part's own length. Nothing is ordered over it, so a strip's tail is not banded.
-- Every part is listed with the reason "cut to size by the wholesaler" (`allByWholesaler`), and the strip order is empty.
+- Every part is listed with the reason "cut to size by the wholesaler" (`allByWholesaler`), and the strip order is empty. The empty strip order and strip drawings are left off the printout, the Strips tab says that no strips are ordered, and the cut map note speaks of elements only. With a board type bought whole (section 14), the summary says that those boards are cut and banded in the shop.
 
 It usually needs fewer boards and more cut meters than the other versions; the price estimate says which pays.
 
@@ -531,7 +531,7 @@ The estimate follows an invoice, with four kinds of line, each omitted when ther
 - Prices include VAT. A line is its quantity times its price, rounded to the grosz; its net is that divided by (1 + `vat`), rounded to the grosz; the totals are the sums of the lines, and the VAT is gross less net. This reproduces an invoice to the grosz.
 - With `billWholeMeters` a quantity of meters is rounded up to a whole meter, as on the invoice. A hair above a whole meter is not rounded up from floating-point error.
 - A board type bought whole and cut in the shop (section 14) is only a board to buy: it adds no cutting, banding or tape.
-- The estimate is for the version chosen and shown under the versions table; the versions table shows each version's gross price. Prices take effect at once, without a new generation.
+- The estimate is for the version chosen and shown under the versions table; the versions table shows each version's gross price, with the same board types bought whole. Prices take effect at once, without a new generation.
 
 **Defaults from an invoice.** 7 boards LF Y121 FS01 18 mm 2800 × 2070 at 230.00; cutting 93 m at 6.03; edge banding 82 m at 6.52; edge tape 98 m at 2.51; VAT 23 %. Net 2,399.52, VAT 551.89, gross 2,951.41. The estimate of 7 boards, 92.4 m of cutting and 81.6 m of banding is exactly that invoice (81.6 × 1.195 = 97.5 m of tape, billed as 98). The tape allowance of 19.5 % comes from this one invoice, and rounding up from its whole-meter quantities; both are settings, to be set from the next.
 

@@ -77,9 +77,31 @@ describe('versions and prices', () => {
     fireEvent.click(wholesalerVersion());
     for (const name of ['Strip order', 'Finished parts', 'Cut map', 'Strips', 'Order by board', 'For the wholesaler'])
       expect(() => tab(name), name).not.toThrow();
-    // No strip to show, and no strip order lines.
+    // No strip to show, and it says so.
     tab('Strips');
-    expect(within(screen.getByTestId('results-panel')).queryAllByRole('figure').length).toBeGreaterThanOrEqual(0);
+    expect(within(screen.getByTestId('results-panel')).getByText('No strips are ordered.')).toBeTruthy();
+    tab('Cut map');
+    expect(screen.getAllByText(/^How the elements are cut/).length).toBeGreaterThan(0);
+  });
+
+  it('leaves the empty strip order and strips of that version off the paper', () => {
+    open();
+    const printed = () => within(screen.getByTestId('print-sheet'));
+    const heading = (name: string) => printed().queryByRole('heading', { name, hidden: true });
+    expect(heading('Strip order')).toBeTruthy();
+    fireEvent.click(wholesalerVersion());
+    expect(heading('Strip order')).toBeNull();
+    expect(printed().queryByText('No strips are ordered.')).toBeNull();
+  });
+
+  it('says you cut the boards bought whole, even in that version', () => {
+    open();
+    fireEvent.click(wholesalerVersion());
+    const chosen = within(screen.getByRole('group', { name: 'Ordered cut by the wholesaler' }));
+    fireEvent.click(chosen.getAllByRole('checkbox')[0]!);
+    tab('Cut map');
+    expect(screen.getAllByText(/The boards bought whole you cut and band yourself/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Nothing is left to cut in your shop/)).toBeNull();
   });
 
   it('prices the chosen version like an invoice: boards, cutting, banding, tape, VAT', () => {
@@ -167,6 +189,11 @@ describe('versions and prices', () => {
     expect(estimate().queryByText('Edge banding')).toBeNull();
     expect(estimate().queryByText('Edge tape')).toBeNull();
     expect(estimate().getAllByText(/^Board: /).length).toBeGreaterThan(0);
+    // The table prices it the same way.
+    const checked = versions().find((radio) => radio.checked)!;
+    expect(estimate().getByRole('row', { name: /^Total/ }).textContent).toContain(
+      figure(rowOf(checked), 'Price, PLN'),
+    );
   });
 
   it('is in Polish with a comma, for a Polish user', () => {

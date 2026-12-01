@@ -22,7 +22,7 @@ const cutsFrom = (locale: Locale, { metrics: { cuts } }: Result) =>
     whole: formatNumber(locale, cuts.whole / 1000, 2),
   });
 
-const columns = (settings: Settings): Column[] => [
+const columns = (settings: Settings, selfCut: string[]): Column[] => [
   { id: 'versions.boards', best: 'min', value: (r) => r.metrics.boards, text: (_, r) => String(r.metrics.boards) },
   {
     id: 'versions.cuts',
@@ -47,8 +47,8 @@ const columns = (settings: Settings): Column[] => [
   {
     id: 'versions.price',
     best: 'min',
-    value: (r) => estimateResult(r, settings).gross,
-    text: (l, r) => formatMoney(l, estimateResult(r, settings).gross),
+    value: (r) => estimateResult(r, settings, selfCut).gross,
+    text: (l, r) => formatMoney(l, estimateResult(r, settings, selfCut).gross),
   },
 ];
 
@@ -57,14 +57,16 @@ interface Props {
   /** The current prices, which apply at once and need no new generation. */
   settings: Settings;
   versions: Result[];
+  /** Board types bought whole: priced as boards only. */
+  selfCut: string[];
   selected: string;
   onSelect: (id: string) => void;
 }
 
 /** One row per way of cutting; click a column to sort, best first. */
-export function Versions({ locale, settings, versions, selected, onSelect }: Props) {
+export function Versions({ locale, settings, versions, selfCut, selected, onSelect }: Props) {
   const [sort, setSort] = useState<number | null>(null);
-  const COLUMNS = columns(settings);
+  const COLUMNS = columns(settings, selfCut);
   const column = sort === null ? null : COLUMNS[sort]!;
   const rows = column
     ? [...versions].sort(

@@ -28,18 +28,19 @@ interface Props {
   /** The current settings, for the prices: they apply at once, without a new generation. */
   priceSettings: Settings;
   result: Result;
+  /** Board types bought whole and cut in the shop. */
+  selfCut: string[];
+  onSelfCutChange: (selfCut: string[]) => void;
   skipped: SkippedRow[];
   doubled: Record<string, boolean>;
   onDoubledChange: (doubled: Record<string, boolean>) => void;
 }
 
-export function Results({ locale, settings, priceSettings, result, skipped, doubled, onDoubledChange }: Props) {
+export function Results({ locale, settings, priceSettings, result, selfCut, onSelfCutChange: setSelfCut, skipped, doubled, onDoubledChange }: Props) {
   const [tab, setTab] = useState<Tab>('order');
   const [printed, setPrinted] = useState<PrintSection[]>([...PRINT_SECTIONS]);
   const [mono, setMono] = useState(false);
   const [forWholesaler, setForWholesaler] = useState(false);
-  /** Board types bought whole and cut in the shop. */
-  const [selfCut, setSelfCut] = useState<string[]>([]);
   const types = boardTypes(result);
   const ordered = orderedOnly(result, selfCut);
   const isSelfCut = (key: string) => selfCut.includes(key);
@@ -91,6 +92,16 @@ export function Results({ locale, settings, priceSettings, result, skipped, doub
     </p>
   );
 
+  // Only what is ordered: none in the all-wholesaler version, or with every type bought whole.
+  const orderedStrips = types
+    .filter((type) => !isSelfCut(type.key))
+    .flatMap((type) => type.strips);
+  // A section with nothing in it is left off the paper.
+  const empty: Partial<Record<PrintSection, boolean>> = {
+    order: ordered.rows.length === 0 && !ordered.wholeBoards?.length,
+    strips: orderedStrips.length === 0,
+  };
+
   // The heading, any introduction and the first drawing never part at a page break.
   const lead = (intro: ReactNode, drawings: ReactNode[]) => (
     <>
@@ -130,7 +141,7 @@ export function Results({ locale, settings, priceSettings, result, skipped, doub
             })}
           </p>
         )}
-        <p className="text-sm">{t(locale, 'boards.note')}</p>
+        <p className="text-sm">{t(locale, result.strips.length > 0 ? 'boards.note' : 'boards.noteWhole')}</p>
         <div className="print:hidden">{legend}</div>
       </>
     );
@@ -166,15 +177,15 @@ export function Results({ locale, settings, priceSettings, result, skipped, doub
   };
 
   const strips = (heading?: ReactNode) =>
-    lead(
+    orderedStrips.length === 0 ? (
+      <p>{t(locale, 'strips.none')}</p>
+    ) : lead(
       <>
         {heading}
         {legend}
       </>,
       // Only the strips that are ordered, by board type; numbers stay as on the maps.
-      types
-        .filter((type) => !isSelfCut(type.key))
-        .flatMap((type) => type.strips)
+      orderedStrips
         .map(({ strip, index }) => (
           <StripView
             key={index}
@@ -322,7 +333,7 @@ export function Results({ locale, settings, priceSettings, result, skipped, doub
         settings={settings}
         result={ordered}
         report={report}
-        selected={printed}
+        selected={printed.filter((id) => !empty[id])}
         mono={mono}
         who={who}
         boards={boards}

@@ -973,6 +973,11 @@ export const pl: Record<MessageId, string> = {
   'versions.goal.wholesaler': 'wszystkie cięcia w hurtowni',
   'versions.price': 'Cena, zł',
   'versions.cutsFrom': 'Cięcia hurtowni: pasy {strips} m, krótkie pasy {short} m, formatki na wymiar {whole} m',
+  'who.allByWholesalerPartly':
+    'W tym wariancie hurtownia tnie i okleja każdą część z tego, co u niej zamawiasz. Płyty kupione w całości tniesz i oklejasz samodzielnie.',
+  'boards.noteWhole':
+    'Rozkrój całych płyt na gotowe elementy: cięcia od krawędzi do krawędzi, usłojenie wzdłuż długości płyty.',
+  'strips.none': 'Nie zamawiasz żadnych pasów.',
   'who.allByWholesaler': 'W tym wariancie hurtownia tnie każdą część na wymiar i okleja ją. W Twoim warsztacie nic nie zostaje do cięcia.',
   'who.cutsFrom': 'pasy {strips} m · krótkie pasy {short} m · formatki na wymiar {whole} m',
   'setup.tab.prices': 'Ceny',

@@ -971,6 +971,11 @@ export const en = {
   'versions.goal.wholesaler': 'all cuts by the wholesaler',
   'versions.price': 'Price, PLN',
   'versions.cutsFrom': 'Wholesaler cuts: strips {strips} m, short strips {short} m, elements cut to size {whole} m',
+  'who.allByWholesalerPartly':
+    'In this version the wholesaler cuts and bands every part of what you order from them. The boards bought whole you cut and band yourself.',
+  'boards.noteWhole':
+    'How the elements are cut from whole boards, with edge-to-edge cuts and the grain along the board length.',
+  'strips.none': 'No strips are ordered.',
   'who.allByWholesaler': 'In this version the wholesaler cuts every part to size and bands it. Nothing is left to cut in your shop.',
   'who.cutsFrom': 'strips {strips} m · short strips {short} m · elements cut to size {whole} m',
   'setup.tab.prices': 'Prices',
