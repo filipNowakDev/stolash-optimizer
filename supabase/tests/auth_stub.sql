@@ -18,3 +18,10 @@ $$;
 
 grant usage on schema auth to anon, authenticated;
 grant usage on schema public to anon, authenticated;
+
+-- What hosted Supabase does to every object a migration creates in public: grants it to its
+-- API roles. The migrations have to take that back, so the tests must start from it.
+create role service_role nologin;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
