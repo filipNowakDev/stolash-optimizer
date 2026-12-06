@@ -72,7 +72,9 @@ const CENTERMEBEL_HEADER = [
   'Kolor', 'Typ powierzchni', 'Obrobka', 'Parametr1', 'Parametr2', 'Uchwyt', 'Opcje',
 ];
 
-const edgeSymbol = (label: string | null, fallback?: string) => label ?? fallback ?? 'OKLEINA';
+/** A band with no name of its own is in the colour of the board, unless settings name one. */
+const edgeSymbol = (label: string | null, fallback: string | undefined, material: string) =>
+  label ?? fallback ?? material;
 
 /** Parts alike in everything that is written are one row, their quantities added. */
 function grouped(parts: Part[], fallback?: string): Part[] {
@@ -83,7 +85,7 @@ function grouped(parts: Part[], fallback?: string): Part[] {
       part.length,
       part.width,
       part.name,
-      EDGES.map((e) => (part.edges[e] ? edgeSymbol(part.edges[e].label, fallback) : null)),
+      EDGES.map((e) => (part.edges[e] ? edgeSymbol(part.edges[e].label, fallback, part.material) : null)),
     ]);
     const known = rows.get(key);
     rows.set(key, known ? { ...known, quantity: known.quantity + part.quantity } : part);
@@ -136,8 +138,8 @@ export function exportParts(
             row[4] = p.name;
             EDGES.forEach((e, i) => {
               const band = p.edges[e];
-              // A band with no name takes the default; a symbol is needed to band at all.
-              if (band) row[5 + i] = edgeSymbol(band.label, defaultEdgeLabel);
+              // A symbol is needed to band at all.
+              if (band) row[5 + i] = edgeSymbol(band.label, defaultEdgeLabel, p.material);
             });
             // Struktura: 1 for a board with a grain, 0 for a plain one.
             row[9] = (grainLock?.[p.material] ?? true) ? '1' : '0';

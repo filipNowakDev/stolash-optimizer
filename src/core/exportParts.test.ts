@@ -61,6 +61,14 @@ describe('the exported part list', () => {
     expect(row()!.split(';')[9]).toBe('1');
   });
 
+  it('bands in the colour of the board unless a default is set', () => {
+    const part = { name: 'półka', material: 'W960_ST7_18_EG_PLYTA', thickness: 18, length: 500, width: 300, quantity: 1, edges: { top: edge } };
+    const cell = (options = {}) =>
+      exportParts([part], 'centermebel', options).text.split('\r\n')[1]!.split(';')[7];
+    expect(cell()).toBe('W960_ST7_18_EG_PLYTA');
+    expect(cell({ defaultEdgeLabel: 'ABS_BIAL' })).toBe('ABS_BIAL');
+  });
+
   it('writes parts that are alike as one Center-Mebel row', () => {
     const part = { name: 'półka', material: 'Dąb', thickness: 18, length: 500, width: 300, quantity: 2, edges: { top: edge } };
     const rows = exportParts(
