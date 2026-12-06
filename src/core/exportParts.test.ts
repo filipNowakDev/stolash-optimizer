@@ -47,7 +47,7 @@ describe('the exported part list', () => {
     );
     const [header, row] = file.text.split('\r\n');
     expect(header).toBe('Symbol arkusza;Dlugosc;Szerokosc;Ilosc;Opis;Okleina bok lewy;Okleina bok prawy;Okleina bok gorny;Okleina bok dolny;Struktura;Kod kreskowy 1;Kod kreskowy 2;Pogrubianie;Rodzaj oklejania;Kolejnosc oklejania;Cecha;Info1;Info2;Info3;Info4;Info5;Kolor;Typ powierzchni;Obrobka;Parametr1;Parametr2;Uchwyt;Opcje');
-    expect(row).toBe('FD10_TARANTA_18_CL;2340;200;2;boczek;FD10_TARANTA_231_CL;;;;1;;;0;;0;;;;;;;;;;;;;');
+    expect(row).toBe('18 mm FD10_TARANTA_18_CL;2340;200;2;boczek;FD10_TARANTA_231_CL;;;;1;;;0;;0;;;;;;;;;;;;;');
     expect(file.encoding).toBe('utf-8');
     expect(file.text.charCodeAt(0)).not.toBe(0xfeff);
   });
@@ -57,7 +57,7 @@ describe('the exported part list', () => {
       edges: { left: { label: 'W960_ST7_2308_EG', thickness: null } } };
     const row = (grainLock?: Record<string, boolean>) =>
       exportParts([plain], 'centermebel', { grainLock }).text.split('\r\n')[1];
-    expect(row({ W960_ST7_18_EG_PLYTA: false })).toBe('W960_ST7_18_EG_PLYTA;2340;200;2;boczek;W960_ST7_2308_EG;;;;0;;;0;;0;;;;;;;;;;;;;');
+    expect(row({ W960_ST7_18_EG_PLYTA: false })).toBe('18 mm W960_ST7_18_EG_PLYTA;2340;200;2;boczek;W960_ST7_2308_EG;;;;0;;;0;;0;;;;;;;;;;;;;');
     expect(row({ W960_ST7_18_EG_PLYTA: true })!.split(';')[9]).toBe('1');
     expect(row()!.split(';')[9]).toBe('1');
   });
@@ -70,6 +70,15 @@ describe('the exported part list', () => {
     expect(cell({ defaultEdgeLabel: 'ABS_BIAL' })).toBe('ABS_BIAL');
   });
 
+  it('keeps two thicknesses of one board apart, and leaves out an unknown one', () => {
+    const part = { name: 'a', material: 'Dąb', thickness: 18, length: 500, width: 300, quantity: 1, edges: {} };
+    const rows = exportParts(
+      [part, { ...part, thickness: 16 }, { ...part, thickness: null }],
+      'centermebel',
+    ).text.trim().split('\r\n').slice(1);
+    expect(rows.map((r) => r.split(';')[0])).toEqual(['18 mm Dąb', '16 mm Dąb', 'Dąb']);
+  });
+
   it('writes parts that are alike as one Center-Mebel row', () => {
     const part = { name: 'półka', material: 'Dąb', thickness: 18, length: 500, width: 300, quantity: 2, edges: { top: edge } };
     const rows = exportParts(
@@ -77,7 +86,7 @@ describe('the exported part list', () => {
       'centermebel',
     ).text.trim().split('\r\n').slice(1);
     expect(rows).toHaveLength(3);
-    expect(rows[0]!.split(';').slice(0, 5)).toEqual(['Dąb', '500', '300', '5', 'półka']);
+    expect(rows[0]!.split(';').slice(0, 5)).toEqual(['18 mm Dąb', '500', '300', '5', 'półka']);
   });
 
   it('is recognised for what it is', () => {
