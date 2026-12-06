@@ -164,7 +164,9 @@ export function addDrawers(
   const hidden = innerChoice ?? doors.length > 0;
   // One behind a door stands back, so there is that much less depth for its runner.
   const deep = inside - (hidden ? (params.innerSetback ?? 0) : 0);
-  const lengths = types.map((type) => type.lengths.filter((l) => l <= deep - type.behind).at(-1));
+  const lengths = types.map((type) =>
+    type.lengths.filter((l) => l <= deep - type.behind - (hidden ? (type.innerBehind ?? 0) : 0)).at(-1),
+  );
   if (lengths.includes(undefined)) return custom;
   if (hidden && types.some((type) => !type.internal)) return custom;
   // Nothing pulls out past a front that stays shut.
@@ -194,7 +196,8 @@ export function addDrawers(
     const ceiling = hidden && i === count - 1 ? field.top.at : Math.min(to, field.top.at);
     // The drawer starts a little above whichever is higher.
     const under = Math.ceil(floor + types[i]!.below);
-    return { from: start, to, under, room: types[i]!.room(floor, ceiling, under, params, hidden) };
+    const room = types[i]!.room(floor, ceiling, under, params, hidden, { opening, length: lengths[i]! });
+    return { from: start, to, under, room };
   });
   // Equal drawers are all alike, as high as the tightest of them allows.
   const tightest = Math.min(...fronts.map((f) => f.room));
@@ -245,7 +248,7 @@ export function addDrawers(
       if (!board) return atBox(hand === 'left' ? 0 : 1, inward);
       return atFace(board.id, hand === 'left' ? 'max' : 'min', inward);
     };
-    type.build({ params, length, internal: hidden, under, boxHeight, lower, upper, side, add });
+    type.build({ params, length, internal: hidden, opening, under, boxHeight, lower, upper, side, add });
     if (!hidden)
       add(
         'drawerFront',

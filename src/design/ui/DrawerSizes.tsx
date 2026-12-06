@@ -6,6 +6,7 @@ import { parseInput } from '../../ui/validate';
 import type { CustomBoard } from '../core/custom';
 import type { Drawer, DrawerSize } from '../core/drawers';
 import { DRAWER_TYPES } from '../core/drawerTypes';
+import { DrawerTypeOptions } from './DrawerTypeOptions';
 
 interface Props {
   locale: Locale;
@@ -87,11 +88,10 @@ export function DrawerSizes(props: Props) {
                   setChanged(true);
                 }}
               >
-                {DRAWER_TYPES.filter((type) => !internal || type.internal).map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name ?? t(locale, 'fill.system.board')}
-                  </option>
-                ))}
+                <DrawerTypeOptions
+                  locale={locale}
+                  types={DRAWER_TYPES.filter((type) => !internal || type.internal)}
+                />
               </select>
             </div>
           );

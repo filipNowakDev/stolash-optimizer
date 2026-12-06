@@ -28,7 +28,8 @@ describe('the exported part list', () => {
     expect(Buffer.from(toWindows1250(file.text)).equals(sample)).toBe(true);
   });
 
-  it.each(PART_FORMATS)('is read again as it was, from %s', (format) => {
+  // Center-Mebel is written only, not read back.
+  it.each(PART_FORMATS.filter((f) => f !== 'centermebel'))('is read again as it was, from %s', (format) => {
     const result = read(bytes(exportParts(parts, format)));
     expect(result.skipped).toEqual([]);
     expect(result.parts.map((p) => [p.length, p.width, p.thickness, p.quantity, p.material])).toEqual(
@@ -36,6 +37,46 @@ describe('the exported part list', () => {
     );
     expect(result.parts.map((p) => Object.keys(p.edges))).toEqual(parts.map((p) => Object.keys(p.edges)));
     expect(result.parts[0]!.name).toContain('Bok – łóżko');
+  });
+
+  it('writes the Center-Mebel list', () => {
+    const file = exportParts(
+      [{ name: 'boczek', material: 'FD10_TARANTA_18_CL', thickness: 18, length: 2340, width: 200, quantity: 2,
+         edges: { left: { label: 'FD10_TARANTA_231_CL', thickness: null } } }],
+      'centermebel',
+    );
+    const [header, row] = file.text.split('\r\n');
+    expect(header).toBe('Symbol arkusza;Dlugosc;Szerokosc;Ilosc;Opis;Okleina bok lewy;Okleina bok prawy;Okleina bok gorny;Okleina bok dolny;Struktura;Kod kreskowy 1;Kod kreskowy 2;Pogrubianie;Rodzaj oklejania;Kolejnosc oklejania;Cecha;Info1;Info2;Info3;Info4;Info5;Kolor;Typ powierzchni;Obrobka;Parametr1;Parametr2;Uchwyt;Opcje');
+    expect(row).toBe('FD10_TARANTA_18_CL;2340;200;2;boczek;FD10_TARANTA_231_CL;;;;1;;;0;;0;;;;;;;;;;;;;');
+    expect(file.encoding).toBe('windows-1250');
+  });
+
+  it('says in Struktura whether the board has a grain', () => {
+    const plain = { name: 'boczek', material: 'W960_ST7_18_EG_PLYTA', thickness: 18, length: 2340, width: 200, quantity: 2,
+      edges: { left: { label: 'W960_ST7_2308_EG', thickness: null } } };
+    const row = (grainLock?: Record<string, boolean>) =>
+      exportParts([plain], 'centermebel', { grainLock }).text.split('\r\n')[1];
+    expect(row({ W960_ST7_18_EG_PLYTA: false })).toBe('W960_ST7_18_EG_PLYTA;2340;200;2;boczek;W960_ST7_2308_EG;;;;0;;;0;;0;;;;;;;;;;;;;');
+    expect(row({ W960_ST7_18_EG_PLYTA: true })!.split(';')[9]).toBe('1');
+    expect(row()!.split(';')[9]).toBe('1');
+  });
+
+  it('bands in the colour of the board unless a default is set', () => {
+    const part = { name: 'półka', material: 'W960_ST7_18_EG_PLYTA', thickness: 18, length: 500, width: 300, quantity: 1, edges: { top: edge } };
+    const cell = (options = {}) =>
+      exportParts([part], 'centermebel', options).text.split('\r\n')[1]!.split(';')[7];
+    expect(cell()).toBe('W960_ST7_18_EG_PLYTA');
+    expect(cell({ defaultEdgeLabel: 'ABS_BIAL' })).toBe('ABS_BIAL');
+  });
+
+  it('writes parts that are alike as one Center-Mebel row', () => {
+    const part = { name: 'półka', material: 'Dąb', thickness: 18, length: 500, width: 300, quantity: 2, edges: { top: edge } };
+    const rows = exportParts(
+      [part, { ...part, quantity: 3 }, { ...part, length: 501 }, { ...part, edges: {} }],
+      'centermebel',
+    ).text.trim().split('\r\n').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.split(';').slice(0, 5)).toEqual(['Dąb', '500', '300', '5', 'półka']);
   });
 
   it('is recognised for what it is', () => {

@@ -6,6 +6,7 @@
 import { handleHoles } from './fronts';
 import { hingeOf, type Axis, type Board, type Face } from './cabinet';
 import { MERIVOBOX } from './blum';
+import { readUltraboxName, ULTRABOX } from './rejs';
 import { beyondChart, doorWeight, hingeCount } from './hinges';
 
 export const JOINTS = ['confirmat', 'confirmatDowel'] as const;
@@ -399,20 +400,35 @@ function drawers(boards: Board[], found: Drilling) {
     const base = own.find((b) => b.role === 'drawerBottom');
     if (!base) continue;
     const metal = own.find((b) => b.role === 'drawerSide' && b.hardware);
-    const bought = metal && /MERIVOBOX ([NMKE])\b.*NL (\d+)/.exec(metal.name ?? '');
-    const half = bought ? MERIVOBOX.widthLess / 2 : 13;
+    const merivo = metal && /MERIVOBOX ([NMKE])\b.*NL (\d+)/.exec(metal.name ?? '');
+    const ultra = readUltraboxName(metal?.name);
+    const bought = merivo || ultra;
+    // From the cabinet side to the base's edge, and from the space's floor to the base.
+    const half = merivo ? MERIVOBOX.widthLess / 2 : ultra ? ULTRABOX.baseLess / 2 : 13;
     const walls = own.filter((b) => b.role === 'drawerSide');
     // The inside faces of the cabinet at this drawer.
     const left = bought ? low(base, 'x') - half : Math.min(...walls.map((w) => low(w, 'x'))) - half;
     const right = bought ? high(base, 'x') + half : Math.max(...walls.map((w) => high(w, 'x'))) + half;
-    const floor = bought ? low(base, 'y') - MERIVOBOX.baseAbove : low(base, 'y');
+    const baseAbove = ultra ? ULTRABOX.baseAbove : MERIVOBOX.baseAbove;
+    const floor = bought ? low(base, 'y') - baseAbove : low(base, 'y');
     const mid = bought
       ? floor
       : (Math.min(...walls.map((w) => low(w, 'y'))) + Math.max(...walls.map((w) => high(w, 'y')))) / 2;
-    const length = bought ? Number(bought[2]) : 0;
-    const depths = !bought
-      ? []
-      : [...(length >= runner.longFrom ? runner.long : runner.short)];
+    const length = merivo ? Number(merivo[2]) : (ultra?.length ?? 0);
+    // Where the runner screws go from the front of the side, and how high.
+    const rail = ULTRABOX.runner;
+    const depths = merivo
+      ? [...(length >= runner.longFrom ? runner.long : runner.short)]
+      : ultra
+        ? [
+            base.inner ? rail.firstInner : rail.first,
+            (base.inner ? rail.firstInner : rail.first) +
+              (length >= rail.longFrom ? rail.apart.long : rail.apart.short),
+          ]
+        : [];
+    const heights = ultra
+      ? [...rail.rows[ultra.sync ? 'sync' : 'plain']]
+      : [runner.up];
 
     for (const [x, sign] of [
       [left, 1],
@@ -430,19 +446,40 @@ function drawers(boards: Board[], found: Drilling) {
         found.marks.push({ board: side.id, face: face('x', sign), y: round(mid), fromFront: [], kind: 'runner' });
       // The runner of a drawer set back behind a door goes back with it.
       const set = base.inner ? Math.max(0, high(side, 'z') - high(base, 'z')) : 0;
-      for (const back of depths)
-        found.holes.push({
-          board: side.id,
-          face: face('x', sign),
-          at: point({ x, y: floor + runner.up, z: high(side, 'z') - set - back }),
-          d: runner.d,
-          depth: runner.depth,
-          kind: 'runner',
-        });
+      for (const up of heights)
+        for (const back of depths)
+          found.holes.push({
+            board: side.id,
+            face: face('x', sign),
+            at: point({ x, y: floor + up, z: high(side, 'z') - set - back }),
+            d: runner.d,
+            depth: runner.depth,
+            kind: 'runner',
+          });
     }
-    if (!bought) continue;
+    if (ultra) {
+      // The board front of an outer drawer; inner ones have the bought metal front.
+      const panel = own.find((b) => b.role === 'drawerFront');
+      const { first, steps, d, depth, fromSide } = ULTRABOX.front;
+      if (panel) {
+        const rows: number[] = [first[ultra.sync ? 'sync' : 'plain']];
+        for (const step of steps[ultra.height]) rows.push(rows.at(-1)! + step);
+        for (const x of [left + fromSide, right - fromSide])
+          for (const up of rows)
+            found.holes.push({
+              board: panel.id,
+              face: '-z',
+              at: point({ x, y: low(panel, 'y') + up, z: low(panel, 'z') }),
+              d,
+              depth,
+              kind: 'frontFix',
+            });
+      }
+    }
+    // Only MERIVOBOX has its back and base holes worked out.
+    if (!merivo) continue;
 
-    const height = bought[1] as 'N' | 'M' | 'K' | 'E';
+    const height = merivo[1] as 'N' | 'M' | 'K' | 'E';
     const panel = own.find((b) => b.role === 'drawerFront');
     if (panel) {
       const rows = [front.up, front.up + front.step];

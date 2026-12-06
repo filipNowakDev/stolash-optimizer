@@ -3,6 +3,16 @@ import { MERIVOBOX, MERIVOBOX_HEIGHTS, merivoboxName, type MerivoboxHeight } fro
 import { atBox, atFace, type CustomBoard, type Placing, type Ref } from './custom';
 import type { DrawerType } from './drawerType';
 import { withInnerFront } from './innerFront';
+import {
+  needsSync,
+  ULTRABOX,
+  ULTRABOX_HEIGHTS,
+  ULTRABOX_LENGTHS,
+  ultraboxName,
+  type UltraboxHeight,
+  type UltraboxMechanism,
+} from './rejs';
+import { withUltraboxFront } from './ultraboxFront';
 
 export type { DrawerType, InnerFront } from './drawerType';
 
@@ -26,6 +36,7 @@ export const BOARD_BOX = {
 const boardBox: DrawerType = {
   id: 'board',
   name: null,
+  maker: null,
   lengths: BOARD_BOX.lengths,
   behind: BOARD_BOX.behind,
   below: BOARD_BOX.below,
@@ -67,6 +78,7 @@ const merivobox = (height: MerivoboxHeight): DrawerType => {
   return {
     id: `merivobox-${height}`,
     name: `MERIVOBOX ${height}`,
+    maker: 'Blum',
     lengths: [...lengths],
     behind: depthMore,
     below: baseAbove,
@@ -129,8 +141,74 @@ const merivobox = (height: MerivoboxHeight): DrawerType => {
   };
 };
 
+/**
+ * REJS ULTRABOX: bought metal sides, a wooden base and back. Numbers in rejs.ts.
+ * Soft close ones go behind a door too; push-open ones only in front.
+ */
+const ultrabox = (height: UltraboxHeight, mechanism: UltraboxMechanism): DrawerType => {
+  const { thickness, baseLess, backLess, baseShort, baseAbove, sideThickness, depthMore, innerMore } =
+    ULTRABOX;
+  const push = mechanism === 'push';
+  // Where it fits is told by the width: wider than the runner, push-open needs the synchronizer.
+  const synced = (fit?: { opening: number; length: number }) =>
+    push && !!fit && needsSync(fit.opening, fit.length);
+  return {
+    id: `ultrabox-${height}${push ? '-push' : ''}`,
+    name: `ULTRABOX H=${height}${push ? ' push-open' : ''}`,
+    maker: 'REJS',
+    lengths: [...ULTRABOX_LENGTHS],
+    behind: depthMore,
+    innerBehind: innerMore,
+    below: baseAbove,
+    narrowest: (opening) => opening - baseLess,
+    room: (floor, ceiling, _under, _params, _internal, fit) =>
+      ceiling - floor - ULTRABOX.space[height][synced(fit) ? 'sync' : 'plain'],
+    minRoom: 0,
+    internal: !push,
+    // The metal front is the only choice, with a rail over it from H=167.
+    innerFronts: [],
+    innerNote: 'fill.note.ultrabox',
+    build({ length, opening, under, lower, side, add }) {
+      const at = (ref: Ref, grow: 'plus' | 'minus' = 'plus'): Placing => ({ at: ref, grow });
+      const wide = (less: number): Placing => ({
+        from: side('left', less / 2),
+        to: side('right', less / 2),
+      });
+      const base = lower(under);
+      const own = { thickness };
+      const long = length - baseShort;
+      add('drawerBottom', 'y', 'x', [], {
+        x: wide(baseLess),
+        y: at(base),
+        z: { from: { length: long }, to: atBox(1) },
+      }, 'carcass', own);
+      add('drawerBack', 'z', 'x', ['+y'], {
+        x: wide(backLess),
+        y: { from: base, to: { length: height } },
+        z: at(atBox(1, -long), 'minus'),
+      }, 'carcass', own);
+      // The metal sides: their inner faces are the width of the back apart.
+      const name = ultraboxName(height, length, mechanism, synced({ opening, length }));
+      for (const hand of ['left', 'right'] as const) {
+        add('drawerSide', 'x', 'z', [], {
+          x: at(side(hand, backLess / 2 - sideThickness), hand === 'left' ? 'plus' : 'minus'),
+          y: { from: base, to: { length: height } },
+          z: { from: { length }, to: atBox(1) },
+        }, 'carcass', { thickness: sideThickness, hardware: true, name });
+      }
+    },
+    finishInternal: (custom, drawer, _front, newId) =>
+      withUltraboxFront(custom, drawer, height, newId),
+  };
+};
+
 /** In the order they are offered. */
-export const DRAWER_TYPES: DrawerType[] = [boardBox, ...MERIVOBOX_HEIGHTS.map(merivobox)];
+export const DRAWER_TYPES: DrawerType[] = [
+  boardBox,
+  ...MERIVOBOX_HEIGHTS.map(merivobox),
+  ...ULTRABOX_HEIGHTS.map((h) => ultrabox(h, 'soft')),
+  ...ULTRABOX_HEIGHTS.map((h) => ultrabox(h, 'push')),
+];
 
 export const drawerType = (id: string): DrawerType =>
   DRAWER_TYPES.find((type) => type.id === id) ?? boardBox;

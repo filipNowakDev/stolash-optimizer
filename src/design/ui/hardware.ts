@@ -7,6 +7,12 @@ import { doorsOverInner } from '../core/openings';
 import { HARDWARE_GROUPS, hardwareItems, type HardwareGroup } from './names';
 import { FRONT_STOCK, planCuts, type Cut, type CutItem } from '../core/frontCuts';
 import { formatNumber } from '../../ui/format';
+import {
+  readUltraboxName,
+  ULTRABOX,
+  ULTRABOX_FRONT_FIXING,
+  ULTRABOX_SYNC_SET,
+} from '../core/rejs';
 
 export interface HardwareRow {
   name: string;
@@ -96,6 +102,31 @@ function brackets(locale: Locale, boards: Board[]): HardwareRow[] {
     });
 }
 
+/** REJS ULTRABOX: the front fixing of each inner drawer, and a synchronizer where push-open needs one. */
+function ultrabox(locale: Locale, boards: Board[]): HardwareRow[] {
+  const sides = (drawer: string | undefined) =>
+    readUltraboxName(boards.find((b) => b.drawer === drawer && b.hardware && b.role === 'drawerSide')?.name);
+  const fixings = boards
+    .filter((b) => b.item === 'ubFront')
+    .flatMap((front) => {
+      const own = sides(front.drawer);
+      if (!own) return [];
+      const name = `${t(locale, 'hw.ubBrackets', { h: String(own.height) })} ${ULTRABOX_FRONT_FIXING[own.height]}`;
+      return [{ name, quantity: 1, group: 'drawers' as const }];
+    });
+  const ids = [...new Set(boards.flatMap((b) => (b.drawer ? [b.drawer] : [])))];
+  const beams = ids.flatMap((id) => {
+    const own = sides(id);
+    const base = boards.find((b) => b.drawer === id && b.role === 'drawerBottom');
+    if (!own?.sync || !base) return [];
+    // The base is the inside width less 75; the beam is cut to the inside width less 128.
+    const cut = base.size.x + ULTRABOX.baseLess - ULTRABOX.beamLess;
+    const name = `${t(locale, 'hw.ubSync', { x: formatNumber(locale, cut, 1) })} ${ULTRABOX_SYNC_SET}`;
+    return [{ name, quantity: 1, group: 'drawers' as const }];
+  });
+  return [...fixings, ...beams];
+}
+
 /**
  * The rows with the lengths to buy added: planned over all the cuts at once, so
  * that boxes share them. Say how each is cut besides.
@@ -134,6 +165,7 @@ export function hardwareRows(
   return mergeRows([
     ...hardwareItems(locale, boards.filter((board) => !isCut(board))),
     ...brackets(locale, boards),
+    ...ultrabox(locale, boards),
     ...runners(locale, boards),
     ...hung,
     fixing('confirmats', confirmats),
