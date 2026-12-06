@@ -48,7 +48,18 @@ describe('the exported part list', () => {
     const [header, row] = file.text.split('\r\n');
     expect(header).toBe('Symbol arkusza;Dlugosc;Szerokosc;Ilosc;Opis;Okleina bok lewy;Okleina bok prawy;Okleina bok gorny;Okleina bok dolny;Struktura;Kod kreskowy 1;Kod kreskowy 2;Pogrubianie;Rodzaj oklejania;Kolejnosc oklejania;Cecha;Info1;Info2;Info3;Info4;Info5;Kolor;Typ powierzchni;Obrobka;Parametr1;Parametr2;Uchwyt;Opcje');
     expect(row).toBe('FD10_TARANTA_18_CL;2340;200;2;boczek;FD10_TARANTA_231_CL;;;;1;;;0;;0;;;;;;;;;;;;;');
-    expect(file.encoding).toBe('windows-1250');
+    expect(file.encoding).toBe('utf-8');
+    expect(file.text.charCodeAt(0)).not.toBe(0xfeff);
+  });
+
+  it('writes parts that are alike as one Center-Mebel row', () => {
+    const part = { name: 'półka', material: 'Dąb', thickness: 18, length: 500, width: 300, quantity: 2, edges: { top: edge } };
+    const rows = exportParts(
+      [part, { ...part, quantity: 3 }, { ...part, length: 501 }, { ...part, edges: {} }],
+      'centermebel',
+    ).text.trim().split('\r\n').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.split(';').slice(0, 5)).toEqual(['Dąb', '500', '300', '5', 'półka']);
   });
 
   it('is recognised for what it is', () => {

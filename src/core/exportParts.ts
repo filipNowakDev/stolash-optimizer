@@ -72,6 +72,25 @@ const CENTERMEBEL_HEADER = [
   'Kolor', 'Typ powierzchni', 'Obrobka', 'Parametr1', 'Parametr2', 'Uchwyt', 'Opcje',
 ];
 
+const edgeSymbol = (label: string | null, fallback?: string) => label ?? fallback ?? 'OKLEINA';
+
+/** Parts alike in everything that is written are one row, their quantities added. */
+function grouped(parts: Part[], fallback?: string): Part[] {
+  const rows = new Map<string, Part>();
+  for (const part of parts) {
+    const key = JSON.stringify([
+      part.material,
+      part.length,
+      part.width,
+      part.name,
+      EDGES.map((e) => (part.edges[e] ? edgeSymbol(part.edges[e].label, fallback) : null)),
+    ]);
+    const known = rows.get(key);
+    rows.set(key, known ? { ...known, quantity: known.quantity + part.quantity } : part);
+  }
+  return [...rows.values()];
+}
+
 export function exportParts(
   parts: Part[],
   format: PartFormat,
@@ -100,11 +119,11 @@ export function exportParts(
   if (format === 'centermebel')
     return {
       name: 'center-mebel.csv',
-      encoding: 'windows-1250',
+      encoding: 'utf-8',
       text: lines(
         [
           CENTERMEBEL_HEADER,
-          ...parts.map((p) => {
+          ...grouped(parts, defaultEdgeLabel).map((p) => {
             // Symbols have no spaces or semicolons to break the row.
             const row = Array<string>(CENTERMEBEL_HEADER.length).fill('');
             row[0] = p.material;
@@ -115,7 +134,7 @@ export function exportParts(
             EDGES.forEach((e, i) => {
               const band = p.edges[e];
               // A band with no name takes the default; a symbol is needed to band at all.
-              if (band) row[5 + i] = band.label ?? defaultEdgeLabel ?? 'OKLEINA';
+              if (band) row[5 + i] = edgeSymbol(band.label, defaultEdgeLabel);
             });
             row[9] = '1'; // Struktura
             row[12] = '0'; // Pogrubianie
