@@ -124,7 +124,7 @@ export function exportParts(
   if (format === 'centermebel')
     return {
       name: 'center-mebel.csv',
-      encoding: 'windows-1250',
+      encoding: 'utf-8',
       text: lines(
         [
           CENTERMEBEL_HEADER,
