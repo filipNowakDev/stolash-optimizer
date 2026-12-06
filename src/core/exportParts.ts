@@ -98,11 +98,14 @@ export function exportParts(
     locale = 'pl',
     source,
     defaultEdgeLabel,
+    grainLock,
   }: {
     locale?: 'pl' | 'en';
     source?: (id: string) => string;
     /** The symbol of an edge band that has no name of its own. */
     defaultEdgeLabel?: string;
+    /** Whether a material has a grain to keep, by name; unknown ones have. */
+    grainLock?: Record<string, boolean>;
   } = {},
 ): PartFile {
   const from = (part: Part) => (part.source && source ? source(part.source) : '');
@@ -119,7 +122,7 @@ export function exportParts(
   if (format === 'centermebel')
     return {
       name: 'center-mebel.csv',
-      encoding: 'utf-8',
+      encoding: 'windows-1250',
       text: lines(
         [
           CENTERMEBEL_HEADER,
@@ -136,7 +139,8 @@ export function exportParts(
               // A band with no name takes the default; a symbol is needed to band at all.
               if (band) row[5 + i] = edgeSymbol(band.label, defaultEdgeLabel);
             });
-            row[9] = '1'; // Struktura
+            // Struktura: 1 for a board with a grain, 0 for a plain one.
+            row[9] = (grainLock?.[p.material] ?? true) ? '1' : '0';
             row[12] = '0'; // Pogrubianie
             row[14] = '0'; // Kolejnosc oklejania
             return row.map(field);

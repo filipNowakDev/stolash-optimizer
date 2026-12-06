@@ -48,8 +48,17 @@ describe('the exported part list', () => {
     const [header, row] = file.text.split('\r\n');
     expect(header).toBe('Symbol arkusza;Dlugosc;Szerokosc;Ilosc;Opis;Okleina bok lewy;Okleina bok prawy;Okleina bok gorny;Okleina bok dolny;Struktura;Kod kreskowy 1;Kod kreskowy 2;Pogrubianie;Rodzaj oklejania;Kolejnosc oklejania;Cecha;Info1;Info2;Info3;Info4;Info5;Kolor;Typ powierzchni;Obrobka;Parametr1;Parametr2;Uchwyt;Opcje');
     expect(row).toBe('FD10_TARANTA_18_CL;2340;200;2;boczek;FD10_TARANTA_231_CL;;;;1;;;0;;0;;;;;;;;;;;;;');
-    expect(file.encoding).toBe('utf-8');
-    expect(file.text.charCodeAt(0)).not.toBe(0xfeff);
+    expect(file.encoding).toBe('windows-1250');
+  });
+
+  it('says in Struktura whether the board has a grain', () => {
+    const plain = { name: 'boczek', material: 'W960_ST7_18_EG_PLYTA', thickness: 18, length: 2340, width: 200, quantity: 2,
+      edges: { left: { label: 'W960_ST7_2308_EG', thickness: null } } };
+    const row = (grainLock?: Record<string, boolean>) =>
+      exportParts([plain], 'centermebel', { grainLock }).text.split('\r\n')[1];
+    expect(row({ W960_ST7_18_EG_PLYTA: false })).toBe('W960_ST7_18_EG_PLYTA;2340;200;2;boczek;W960_ST7_2308_EG;;;;0;;;0;;0;;;;;;;;;;;;;');
+    expect(row({ W960_ST7_18_EG_PLYTA: true })!.split(';')[9]).toBe('1');
+    expect(row()!.split(';')[9]).toBe('1');
   });
 
   it('writes parts that are alike as one Center-Mebel row', () => {

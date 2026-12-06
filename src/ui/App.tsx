@@ -463,6 +463,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
           <PartSelection
             locale={locale}
             defaultEdgeLabel={settings.defaultEdgeLabel ?? undefined}
+            grainLock={session.grainLock}
             parts={session.parts}
             sources={session.sources}
             excluded={session.excluded}

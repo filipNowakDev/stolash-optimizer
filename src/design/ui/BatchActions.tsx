@@ -43,6 +43,7 @@ export function BatchActions({ locale, batches, onMakeCutLists }: Props) {
         locale={locale}
         parts={broken.length > 0 ? [] : parts}
         sources={batches.map((b) => ({ id: b.id, name: b.name }))}
+        grainLock={Object.assign({}, ...batches.map((b) => b.grainLock))}
       />
     </div>
   );
