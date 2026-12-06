@@ -491,6 +491,7 @@ export const pl: Record<MessageId, string> = {
   'export.format.pro100': 'PRO100 lista formatek (CSV)',
   'export.format.pro100txt': 'PRO100 lista formatek (TXT)',
   'export.format.tektonis': 'Tektonis (CSV)',
+  'export.format.centermebel': 'Center-Mebel (CSV)',
   'export.format.csv': 'Arkusz (CSV z nagłówkami)',
   'export.parts': 'Eksportuj listę formatek',
   'hw.item.frontPiece': 'Front wewnętrzny',

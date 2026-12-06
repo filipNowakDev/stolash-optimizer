@@ -1,7 +1,7 @@
 // The part list written out for other programs (PRD additions). Pure.
 import type { Edge, Part } from './types';
 
-export const PART_FORMATS = ['pro100', 'pro100txt', 'tektonis', 'csv'] as const;
+export const PART_FORMATS = ['pro100', 'pro100txt', 'tektonis', 'csv', 'centermebel'] as const;
 export type PartFormat = (typeof PART_FORMATS)[number];
 
 export interface PartFile {
@@ -62,10 +62,29 @@ const CSV_HEADER = {
 
 const EDGES: Edge[] = ['left', 'right', 'top', 'bottom'];
 
+// Center-Mebel cutting list: board symbol, length, width, quantity, description,
+// the edge symbols (left, right, top, bottom), then columns we leave empty.
+const CENTERMEBEL_HEADER = [
+  'Symbol arkusza', 'Dlugosc', 'Szerokosc', 'Ilosc', 'Opis',
+  'Okleina bok lewy', 'Okleina bok prawy', 'Okleina bok gorny', 'Okleina bok dolny',
+  'Struktura', 'Kod kreskowy 1', 'Kod kreskowy 2', 'Pogrubianie', 'Rodzaj oklejania',
+  'Kolejnosc oklejania', 'Cecha', 'Info1', 'Info2', 'Info3', 'Info4', 'Info5',
+  'Kolor', 'Typ powierzchni', 'Obrobka', 'Parametr1', 'Parametr2', 'Uchwyt', 'Opcje',
+];
+
 export function exportParts(
   parts: Part[],
   format: PartFormat,
-  { locale = 'pl', source }: { locale?: 'pl' | 'en'; source?: (id: string) => string } = {},
+  {
+    locale = 'pl',
+    source,
+    defaultEdgeLabel,
+  }: {
+    locale?: 'pl' | 'en';
+    source?: (id: string) => string;
+    /** The symbol of an edge band that has no name of its own. */
+    defaultEdgeLabel?: string;
+  } = {},
 ): PartFile {
   const from = (part: Part) => (part.source && source ? source(part.source) : '');
 
@@ -75,6 +94,35 @@ export function exportParts(
       encoding: 'windows-1250',
       text: lines(
         parts.map((p) => formatek(p).map(quoted)),
+        ';',
+      ),
+    };
+  if (format === 'centermebel')
+    return {
+      name: 'center-mebel.csv',
+      encoding: 'windows-1250',
+      text: lines(
+        [
+          CENTERMEBEL_HEADER,
+          ...parts.map((p) => {
+            // Symbols have no spaces or semicolons to break the row.
+            const row = Array<string>(CENTERMEBEL_HEADER.length).fill('');
+            row[0] = p.material;
+            row[1] = number(p.length);
+            row[2] = number(p.width);
+            row[3] = String(p.quantity);
+            row[4] = p.name;
+            EDGES.forEach((e, i) => {
+              const band = p.edges[e];
+              // A band with no name takes the default; a symbol is needed to band at all.
+              if (band) row[5 + i] = band.label ?? defaultEdgeLabel ?? 'OKLEINA';
+            });
+            row[9] = '1'; // Struktura
+            row[12] = '0'; // Pogrubianie
+            row[14] = '0'; // Kolejnosc oklejania
+            return row.map(field);
+          }),
+        ],
         ';',
       ),
     };

@@ -462,6 +462,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
         session ? (
           <PartSelection
             locale={locale}
+            defaultEdgeLabel={settings.defaultEdgeLabel ?? undefined}
             parts={session.parts}
             sources={session.sources}
             excluded={session.excluded}

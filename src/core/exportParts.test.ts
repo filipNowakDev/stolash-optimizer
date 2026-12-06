@@ -28,7 +28,8 @@ describe('the exported part list', () => {
     expect(Buffer.from(toWindows1250(file.text)).equals(sample)).toBe(true);
   });
 
-  it.each(PART_FORMATS)('is read again as it was, from %s', (format) => {
+  // Center-Mebel is written only, not read back.
+  it.each(PART_FORMATS.filter((f) => f !== 'centermebel'))('is read again as it was, from %s', (format) => {
     const result = read(bytes(exportParts(parts, format)));
     expect(result.skipped).toEqual([]);
     expect(result.parts.map((p) => [p.length, p.width, p.thickness, p.quantity, p.material])).toEqual(
@@ -36,6 +37,18 @@ describe('the exported part list', () => {
     );
     expect(result.parts.map((p) => Object.keys(p.edges))).toEqual(parts.map((p) => Object.keys(p.edges)));
     expect(result.parts[0]!.name).toContain('Bok – łóżko');
+  });
+
+  it('writes the Center-Mebel list', () => {
+    const file = exportParts(
+      [{ name: 'boczek', material: 'FD10_TARANTA_18_CL', thickness: 18, length: 2340, width: 200, quantity: 2,
+         edges: { left: { label: 'FD10_TARANTA_231_CL', thickness: null } } }],
+      'centermebel',
+    );
+    const [header, row] = file.text.split('\r\n');
+    expect(header).toBe('Symbol arkusza;Dlugosc;Szerokosc;Ilosc;Opis;Okleina bok lewy;Okleina bok prawy;Okleina bok gorny;Okleina bok dolny;Struktura;Kod kreskowy 1;Kod kreskowy 2;Pogrubianie;Rodzaj oklejania;Kolejnosc oklejania;Cecha;Info1;Info2;Info3;Info4;Info5;Kolor;Typ powierzchni;Obrobka;Parametr1;Parametr2;Uchwyt;Opcje');
+    expect(row).toBe('FD10_TARANTA_18_CL;2340;200;2;boczek;FD10_TARANTA_231_CL;;;;1;;;0;;0;;;;;;;;;;;;;');
+    expect(file.encoding).toBe('windows-1250');
   });
 
   it('is recognised for what it is', () => {

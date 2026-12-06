@@ -10,13 +10,15 @@ interface Props {
   /** The elements to write: those included. */
   parts: Part[];
   sources: { id: string; name: string }[];
+  /** The symbol of an edge band without a name of its own, for formats that need one. */
+  defaultEdgeLabel?: string;
 }
 
-export function ExportParts({ locale, parts, sources }: Props) {
+export function ExportParts({ locale, parts, sources, defaultEdgeLabel }: Props) {
   const [format, setFormat] = useState<PartFormat>('pro100');
   const run = () => {
     const names = new Map(sources.map((s) => [s.id, s.name]));
-    const file = exportParts(parts, format, { locale, source: (id) => names.get(id) ?? '' });
+    const file = exportParts(parts, format, { locale, defaultEdgeLabel, source: (id) => names.get(id) ?? '' });
     download(
       new Blob([file.encoding === 'windows-1250' ? toWindows1250(file.text) : file.text], {
         type: `text/csv;charset=${file.encoding}`,

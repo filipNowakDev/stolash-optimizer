@@ -13,6 +13,7 @@ interface Props {
   onChange: (excluded: number[]) => void;
   onMaterial: (index: number, material: string) => void;
   sources: { id: string; name: string }[];
+  defaultEdgeLabel?: string;
 }
 
 const COLUMNS: MessageId[] = [
@@ -20,7 +21,7 @@ const COLUMNS: MessageId[] = [
   'column.thickness', 'column.quantity', 'column.edges',
 ];
 
-export function PartSelection({ locale, parts, sources, excluded, onChange, onMaterial }: Props) {
+export function PartSelection({ locale, parts, sources, excluded, onChange, onMaterial, defaultEdgeLabel }: Props) {
   const several = sources.length > 1;
   const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const out = new Set(excluded);
@@ -40,7 +41,12 @@ export function PartSelection({ locale, parts, sources, excluded, onChange, onMa
           {t(locale, 'parts.title', { n: parts.length - out.size, total: parts.length })}
         </span>
         <span className="ml-auto">
-          <ExportParts locale={locale} parts={parts.filter((_, i) => !out.has(i))} sources={sources} />
+          <ExportParts
+            locale={locale}
+            parts={parts.filter((_, i) => !out.has(i))}
+            sources={sources}
+            defaultEdgeLabel={defaultEdgeLabel}
+          />
         </span>
       </div>
       <p className="muted">{t(locale, 'parts.materialHint')}</p>

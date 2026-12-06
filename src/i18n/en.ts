@@ -489,6 +489,7 @@ export const en = {
   'export.format.pro100': 'PRO100 part list (CSV)',
   'export.format.pro100txt': 'PRO100 part list (TXT)',
   'export.format.tektonis': 'Tektonis (CSV)',
+  'export.format.centermebel': 'Center-Mebel (CSV)',
   'export.format.csv': 'Spreadsheet (CSV with headers)',
   'export.parts': 'Export parts list',
   'hw.item.frontPiece': 'Inner front piece',
