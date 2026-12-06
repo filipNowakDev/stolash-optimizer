@@ -74,7 +74,7 @@ export interface CustomBoard {
   /** The id of the drawer type that made it. */
   drawerType?: string;
   /** Which bought piece this is, when it is cut to length: see innerFront.ts. */
-  item?: 'frontPiece' | 'frontPieceGroove' | 'gallery' | 'glass' | 'boxcap';
+  item?: 'frontPiece' | 'frontPieceGroove' | 'gallery' | 'glass' | 'boxcap' | 'ubFront' | 'ubRail';
 }
 
 /** The size of a box, its board thicknesses and the gaps its fillings leave. */

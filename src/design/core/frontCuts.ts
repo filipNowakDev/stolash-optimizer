@@ -2,12 +2,16 @@
 // which cut comes out of which length. Pure.
 //
 // Stock lengths and article numbers from the Blum catalogue, MERIVOBOX internal
-// pull-outs (publications.blum.com/2024/catalogue/pl/258, 262, 270, 272).
+// pull-outs (publications.blum.com/2024/catalogue/pl/258, 262, 270, 272), and from
+// the REJS ULTRABOX leaflet.
 
 export const FRONT_STOCK = {
   frontPiece: { article: 'ZV4.1042M', length: 1042 },
   frontPieceGroove: { article: 'ZV4.1042NN', length: 1042 },
   gallery: { article: 'ZR4.1059U', length: 1059 },
+  // REJS ULTRABOX internal drawers, leaflet page 3: front 3 and rail 4, L = 1200.
+  ubFront: { article: 'TH03.1181.01', length: 1200 },
+  ubRail: { article: 'TH03.1186.01', length: 1200 },
 } as const;
 export type CutItem = keyof typeof FRONT_STOCK;
 

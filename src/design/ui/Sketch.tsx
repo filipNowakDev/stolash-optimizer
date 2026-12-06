@@ -18,6 +18,7 @@ import {
   split,
   type Compartment,
 } from '../core/compartments';
+import { DrawerTypeOptions } from './DrawerTypeOptions';
 import { DRAWER_TYPES, drawerType, typeOfDrawer, type InnerFront } from '../core/drawerTypes';
 import {
   addDoorsOver,
@@ -851,11 +852,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                     value={chosenSystem}
                     onChange={(event) => setSystem(event.target.value)}
                   >
-                    {DRAWER_TYPES.map((type) => (
-                      <option key={type.id} value={type.id}>
-                        {type.name ?? t(locale, 'fill.system.board')}
-                      </option>
-                    ))}
+                    <DrawerTypeOptions locale={locale} types={DRAWER_TYPES} />
                   </select>
                   <select
                     aria-label={t(locale, 'fill.placement')}
@@ -935,7 +932,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                   {chosenPlacement === 'inner' && chosenType.innerFronts.length === 0 && (
                     <span className="muted basis-full">
                       {chosenType.internal
-                        ? chosenType.name && t(locale, 'fill.note.noChoice')
+                        ? chosenType.name && t(locale, chosenType.innerNote ?? 'fill.note.noChoice')
                         : t(locale, 'fill.note.noInternal')}
                     </span>
                   )}

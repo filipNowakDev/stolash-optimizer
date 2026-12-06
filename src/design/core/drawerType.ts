@@ -13,6 +13,8 @@ export interface DrawerBuild {
   length: number;
   /** Whether it sits behind a door, without a board front of its own. */
   internal: boolean;
+  /** The clear width of the compartment it stands in, mm. */
+  opening: number;
   /** Height of the lowest point of the drawer, mm. */
   under: number;
   /** The height `room` allowed, the same for every drawer of one filling. */
@@ -43,6 +45,12 @@ export interface DrawerType {
   lengths: number[];
   /** Depth needed behind the nominal length. */
   behind: number;
+  /** More of it needed when the drawer is behind a door; none unsaid. */
+  innerBehind?: number;
+  /** The maker, to group the choices by; null for the board box. */
+  maker: string | null;
+  /** What to say about its internal front when there is nothing to choose. */
+  innerNote?: 'fill.note.noChoice' | 'fill.note.ultrabox';
   /** From the floor of its space up to the lowest board of the drawer, mm. */
   below: number;
   /** The width left for the narrowest board in a compartment this wide. */
@@ -58,6 +66,8 @@ export interface DrawerType {
     under: number,
     params: CustomParams,
     internal: boolean,
+    /** The width of the compartment and the runner length, for types that need them. */
+    fit?: { opening: number; length: number },
   ) => number;
   /** The least `room` that will do. */
   minRoom: number;
