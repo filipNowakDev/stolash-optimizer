@@ -669,7 +669,7 @@ export const en = {
   'drawings.grid': 'Holes on the 32 mm grid (multi-spindle drill)',
   'drawings.print': 'Print',
   'drawings.close': 'Close (Esc)',
-  'drawings.warning': 'Hole positions follow common practice and the Blum catalogue. Check them against your workshop and fittings before drilling. Print on A4 portrait.',
+  'drawings.warning': 'Hole positions follow common practice, the Blum catalogue (hinges, MERIVOBOX) and the REJS leaflet (ULTRABOX runners and fronts). Check them against your workshop and fittings before drilling. Print on A4 portrait.',
   'drawings.assembly': 'Assembly: carcass',
   'drawings.assemblyFronts': 'Assembly: with fronts',
   'drawings.carcass': 'Fronts and drawers left out. Numbers refer to the element list. Dashed: shelves on pins.',
