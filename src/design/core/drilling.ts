@@ -457,7 +457,26 @@ function drawers(boards: Board[], found: Drilling) {
             kind: 'runner',
           });
     }
-    // Only MERIVOBOX has its front, back and base holes worked out.
+    if (ultra) {
+      // The board front of an outer drawer; inner ones have the bought metal front.
+      const panel = own.find((b) => b.role === 'drawerFront');
+      const { first, steps, d, depth, fromSide } = ULTRABOX.front;
+      if (panel) {
+        const rows: number[] = [first[ultra.sync ? 'sync' : 'plain']];
+        for (const step of steps[ultra.height]) rows.push(rows.at(-1)! + step);
+        for (const x of [left + fromSide, right - fromSide])
+          for (const up of rows)
+            found.holes.push({
+              board: panel.id,
+              face: '-z',
+              at: point({ x, y: low(panel, 'y') + up, z: low(panel, 'z') }),
+              d,
+              depth,
+              kind: 'frontFix',
+            });
+      }
+    }
+    // Only MERIVOBOX has its back and base holes worked out.
     if (!merivo) continue;
 
     const height = merivo[1] as 'N' | 'M' | 'K' | 'E';

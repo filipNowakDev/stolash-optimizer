@@ -129,6 +129,20 @@ describe('ULTRABOX', () => {
     expect(back).toEqual([37, 37 + (nl >= 450 ? 256 : 224)]);
   });
 
+  it.each([[86, 2], [118, 3], [167, 4], [199, 4]])('H=%i: front holes, %i a side, 15.5 from the cabinet', (h, rows) => {
+    const boards = boardsOf(fill(`ultrabox-${h}`, 1, false));
+    const panel = boards.find((b) => b.role === 'drawerFront')!;
+    const holes = drill(boards, 600, 'confirmat' as never).holes.filter((x) => x.kind === 'frontFix');
+    expect(holes).toHaveLength(rows * 2);
+    const left = holes.filter((x) => x.at.x < 300);
+    near(left[0]!.at.x, 18 + 15.5);
+    const ups = left.map((x) => Math.round((x.at.y - panel.position.y) * 10) / 10).sort((a, b) => a - b);
+    expect(ups[0]).toBe(47.5);
+    expect(ups.slice(1).map((u, i) => u - ups[i]!)).toEqual(
+      { 86: [32], 118: [32, 32], 167: [32, 64, 32], 199: [32, 64, 32] }[h as 86],
+    );
+  });
+
   it('a drawer behind a door is drilled 9 deeper', () => {
     const boards = boardsOf(fill('ultrabox-118', 1, true));
     const holes = drill(boards, 600, 'confirmat' as never).holes.filter((h) => h.kind === 'runner');

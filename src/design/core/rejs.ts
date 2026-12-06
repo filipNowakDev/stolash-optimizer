@@ -5,10 +5,10 @@
 //
 // H is the height of the back wall, which names the drawer. What the leaflet does
 // not give is drawn as an assumption, and said so where it is used:
-//  - the thickness of the base and back (16, as every other chipboard drawer here),
+//  - the thickness of the base and back (16, confirmed by the workshop),
 //  - the thickness of a metal side and the height of the universal metal front
 //    (the drawing is simplified; the length to cut, which is what is bought, is exact),
-//  - where the front fixing holes sit across the front (only their heights are given).
+//  - the diameter and depth of the front fixing holes.
 
 export type UltraboxHeight = 86 | 118 | 167 | 199;
 
@@ -76,9 +76,14 @@ export const ULTRABOX = {
   /**
    * Heights of the front fixing holes from the lower edge of the front: J, then
    * 32, then K and L as the height has them (J is 47.5 or, with the synchronizer,
-   * 64.5). Not drilled: the leaflet does not say where they sit across the front.
+   * 64.5). Across the front: 15.5 from the inside face of the cabinet side
+   * (leaflet drawings, confirmed by the workshop). Their diameter and depth are
+   * not in the leaflet: 5 x 12 is assumed.
    */
   front: {
+    d: 5,
+    depth: 12,
+    fromSide: 15.5,
     first: { plain: 47.5, sync: 64.5 },
     steps: { 86: [32], 118: [32, 32], 167: [32, 64, 32], 199: [32, 64, 32] },
   },
