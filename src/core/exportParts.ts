@@ -82,6 +82,7 @@ function grouped(parts: Part[], fallback?: string): Part[] {
   for (const part of parts) {
     const key = JSON.stringify([
       part.material,
+      part.thickness,
       part.length,
       part.width,
       part.name,
@@ -131,7 +132,8 @@ export function exportParts(
           ...grouped(parts, defaultEdgeLabel).map((p) => {
             // Symbols have no spaces or semicolons to break the row.
             const row = Array<string>(CENTERMEBEL_HEADER.length).fill('');
-            row[0] = p.material;
+            // The thickness first, so that boards of one decor in two thicknesses differ.
+            row[0] = p.thickness === null ? p.material : `${number(p.thickness)} mm ${p.material}`;
             row[1] = number(p.length);
             row[2] = number(p.width);
             row[3] = String(p.quantity);
