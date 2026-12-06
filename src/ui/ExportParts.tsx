@@ -1,6 +1,7 @@
 // Writes the listed elements to a file, for PRO100 unless asked otherwise.
 import { useState } from 'react';
 import { exportParts, PART_FORMATS, toWindows1250, type PartFormat } from '../core/exportParts';
+import { KINDS } from '../design/core/finish';
 import type { Part } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { download } from './export';
@@ -20,7 +21,7 @@ export function ExportParts({ locale, parts, sources, defaultEdgeLabel, grainLoc
   const [format, setFormat] = useState<PartFormat>('pro100');
   const run = () => {
     const names = new Map(sources.map((s) => [s.id, s.name]));
-    const file = exportParts(parts, format, { locale, defaultEdgeLabel, grainLock, source: (id) => names.get(id) ?? '' });
+    const file = exportParts(parts, format, { locale, defaultEdgeLabel, grainLock, boardKinds: KINDS.map((kind) => t(locale, `finish.kind.${kind}`)), source: (id) => names.get(id) ?? '' });
     download(
       new Blob([file.encoding === 'windows-1250' ? toWindows1250(file.text) : file.text], {
         type: `text/csv;charset=${file.encoding}`,

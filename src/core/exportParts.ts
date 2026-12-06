@@ -76,6 +76,21 @@ const CENTERMEBEL_HEADER = [
 const edgeSymbol = (label: string | null, fallback: string | undefined, material: string) =>
   label ?? fallback ?? material;
 
+/**
+ * "Thickness - colour - kind of board", as the sheet is called in Center-Mebel. A
+ * material is its kind and then its decor ("Płyta wiórowa laminowana Dąb"); one
+ * that starts with no known kind is taken whole for the colour.
+ */
+export function sheetName(part: Part, kinds: string[]): string {
+  const kind = [...kinds]
+    .sort((a, b) => b.length - a.length)
+    .find((k) => k && part.material.toLowerCase().startsWith(`${k.toLowerCase()} `));
+  const colour = kind ? part.material.slice(kind.length).trim() : part.material.trim();
+  return [part.thickness === null ? '' : `${number(part.thickness)} mm`, colour, kind ?? '']
+    .filter(Boolean)
+    .join(' - ');
+}
+
 /** Parts alike in everything that is written are one row, their quantities added. */
 function grouped(parts: Part[], fallback?: string): Part[] {
   const rows = new Map<string, Part>();
@@ -102,6 +117,7 @@ export function exportParts(
     source,
     defaultEdgeLabel,
     grainLock,
+    boardKinds = [],
   }: {
     locale?: 'pl' | 'en';
     source?: (id: string) => string;
@@ -109,6 +125,8 @@ export function exportParts(
     defaultEdgeLabel?: string;
     /** Whether a material has a grain to keep, by name; unknown ones have. */
     grainLock?: Record<string, boolean>;
+    /** The names of kinds of board a material may start with, such as "MDF". */
+    boardKinds?: string[];
   } = {},
 ): PartFile {
   const from = (part: Part) => (part.source && source ? source(part.source) : '');
@@ -132,8 +150,7 @@ export function exportParts(
           ...grouped(parts, defaultEdgeLabel).map((p) => {
             // Symbols have no spaces or semicolons to break the row.
             const row = Array<string>(CENTERMEBEL_HEADER.length).fill('');
-            // The thickness first, so that boards of one decor in two thicknesses differ.
-            row[0] = p.thickness === null ? p.material : `${number(p.thickness)} mm ${p.material}`;
+            row[0] = sheetName(p, boardKinds);
             row[1] = number(p.length);
             row[2] = number(p.width);
             row[3] = String(p.quantity);
