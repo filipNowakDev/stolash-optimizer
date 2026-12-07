@@ -363,7 +363,7 @@ function TableTab({
   grainLock?: Record<string, boolean>;
 }) {
   const [copy, setCopy] = useState<'copy' | 'copied' | 'copyFailed'>('copy');
-  const [plain, setPlain] = useState(false);
+  const [plain, setPlain] = useState(true);
   const table = buildTable(id, result, settings, locale);
 
   return (
