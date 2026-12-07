@@ -3,13 +3,15 @@ import { boardTypes, orderedOnly } from '../core/boardTypes';
 import { cutBreakdown } from '../core/boards';
 import type { Result } from '../core/job';
 import type { SkippedRow } from '../core/parse';
+import { stripParts } from '../core/exportParts';
 import { canDouble } from '../core/order';
 import type { Settings, Strip } from '../core/types';
 import { t, type Locale } from '../i18n';
 import { BoardView } from './BoardView';
 import { DataTable } from './DataTable';
+import { ExportParts } from './ExportParts';
 import { downloadCsv, downloadXlsx, toTsv } from './export';
-import { formatNumber, materialName } from './format';
+import { defaultEdgeLabel, formatNumber, materialName } from './format';
 import { OrderReport, reportSections, typeName } from './OrderReport';
 import { PriceEstimate } from './PriceEstimate';
 import { PrintPanel, PrintSheet, PRINT_SECTIONS, type PrintSection } from './Print';
@@ -34,9 +36,11 @@ interface Props {
   skipped: SkippedRow[];
   doubled: Record<string, boolean>;
   onDoubledChange: (doubled: Record<string, boolean>) => void;
+  /** Which materials have a grain, for the strip list export. */
+  grainLock?: Record<string, boolean>;
 }
 
-export function Results({ locale, settings, priceSettings, result, selfCut, onSelfCutChange: setSelfCut, skipped, doubled, onDoubledChange }: Props) {
+export function Results({ locale, settings, priceSettings, result, selfCut, onSelfCutChange: setSelfCut, skipped, doubled, onDoubledChange, grainLock }: Props) {
   const [tab, setTab] = useState<Tab>('order');
   const [printed, setPrinted] = useState<PrintSection[]>([...PRINT_SECTIONS]);
   const [mono, setMono] = useState(false);
@@ -323,7 +327,7 @@ export function Results({ locale, settings, priceSettings, result, selfCut, onSe
               ) : id === 'wholesaler' ? (
                 wholesaler()
               ) : (
-                <TableTab key={id} id={id} locale={locale} settings={settings} result={ordered} />
+                <TableTab key={id} id={id} locale={locale} settings={settings} result={ordered} grainLock={grainLock} />
               ),
           }))}
         />
@@ -350,13 +354,16 @@ function TableTab({
   locale,
   settings,
   result,
+  grainLock,
 }: {
   id: TableId;
   locale: Locale;
   settings: Settings;
   result: Result;
+  grainLock?: Record<string, boolean>;
 }) {
   const [copy, setCopy] = useState<'copy' | 'copied' | 'copyFailed'>('copy');
+  const [plain, setPlain] = useState(false);
   const table = buildTable(id, result, settings, locale);
 
   return (
@@ -380,6 +387,22 @@ function TableTab({
         <button type="button" className="btn" onClick={() => void downloadXlsx(table)}>
           {t(locale, 'action.xlsx')}
         </button>
+        {id === 'order' && (
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={plain} onChange={(event) => setPlain(event.target.checked)} />
+            {t(locale, 'export.plainStrips')}
+          </label>
+        )}
+        {id === 'order' && (
+          <ExportParts
+            locale={locale}
+            parts={stripParts(result.rows, t(locale, 'export.stripName'), plain)}
+            sources={[]}
+            defaultEdgeLabel={defaultEdgeLabel(locale, settings)}
+            grainLock={grainLock}
+            label={t(locale, 'export.strips')}
+          />
+        )}
       </div>
       <div className="w-full overflow-x-auto">
         <DataTable locale={locale} table={table} />

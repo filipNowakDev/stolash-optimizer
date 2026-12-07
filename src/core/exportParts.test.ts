@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { exportParts, PART_FORMATS, toWindows1250 } from './exportParts';
+import { exportParts, PART_FORMATS, stripParts, toWindows1250 } from './exportParts';
 import { decodeFile, parseRows, proposeMap, readTable } from './parse';
 import type { Part } from './types';
 
@@ -92,5 +92,32 @@ describe('the exported part list', () => {
   it('is recognised for what it is', () => {
     expect(read(bytes(exportParts(parts, 'pro100'))).proposal.formatek).toBe(true);
     expect(read(bytes(exportParts(parts, 'tektonis'))).proposal.tektonis).toBe(true);
+  });
+});
+
+describe('strips as a part list', () => {
+  const row = { quantity: 3, length: 2800, width: 64, thickness: 18, material: 'Dąb', flags: [] };
+  it('keeps the banded strips only, the first band on the left', () => {
+    const list = stripParts(
+      [
+        { ...row, edgeL1: 'ABS 1', edgeL2: undefined },
+        { ...row, edgeL1: null, edgeL2: 'ABS 2' },
+        { ...row, edgeL1: undefined, edgeL2: undefined },
+      ],
+      'Pas',
+    );
+    expect(list.map((p) => Object.keys(p.edges))).toEqual([['left'], ['left', 'right']]);
+    const file = exportParts(list, 'centermebel', { defaultEdgeLabel: 'ABS 0,8' });
+    expect(file.text.split('\r\n')[1]).toContain('18 mm Dąb;2800;64;3;Pas;ABS 1;;');
+    expect(file.text.split('\r\n')[2]).toContain(';ABS 0,8;ABS 2;');
+  });
+
+  it('lists the plain strips too when asked', () => {
+    const plain = { ...row, edgeL1: undefined, edgeL2: undefined };
+    expect(stripParts([plain], 'Pas')).toEqual([]);
+    const [part] = stripParts([plain], 'Pas', true);
+    expect(part!.edges).toEqual({});
+    const line = exportParts([part!], 'centermebel').text.split('\r\n')[1]!;
+    expect(line).toContain('18 mm Dąb;2800;64;3;Pas;;;;;');
   });
 });
