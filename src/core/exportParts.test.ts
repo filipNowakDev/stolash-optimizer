@@ -111,4 +111,13 @@ describe('strips as a part list', () => {
     expect(file.text.split('\r\n')[1]).toContain('18 mm Dąb;2800;64;3;Pas;ABS 1;;');
     expect(file.text.split('\r\n')[2]).toContain(';ABS 0,8;ABS 2;');
   });
+
+  it('lists the plain strips too when asked', () => {
+    const plain = { ...row, edgeL1: undefined, edgeL2: undefined };
+    expect(stripParts([plain], 'Pas')).toEqual([]);
+    const [part] = stripParts([plain], 'Pas', true);
+    expect(part!.edges).toEqual({});
+    const line = exportParts([part!], 'centermebel').text.split('\r\n')[1]!;
+    expect(line).toContain('18 mm Dąb;2800;64;3;Pas;;;;;');
+  });
 });

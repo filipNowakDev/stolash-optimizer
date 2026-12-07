@@ -12,13 +12,14 @@ export interface PartFile {
 }
 
 /**
- * Banded strips as a part list, to order from a shop that bands to size.
+ * Strips as a part list, to order from a shop that bands to size: the banded
+ * ones, and the plain ones too when asked (drawer sides, say).
  * The long edges are left and right; the first band goes on the left.
  */
-export function stripParts(rows: OrderRow[], name: string): Part[] {
+export function stripParts(rows: OrderRow[], name: string, unbanded = false): Part[] {
   const band = (label: OrderRow['edgeL1']) => ({ label: label ?? null, thickness: null });
   return rows
-    .filter((row) => row.edgeL1 !== undefined)
+    .filter((row) => unbanded || row.edgeL1 !== undefined)
     .map((row) => ({
       name,
       material: row.material,
@@ -27,7 +28,7 @@ export function stripParts(rows: OrderRow[], name: string): Part[] {
       width: row.width,
       quantity: row.quantity,
       edges: {
-        left: band(row.edgeL1),
+        ...(row.edgeL1 !== undefined && { left: band(row.edgeL1) }),
         ...(row.edgeL2 !== undefined && { right: band(row.edgeL2) }),
       },
     }));

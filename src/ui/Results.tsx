@@ -363,6 +363,7 @@ function TableTab({
   grainLock?: Record<string, boolean>;
 }) {
   const [copy, setCopy] = useState<'copy' | 'copied' | 'copyFailed'>('copy');
+  const [plain, setPlain] = useState(false);
   const table = buildTable(id, result, settings, locale);
 
   return (
@@ -387,9 +388,15 @@ function TableTab({
           {t(locale, 'action.xlsx')}
         </button>
         {id === 'order' && (
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={plain} onChange={(event) => setPlain(event.target.checked)} />
+            {t(locale, 'export.plainStrips')}
+          </label>
+        )}
+        {id === 'order' && (
           <ExportParts
             locale={locale}
-            parts={stripParts(result.rows, t(locale, 'export.stripName'))}
+            parts={stripParts(result.rows, t(locale, 'export.stripName'), plain)}
             sources={[]}
             defaultEdgeLabel={defaultEdgeLabel(locale, settings)}
             grainLock={grainLock}

@@ -494,6 +494,7 @@ export const en = {
   'export.parts': 'Export parts list',
   'export.strips': 'Export strips as a part list',
   'export.stripName': 'Strip',
+  'export.plainStrips': 'Include unbanded strips',
   'hw.item.frontPiece': 'Inner front piece',
   'hw.item.frontPieceGroove': 'Inner front piece with groove',
   'hw.item.gallery': 'Cross rail',

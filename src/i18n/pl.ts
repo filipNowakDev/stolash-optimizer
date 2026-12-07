@@ -496,6 +496,7 @@ export const pl: Record<MessageId, string> = {
   'export.parts': 'Eksportuj listę formatek',
   'export.strips': 'Eksportuj pasy jako formatki',
   'export.stripName': 'Pas',
+  'export.plainStrips': 'Z pasami bez okleiny',
   'hw.item.frontPiece': 'Front wewnętrzny',
   'hw.item.frontPieceGroove': 'Front wewnętrzny z rowkiem',
   'hw.item.gallery': 'Reling poprzeczny',
