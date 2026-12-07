@@ -492,6 +492,8 @@ export const en = {
   'export.format.centermebel': 'Center-Mebel (CSV)',
   'export.format.csv': 'Spreadsheet (CSV with headers)',
   'export.parts': 'Export parts list',
+  'export.strips': 'Export strips as a part list',
+  'export.stripName': 'Strip',
   'hw.item.frontPiece': 'Inner front piece',
   'hw.item.frontPieceGroove': 'Inner front piece with groove',
   'hw.item.gallery': 'Cross rail',

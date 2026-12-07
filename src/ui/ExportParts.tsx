@@ -14,9 +14,11 @@ interface Props {
   defaultEdgeLabel?: string;
   /** Which materials have a grain, for formats that say so. */
   grainLock?: Record<string, boolean>;
+  /** The button's text, when not the usual. */
+  label?: string;
 }
 
-export function ExportParts({ locale, parts, sources, defaultEdgeLabel, grainLock }: Props) {
+export function ExportParts({ locale, parts, sources, defaultEdgeLabel, grainLock, label }: Props) {
   const [format, setFormat] = useState<PartFormat>('pro100');
   const run = () => {
     const names = new Map(sources.map((s) => [s.id, s.name]));
@@ -44,7 +46,7 @@ export function ExportParts({ locale, parts, sources, defaultEdgeLabel, grainLoc
         ))}
       </select>
       <button type="button" className="btn" disabled={parts.length === 0} onClick={run}>
-        {t(locale, 'export.parts')}
+        {label ?? t(locale, 'export.parts')}
       </button>
     </span>
   );

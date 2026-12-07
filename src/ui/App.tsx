@@ -787,6 +787,7 @@ export function App({ store, library: given, cloud, shared = false }: Props) {
                 selfCut={selfCut}
                 onSelfCutChange={setSelfCut}
                 skipped={skipped}
+                grainLock={generated.grainLock}
                 doubled={session.doubledGroups}
                 onDoubledChange={(doubledGroups) =>
                   calculate(() => changeSession((before) => before && { ...before, doubledGroups }))

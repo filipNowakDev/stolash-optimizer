@@ -1,4 +1,5 @@
 // The part list written out for other programs (PRD additions). Pure.
+import type { OrderRow } from './order';
 import type { Edge, Part } from './types';
 
 export const PART_FORMATS = ['pro100', 'pro100txt', 'tektonis', 'csv', 'centermebel'] as const;
@@ -8,6 +9,28 @@ export interface PartFile {
   name: string;
   text: string;
   encoding: 'windows-1250' | 'utf-8';
+}
+
+/**
+ * Banded strips as a part list, to order from a shop that bands to size.
+ * The long edges are left and right; the first band goes on the left.
+ */
+export function stripParts(rows: OrderRow[], name: string): Part[] {
+  const band = (label: OrderRow['edgeL1']) => ({ label: label ?? null, thickness: null });
+  return rows
+    .filter((row) => row.edgeL1 !== undefined)
+    .map((row) => ({
+      name,
+      material: row.material,
+      thickness: row.thickness,
+      length: row.length,
+      width: row.width,
+      quantity: row.quantity,
+      edges: {
+        left: band(row.edgeL1),
+        ...(row.edgeL2 !== undefined && { right: band(row.edgeL2) }),
+      },
+    }));
 }
 
 /** A comma for decimals, as the programs reading these files write them in Polish. */

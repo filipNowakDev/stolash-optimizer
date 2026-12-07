@@ -494,6 +494,8 @@ export const pl: Record<MessageId, string> = {
   'export.format.centermebel': 'Center-Mebel (CSV)',
   'export.format.csv': 'Arkusz (CSV z nagłówkami)',
   'export.parts': 'Eksportuj listę formatek',
+  'export.strips': 'Eksportuj pasy jako formatki',
+  'export.stripName': 'Pas',
   'hw.item.frontPiece': 'Front wewnętrzny',
   'hw.item.frontPieceGroove': 'Front wewnętrzny z rowkiem',
   'hw.item.gallery': 'Reling poprzeczny',
