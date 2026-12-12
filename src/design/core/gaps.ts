@@ -11,6 +11,8 @@ export type GapField = (typeof GAP_FIELDS)[number];
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const FRONTS = ['door', 'drawerFront', 'blind'];
+/** The double top of two bodies: fronts part at the joint between them, a gap across it. */
+const JOINT = new Set(['top-lower', 'bottom-upper', 'shelf-joint']);
 
 /**
  * Whether a front's edge is at the outside of the box (a reveal) or next to
@@ -27,6 +29,7 @@ function kind(
     if (ref.at === (high ? 1 : 0)) return 'reveal';
     return 'half';
   }
+  if (JOINT.has(ref.to)) return 'half';
   // Measured from a blind front: the whole gap lies between them, unless the
   // door closes over its edge.
   if (blind.has(ref.to)) return (high ? ref.offset < 0 : ref.offset > 0) ? 'whole' : 'reveal';

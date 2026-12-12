@@ -493,6 +493,9 @@ export function doorEdge(
   const { board } = field[side];
   const inward = low ? 1 : -1;
   if (!board) return atBox(low ? 0 : 1, inward * params.reveal);
+  // The double top of two bodies is one joint: fronts part at it, half a gap to each side.
+  if (axis === 'y' && ((!low && board.id === 'top-lower') || (low && board.id === 'bottom-upper')))
+    return low ? atFace('bottom-upper', 'min', params.doorGap / 2) : atFace('top-lower', 'max', -params.doorGap / 2);
   return isShared(boards, field, side)
     ? atFace(board.id, low ? 'max' : 'min', -inward * (board.size[axis] / 2 - params.doorGap / 2))
     : atFace(board.id, low ? 'min' : 'max', inward * params.reveal);
