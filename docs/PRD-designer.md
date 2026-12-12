@@ -169,7 +169,7 @@ Sizes are written width × height for backs and doors, height × depth for sides
 
 ### Two bodies (split)
 
-`split` (mm from the floor to the joint, 0 for one body) makes a cabinet of a lower and an upper body in one box: the sides are cut at the joint (`side-left`, `side-left-upper`, …) and the top is doubled (`top-lower` under the joint, `bottom-upper` over it). It works with legs, with sides to the floor and without either, as the joint is measured from the floor. Shelves and doors are made for each body (`shelf-upper-1`, `door-upper-1`); with overlay doors the door gap is across the joint. The back stays in one piece. A blind front cannot be combined with a split.
+`split` (mm from the floor to the joint, 0 for one body) makes a cabinet of a lower and an upper body in one box: the sides are cut at the joint (`side-left`, `side-left-upper`, …) and the top is doubled (`top-lower` under the joint, `bottom-upper` over it). It works with legs, with sides to the floor and without either, as the joint is measured from the floor. Shelves and doors are made for each body (`shelf-upper-1`, `door-upper-1`); with overlay doors the door gap is across the joint. The back is cut at the joint too (`back`, `back-upper`): with an overlay back at the joint, with a grooved or rebated one each piece reaches into the slot of its own body's top or bottom. A blind front cannot be combined with a split.
 
 ### Validation
 

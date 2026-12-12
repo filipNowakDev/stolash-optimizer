@@ -45,6 +45,9 @@ describe('custom boxes', () => {
     for (const change of [
       { split: 400, shelves: 2, doors: 2 },
       { split: 400, doorMount: 'inset' as const },
+      { split: 400, back: 'groove' as const },
+      { split: 400, back: 'rebate' as const },
+      { split: 400, back: 'overlay' as const, backMargin: 4 },
       { split: 500, legs: 100, base: 'legs' as const },
       { split: 500, legs: 100, base: 'sides' as const },
       { split: 400, joint: 'topBottomThrough' as const, topStyle: 'rails' as const },

@@ -376,24 +376,39 @@ function boards(p: CarcassParams): Board[] {
     }
   }
 
+  // The back is cut at the joint of two bodies, each piece with its own body.
+  const pieces = (low: number, high: number, lowerTop: number, upperBottom: number) =>
+    joint === null
+      ? [{ suffix: '', from: low, to: high }]
+      : [
+          { suffix: '', from: low, to: lowerTop },
+          { suffix: '-upper', from: upperBottom, to: high },
+        ];
   if (p.back === 'overlay') {
     const m = p.backMargin;
-    add('back', 'back', [m, m, 0], [W - 2 * m, H - 2 * m, Tb], 'z', 'y', [], 'back');
+    for (const piece of pieces(m, H - m, joint ?? 0, joint ?? 0)) {
+      add(`back${piece.suffix}`, 'back', [m, piece.from, 0], [W - 2 * m, piece.to - piece.from, Tb], 'z', 'y', [], 'back');
+    }
   } else if (grooved || p.back === 'rebate') {
     // Let into the boards round it: in a slot, or flush with their rear edges.
     const into = grooved ? p.grooveDepth : p.rebateWidth;
     const inset = T - into + p.backClearance / 2;
     const extra = 2 * into - p.backClearance;
-    add(
-      'back',
-      'back',
-      [inset, inset, grooved ? p.grooveOffset : 0],
-      [W - 2 * T + extra, H - 2 * T + extra, Tb],
-      'z',
-      'y',
-      [],
-      'back',
-    );
+    const reach = into - p.backClearance / 2;
+    const lowerTop = (joint ?? 0) - T + reach;
+    const upperBottom = (joint ?? 0) + T - reach;
+    for (const piece of pieces(inset, H - T + reach, lowerTop, upperBottom)) {
+      add(
+        `back${piece.suffix}`,
+        'back',
+        [inset, piece.from, grooved ? p.grooveOffset : 0],
+        [W - 2 * T + extra, piece.to - piece.from, Tb],
+        'z',
+        'y',
+        [],
+        'back',
+      );
+    }
   }
 
   if (down) result.push(ownPlinth(p));

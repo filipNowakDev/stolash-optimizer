@@ -117,6 +117,8 @@ describe('split into a lower and an upper body', () => {
     { split: 500, legs: 100, base: 'sides' },
     { split: 400, joint: 'topBottomThrough' },
     { split: 400, topStyle: 'rails' },
+    { split: 400, back: 'groove' },
+    { split: 400, back: 'rebate' },
   ];
 
   it('cuts the sides and doubles the top', () => {
@@ -128,6 +130,20 @@ describe('split into a lower and an upper body', () => {
     expect(get('side-left-upper').position.y).toBe(400);
     expect(get('top-lower').position.y).toBe(382);
     expect(get('bottom-upper').position.y).toBe(400);
+  });
+
+  it('cuts the back at the joint too', () => {
+    for (const back of ['overlay', 'groove', 'rebate'] as const) {
+      const boards = cabinet({ split: 400, back });
+      const lower = boards.find((b) => b.id === 'back')!;
+      const upper = boards.find((b) => b.id === 'back-upper')!;
+      expect(upper.position.y).toBeGreaterThanOrEqual(lower.position.y + lower.size.y - 18);
+      const whole = cabinet({ back });
+      const full = whole.find((b) => b.id === 'back')!;
+      expect(upper.position.y + upper.size.y).toBeCloseTo(full.position.y + full.size.y);
+      expect(lower.position.y).toBeCloseTo(full.position.y);
+    }
+    expect(cabinet({ split: 400, back: 'none' }).some((b) => b.role === 'back')).toBe(false);
   });
 
   it('measures the joint from the floor, over legs too', () => {

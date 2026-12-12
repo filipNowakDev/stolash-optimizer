@@ -489,22 +489,40 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
 
   if (p.back === 'overlay') {
     const inset = span(atBox(0, p.backMargin), atBox(1, -p.backMargin));
-    add('back', 'back', 'z', 'y', [], { x: inset, y: inset, z: at(atBox(0)) }, 'back');
+    const pieces =
+      joint === null
+        ? [{ suffix: '', y: inset }]
+        : [
+            { suffix: '', y: span(atBox(0, p.backMargin), atBox(0, joint)) },
+            { suffix: '-upper', y: span(atBox(0, joint), atBox(1, -p.backMargin)) },
+          ];
+    for (const piece of pieces) {
+      add(`back${piece.suffix}`, 'back', 'z', 'y', [], { x: inset, y: piece.y, z: at(atBox(0)) }, 'back');
+    }
   } else if (p.back === 'groove' || p.back === 'rebate') {
     const into = (p.back === 'groove' ? p.grooveDepth : p.rebateWidth) - p.backClearance / 2;
-    add(
-      'back',
-      'back',
-      'z',
-      'y',
-      [],
-      {
-        x: span(atFace('side-left', 'max', -into), atFace('side-right', 'min', into)),
-        y: span(atFace('bottom', 'max', -into), atFace(topId, 'min', into)),
-        z: at(atBox(0, p.back === 'groove' ? p.grooveOffset : 0)),
-      },
-      'back',
-    );
+    const pieces =
+      joint === null
+        ? [{ suffix: '', y: span(atFace('bottom', 'max', -into), atFace(topId, 'min', into)) }]
+        : [
+            { suffix: '', y: span(atFace('bottom', 'max', -into), atFace('top-lower', 'min', into)) },
+            { suffix: '-upper', y: span(atFace('bottom-upper', 'max', -into), atFace(topId, 'min', into)) },
+          ];
+    for (const piece of pieces) {
+      add(
+        `back${piece.suffix}`,
+        'back',
+        'z',
+        'y',
+        [],
+        {
+          x: span(atFace('side-left', 'max', -into), atFace('side-right', 'min', into)),
+          y: piece.y,
+          z: at(atBox(0, p.back === 'groove' ? p.grooveOffset : 0)),
+        },
+        'back',
+      );
+    }
   }
 
   const inset = p.doorMount === 'inset';
