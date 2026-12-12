@@ -119,3 +119,28 @@ describe('fronts of compartments at the joint', () => {
     }
   });
 });
+
+describe('removing a split', () => {
+  it('leaves one shelf where a compartment board was the joint, fronts as before', () => {
+    const base = toCustom({ ...newBox('a'), params: { ...FACTORY_CABINET, shelves: 1, shelfType: 'fixed', doors: 0 } }, 'b');
+    const built = buildCustom(base.params, base.boards).boards;
+    const shelf = built.find((b) => b.id === 'shelf-1')!;
+    let n = 0;
+    const id = () => `id-${n++}`;
+    const at = (y: number) => slotAt(base.params, built, 300, y)!;
+    let boards = addDoorsOver(base.params, base.boards, [at(shelf.position.y - 50)], 1, id);
+    boards = addDoorsOver(base.params, boards, [at(shelf.position.y + 50)], 1, id);
+    const before = geometry(buildCustom(base.params, boards).boards);
+    for (const side of ['bottom', 'top'] as const) {
+      const made = splitAtBoard(base.params, boards, 'shelf-1', side)!;
+      const back = setSplit(made.params, made.boards, 0)!;
+      const after = buildCustom(back.params, back.boards);
+      expect(after.errors).toEqual([]);
+      expect(after.boards.filter((b) => b.role === 'door').map((b) => b.position.y + b.size.y).sort())
+        .toEqual(built.length ? Object.entries(before).filter(([k]) => k.startsWith('id-')).map(([, v]) => v[1]! + v[4]!).sort() : []);
+      expect(after.boards.some((b) => /top-lower|bottom-upper|-upper/.test(b.id))).toBe(false);
+      expect(after.boards.filter((b) => b.role === 'shelf')).toHaveLength(1);
+      expect(back.params.split).toBe(0);
+    }
+  });
+});

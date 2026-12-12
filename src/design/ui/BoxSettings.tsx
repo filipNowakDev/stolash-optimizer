@@ -5,7 +5,7 @@ import type { CustomBox } from '../core/box';
 import type { CustomError, CustomParams } from '../core/custom';
 import { GAP_FIELDS, setGaps } from '../core/gaps';
 import { setLegs } from '../core/legs';
-import { canSplit, setSplit } from '../core/splitBox';
+import { canSplit, isSplit, setSplit } from '../core/splitBox';
 import { LegsField } from './LegsField';
 import { NumberInput } from './NumberInput';
 
@@ -49,7 +49,7 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
           onChange({ ...box, ...(again ?? legged) });
         }}
       />
-      {canSplit(box.boards) && (
+      {(canSplit(box.boards) || isSplit(box.boards)) && (
         <NumberInput
           key={`${box.id}:split`}
           locale={locale}
@@ -62,6 +62,19 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
             if (made) onChange({ ...box, ...made });
           }}
         />
+      )}
+      {isSplit(box.boards) && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            const made = setSplit(params, box.boards, 0);
+            setSplitFits(true);
+            if (made) onChange({ ...box, ...made });
+          }}
+        >
+          {t(locale, 'design.removeSplit')}
+        </button>
       )}
       <details open={errors.some((e) => e.field?.startsWith('T'))}>
         <summary className="muted cursor-pointer">
