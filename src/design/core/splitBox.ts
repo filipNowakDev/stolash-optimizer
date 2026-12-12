@@ -2,6 +2,10 @@
 // and a double top there. Fronts are left exactly as they are. Works on the boards a
 // carcass or a wardrobe is made of, found by their ids (docs/PRD-designer.md section 6). Pure.
 import { splitAt } from './cabinet';
+import { compartments } from './compartments';
+import { addDrawers } from './drawers';
+import { typeOfDrawer } from './drawerTypes';
+import { drawersIn } from './openings';
 import {
   atBox,
   atFace,
@@ -138,6 +142,66 @@ export function setSplit(
   return buildCustom(next, result).errors.length > 0 ? null : { params: next, boards: result };
 }
 
+/** The ends of the stacks that shelves and drawers are spaced between, inside `value`. */
+interface StackLike {
+  low: Ref;
+  high: Ref;
+  gap: string;
+}
+const isStack = (v: unknown): v is StackLike =>
+  !!v && typeof v === 'object' && 'low' in v && 'high' in v && 'spaces' in v && 'gap' in v;
+
+/**
+ * Everything measured from the board `from` is measured from the joint instead, to the
+ * same place. Shelves spaced between compartment edges keep to the new edges instead,
+ * so that they are spread over what is left.
+ */
+function movedOffBoard<V>(value: V, from: string, T: number): V {
+  const same = (ref: FaceRef): FaceRef =>
+    ref.to === from
+      ? { ...ref, to: 'bottom-upper', side: 'min', offset: ref.offset + (ref.side === 'max' ? T / 2 : -T / 2) }
+      : ref;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (isFace(v)) return same(v);
+    if (!v || typeof v !== 'object') return v;
+    const mapped = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) as Record<string, unknown>;
+    if (isStack(v) && v.gap === 'T') {
+      const edge = (ref: Ref, side: 'max' | 'min', to: string) =>
+        isFace(ref) && ref.to === from && ref.side === side ? { ...ref, to } : walk(ref);
+      return { ...mapped, low: edge(v.low, 'max', 'bottom-upper'), high: edge(v.high, 'min', 'top-lower') };
+    }
+    return mapped;
+  };
+  return walk(value) as V;
+}
+
+/** Lays the drawers out again in a compartment, as many of the same kind. */
+function relaidDrawers(
+  params: CustomParams,
+  boards: CustomBoard[],
+  edge: { bottom?: string; top?: string },
+  newId: () => string,
+): CustomBoard[] {
+  let result = boards;
+  for (let pass = 0; pass < 2; pass++) {
+    const built = buildCustom(params, result).boards;
+    const field = compartments(params, built).find(
+      (c) => (edge.bottom && c.bottom.board?.id === edge.bottom) || (edge.top && c.top.board?.id === edge.top),
+    );
+    if (!field || pass === 1) break;
+    const ids = drawersIn(built, field);
+    if (ids.length === 0) break;
+    const own = result.filter((b) => b.drawer && ids.includes(b.drawer));
+    const kind = typeOfDrawer(result, ids[0]!);
+    const inner = own.some((b) => b.inner);
+    const front = own.some((b) => b.item === 'glass') ? 'full' : 'rail';
+    result = addDrawers(params, result, field, ids.length, newId, kind.id, inner, front);
+    break;
+  }
+  return result;
+}
+
 /**
  * Turns a fixed board across the whole box into the joint of two bodies. The double top
  * is centred on it, so the joint is where the fronts of the compartments on both sides part,
@@ -148,6 +212,7 @@ export function splitAtBoard(
   params: CustomParams,
   boards: CustomBoard[],
   boardId: string,
+  newId: () => string = () => crypto.randomUUID(),
 ): { params: CustomParams; boards: CustomBoard[] } | null {
   if (isSplit(boards) || !canSplit(boards) || boardId === 'bottom' || boardId === 'top') return null;
   const board = buildCustom(params, boards).boards.find((b) => b.id === boardId);
@@ -159,14 +224,11 @@ export function splitAtBoard(
   const joint = board.position.y + board.size.y / 2;
   const made = setSplit(params, boards, joint + params.legs);
   if (!made) return null;
-  // What was measured from the board is measured from the joint instead, to the same place.
-  const T = params.T;
-  const rest = made.boards
-    .filter((b) => b.id !== boardId)
-    .map((b) =>
-      reanchor(b, (ref) =>
-        ref.to === boardId ? { ...ref, to: 'bottom-upper', side: 'min', offset: ref.offset + (ref.side === 'max' ? T / 2 : -T / 2) } : null,
-      ),
-    );
-  return buildCustom(made.params, rest).errors.length > 0 ? null : { params: made.params, boards: rest };
+  // The fronts keep their places; what was spaced between the compartments' edges is spread again.
+  const rest = made.boards.filter((b) => b.id !== boardId).map((b) => movedOffBoard(b, boardId, params.T));
+  if (buildCustom(made.params, rest).errors.length > 0) return null;
+  // Drawers on both sides of the joint are laid out again in what is left of their compartments.
+  const under = relaidDrawers(made.params, rest, { top: 'top-lower' }, newId);
+  const laid = relaidDrawers(made.params, under, { bottom: 'bottom-upper' }, newId);
+  return { params: made.params, boards: buildCustom(made.params, laid).errors.length > 0 ? rest : laid };
 }
