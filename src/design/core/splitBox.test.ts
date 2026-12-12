@@ -3,7 +3,7 @@ import { toCustom, newBox } from './box';
 import { FACTORY_CABINET, type Board } from './cabinet';
 import { buildCustom } from './custom';
 import { setLegs } from './legs';
-import { canSplit, setSplit } from './splitBox';
+import { canSplit, setSplit, splitAtBoard } from './splitBox';
 import { newWardrobe } from './wardrobe';
 
 const names = { divider: 'divider', plinth: 'plinth' };
@@ -69,5 +69,31 @@ describe('splitting a custom box', () => {
     expect(geometry(buildCustom(again.params, again.boards).boards)).toEqual(
       geometry(buildCustom(box.params, box.boards).boards),
     );
+  });
+});
+
+describe('turning a board into the joint', () => {
+  // A carcass converted to boards, with one fixed shelf across it.
+  const base = toCustom({ ...newBox('a'), params: { ...FACTORY_CABINET, shelves: 1, shelfType: 'fixed', doors: 0 } }, 'b');
+  it('keeps a shelf as the bottom of the upper body, or the top of the lower', () => {
+    const lower = splitAtBoard(base.params, base.boards, 'shelf-1', 'bottom')!;
+    const upper = splitAtBoard(base.params, base.boards, 'shelf-1', 'top')!;
+    for (const [made, id] of [[lower, 'bottom-upper'], [upper, 'top-lower']] as const) {
+      const built = buildCustom(made.params, made.boards);
+      expect(built.errors).toEqual([]);
+      expect(built.boards.some((b) => b.id === 'shelf-1')).toBe(false);
+      const joint = built.boards.find((b) => b.id === id)!;
+      const shelf = buildCustom(base.params, base.boards).boards.find((b) => b.id === 'shelf-1')!;
+      expect(joint.position.y).toBe(shelf.position.y);
+      const solid = built.boards.filter((b) => !b.hardware && b.role !== 'back');
+      for (const [i, a] of solid.entries()) for (const b of solid.slice(i + 1)) expect(overlap(a, b), `${a.id} ${b.id}`).toBe(false);
+    }
+  });
+
+  it('is not offered for the bottom or top of the box, or twice', () => {
+    expect(splitAtBoard(base.params, base.boards, 'bottom', 'bottom')).toBeNull();
+    expect(splitAtBoard(base.params, base.boards, 'top', 'top')).toBeNull();
+    const once = splitAtBoard(base.params, base.boards, 'shelf-1', 'top')!;
+    expect(splitAtBoard(once.params, once.boards, 'bottom-upper', 'bottom')).toBeNull();
   });
 });

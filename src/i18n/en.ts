@@ -453,6 +453,8 @@ export const en = {
   'fill.group.split': 'Split',
   'fill.split.x': 'Side by side',
   'fill.split.y': 'Top and bottom',
+  'fill.joint.bottom': 'Make the compartment\'s lower board the joint of two bodies',
+  'fill.joint.top': 'Make the compartment\'s upper board the joint of two bodies',
   'fill.group.size': 'Size',
   'fill.size.x': 'Width',
   'fill.size.y': 'Height',

@@ -98,3 +98,43 @@ export function setSplit(
   const next = { ...params, split };
   return buildCustom(next, result).errors.length > 0 ? null : { params: next, boards: result };
 }
+
+/** Points everything that referred to `from` at `to`. */
+function repoint<V>(value: V, from: string, to: string): V {
+  if (Array.isArray(value)) return value.map((v) => repoint(v, from, to)) as V;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [key, key === 'to' && v === from ? to : repoint(v, from, to)]),
+    ) as V;
+  }
+  return value;
+}
+
+/**
+ * Turns a fixed board across the whole box into the joint of two bodies: as the floor
+ * of the compartment over it (`bottom`, the board becomes the bottom of the upper body
+ * and a top is added under it) or as the ceiling of the compartment under it (`top`,
+ * it becomes the top of the lower body and a bottom is added over it). Null where the
+ * board is not one that can be, the box is split already, or the result does not fit.
+ */
+export function splitAtBoard(
+  params: CustomParams,
+  boards: CustomBoard[],
+  boardId: string,
+  side: 'bottom' | 'top',
+): { params: CustomParams; boards: CustomBoard[] } | null {
+  if (isSplit(boards) || !canSplit(boards) || boardId === 'bottom' || boardId === 'top') return null;
+  const board = buildCustom(params, boards).boards.find((b) => b.id === boardId);
+  const across = board && board.thicknessAxis === 'y' && !board.tilt && !board.points && !board.removable;
+  if (!across || Math.abs(board.size.y - params.T) > 0.5) return null;
+  // It must reach from side to side, as a top and a bottom do.
+  if (board.position.x > params.T + 0.5 || board.position.x + board.size.x < params.W - params.T - 0.5) return null;
+
+  const joint = side === 'bottom' ? board.position.y : board.position.y + board.size.y;
+  const made = setSplit(params, boards, joint + params.legs);
+  if (!made) return null;
+  const target = side === 'bottom' ? 'bottom-upper' : 'top-lower';
+  // The new pair takes its place, so the board itself goes and what it held follows.
+  const rest = made.boards.filter((b) => b.id !== boardId).map((b) => repoint(b, boardId, target));
+  return buildCustom(made.params, rest).errors.length > 0 ? null : { params: made.params, boards: rest };
+}

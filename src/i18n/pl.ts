@@ -455,6 +455,8 @@ export const pl: Record<MessageId, string> = {
   'fill.group.split': 'Podziel',
   'fill.split.x': 'Na lewą i prawą',
   'fill.split.y': 'Na górę i dół',
+  'fill.joint.bottom': 'Dolny wieniec wnęki w podział korpusów',
+  'fill.joint.top': 'Górny wieniec wnęki w podział korpusów',
   'fill.group.size': 'Wymiar',
   'fill.size.x': 'Szerokość',
   'fill.size.y': 'Wysokość',

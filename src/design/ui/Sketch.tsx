@@ -41,6 +41,7 @@ import { CountForm } from './CountForm';
 import { DrawerSizes } from './DrawerSizes';
 import { FixedFrontForm } from './FixedFrontForm';
 import { SizeForm } from './SizeForm';
+import { splitAtBoard } from '../core/splitBox';
 import { resolveOutline, splitEdge, validOutline, vertexAt } from '../core/shape';
 import { Resizable } from './Resizable';
 import { useZoom } from './useZoom';
@@ -678,6 +679,25 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                         onClick={() => fill(next)}
                       >
                         {t(locale, `fill.split.${axis}`)}
+                      </button>
+                    );
+                  })}
+                  {(['bottom', 'top'] as const).map((side) => {
+                    const edge = field[side].board;
+                    const next = edge && splitAtBoard(box.params, box.boards, edge.id, side);
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        className="btn"
+                        disabled={!next}
+                        onClick={() => {
+                          if (!next) return;
+                          setChosen([]);
+                          onChange({ ...box, ...next });
+                        }}
+                      >
+                        {t(locale, `fill.joint.${side}`)}
                       </button>
                     );
                   })}
