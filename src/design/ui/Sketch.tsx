@@ -684,7 +684,7 @@ export function Sketch({ locale, box, tools, hideFronts, onHideFronts, labels, s
                   })}
                   {(['bottom', 'top'] as const).map((side) => {
                     const edge = field[side].board;
-                    const next = edge && splitAtBoard(box.params, box.boards, edge.id, side);
+                    const next = edge && splitAtBoard(box.params, box.boards, edge.id);
                     return (
                       <button
                         key={side}

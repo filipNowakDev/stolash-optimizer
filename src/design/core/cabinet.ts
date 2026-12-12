@@ -465,31 +465,17 @@ function boards(p: CarcassParams): Board[] {
     const left = p.blind === 'left' ? doorFromBlind(p) : plain;
     const right = W - (p.blind === 'right' ? doorFromBlind(p) : plain);
     const width = (right - left - (p.doors - 1) * p.doorGap) / p.doors;
-    // Each body has its own doors, with the door gap across the joint.
-    const rows = joint === null
-      ? [{ suffix: '', y: frame + p.reveal, height }]
-      : inset
-        ? [
-            { suffix: '', y: T + p.reveal, height: joint - 2 * T - 2 * p.reveal },
-            { suffix: '-upper', y: joint + T + p.reveal, height: H - joint - 2 * T - 2 * p.reveal },
-          ]
-        : [
-            { suffix: '', y: p.reveal, height: joint - p.doorGap / 2 - p.reveal },
-            { suffix: '-upper', y: joint + p.doorGap / 2, height: H - joint - p.doorGap / 2 - p.reveal },
-          ];
-    for (const row of rows) {
-      for (let i = 0; i < p.doors; i++) {
-        add(
-          `door${row.suffix}-${i + 1}`,
-          'door',
-          [left + i * (width + p.doorGap), row.y, front],
-          [width, row.height, Tf],
-          'z',
-          'y',
-          ['-x', '+x', '-y', '+y'],
-          'front',
-        );
-      }
+    for (let i = 0; i < p.doors; i++) {
+      add(
+        `door-${i + 1}`,
+        'door',
+        [left + i * (width + p.doorGap), frame + p.reveal, front],
+        [width, height, Tf],
+        'z',
+        'y',
+        ['-x', '+x', '-y', '+y'],
+        'front',
+      );
     }
   }
   return result;

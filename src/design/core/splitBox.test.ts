@@ -3,7 +3,6 @@ import { toCustom, newBox } from './box';
 import { FACTORY_CABINET, type Board } from './cabinet';
 import { buildCustom } from './custom';
 import { setLegs } from './legs';
-import { addDoorsOver, slotAt } from './openings';
 import { canSplit, setSplit, splitAtBoard } from './splitBox';
 import { newWardrobe } from './wardrobe';
 
@@ -20,15 +19,17 @@ const overlap = (a: Board, b: Board) =>
 describe('splitting a custom box', () => {
   const wardrobe = newWardrobe('w', names);
 
-  it('cuts the sides, divider, back and doors of a wardrobe, and doubles the top', () => {
+  it('cuts the sides, divider and back of a wardrobe, doubles the top, and leaves the doors', () => {
     const made = setSplit(wardrobe.params, wardrobe.boards, 1000)!;
     const built = buildCustom(made.params, made.boards);
     expect(built.errors).toEqual([]);
     const get = (id: string) => built.boards.find((b) => b.id === id)!;
-    for (const id of ['side-left', 'divider', 'back', 'door-1', 'door-2']) {
+    for (const id of ['side-left', 'divider', 'back']) {
       expect(get(id).position.y + get(id).size.y, id).toBeLessThanOrEqual(1000);
-      expect(get(`${id.replace(/^door-(\d)/, 'door-upper-$1')}${id.startsWith('door') ? '' : '-upper'}`).position.y, id).toBeGreaterThanOrEqual(1000);
+      expect(get(`${id}-upper`).position.y, id).toBeGreaterThanOrEqual(1000);
     }
+    const doors = (list: Board[]) => list.filter((b) => b.role === 'door').map((b) => [b.id, ...Object.values(b.position), ...Object.values(b.size)]);
+    expect(doors(built.boards)).toEqual(doors(buildCustom(wardrobe.params, wardrobe.boards).boards));
     expect(get('top-lower').position.y).toBe(982);
     expect(get('bottom-upper').position.y).toBe(1000);
   });
@@ -76,71 +77,23 @@ describe('splitting a custom box', () => {
 describe('turning a board into the joint', () => {
   // A carcass converted to boards, with one fixed shelf across it.
   const base = toCustom({ ...newBox('a'), params: { ...FACTORY_CABINET, shelves: 1, shelfType: 'fixed', doors: 0 } }, 'b');
-  it('keeps a shelf as the bottom of the upper body, or the top of the lower', () => {
-    const lower = splitAtBoard(base.params, base.boards, 'shelf-1', 'bottom')!;
-    const upper = splitAtBoard(base.params, base.boards, 'shelf-1', 'top')!;
-    for (const [made, id] of [[lower, 'bottom-upper'], [upper, 'top-lower']] as const) {
-      const built = buildCustom(made.params, made.boards);
-      expect(built.errors).toEqual([]);
-      expect(built.boards.some((b) => b.id === 'shelf-1')).toBe(false);
-      const joint = built.boards.find((b) => b.id === id)!;
-      const shelf = buildCustom(base.params, base.boards).boards.find((b) => b.id === 'shelf-1')!;
-      expect(joint.position.y).toBe(shelf.position.y);
-      const solid = built.boards.filter((b) => !b.hardware && b.role !== 'back');
-      for (const [i, a] of solid.entries()) for (const b of solid.slice(i + 1)) expect(overlap(a, b), `${a.id} ${b.id}`).toBe(false);
-    }
+  it('centres the double top on the shelf', () => {
+    const made = splitAtBoard(base.params, base.boards, 'shelf-1')!;
+    const built = buildCustom(made.params, made.boards);
+    expect(built.errors).toEqual([]);
+    expect(built.boards.some((b) => b.id === 'shelf-1')).toBe(false);
+    const shelf = buildCustom(base.params, base.boards).boards.find((b) => b.id === 'shelf-1')!;
+    const centre = shelf.position.y + shelf.size.y / 2;
+    expect(built.boards.find((b) => b.id === 'bottom-upper')!.position.y).toBeCloseTo(centre);
+    expect(built.boards.find((b) => b.id === 'top-lower')!.position.y + 18).toBeCloseTo(centre);
+    const solid = built.boards.filter((b) => !b.hardware && b.role !== 'back');
+    for (const [i, a] of solid.entries()) for (const b of solid.slice(i + 1)) expect(overlap(a, b), `${a.id} ${b.id}`).toBe(false);
   });
 
   it('is not offered for the bottom or top of the box, or twice', () => {
-    expect(splitAtBoard(base.params, base.boards, 'bottom', 'bottom')).toBeNull();
-    expect(splitAtBoard(base.params, base.boards, 'top', 'top')).toBeNull();
-    const once = splitAtBoard(base.params, base.boards, 'shelf-1', 'top')!;
-    expect(splitAtBoard(once.params, once.boards, 'bottom-upper', 'bottom')).toBeNull();
-  });
-});
-
-describe('fronts of compartments at the joint', () => {
-  it('part exactly at the joint, whichever board is the joint', () => {
-    const base = toCustom({ ...newBox('a'), params: { ...FACTORY_CABINET, shelves: 1, shelfType: 'fixed', doors: 0 } }, 'b');
-    const built = buildCustom(base.params, base.boards).boards;
-    const shelf = built.find((b) => b.id === 'shelf-1')!;
-    let n = 0;
-    const id = () => `id-${n++}`;
-    const at = (y: number) => slotAt(base.params, built, 300, y)!;
-    let boards = addDoorsOver(base.params, base.boards, [at(shelf.position.y - 50)], 1, id);
-    boards = addDoorsOver(base.params, boards, [at(shelf.position.y + 50)], 1, id);
-    for (const side of ['bottom', 'top'] as const) {
-      const made = splitAtBoard(base.params, boards, 'shelf-1', side)!;
-      const doors = buildCustom(made.params, made.boards).boards.filter((b) => b.role === 'door').sort((a, b) => a.position.y - b.position.y);
-      expect(doors).toHaveLength(2);
-      const joint = side === 'bottom' ? shelf.position.y : shelf.position.y + shelf.size.y;
-      expect(doors[0]!.position.y + doors[0]!.size.y).toBeCloseTo(joint - 1.5);
-      expect(doors[1]!.position.y).toBeCloseTo(joint + 1.5);
-    }
-  });
-});
-
-describe('removing a split', () => {
-  it('leaves one shelf where a compartment board was the joint, fronts as before', () => {
-    const base = toCustom({ ...newBox('a'), params: { ...FACTORY_CABINET, shelves: 1, shelfType: 'fixed', doors: 0 } }, 'b');
-    const built = buildCustom(base.params, base.boards).boards;
-    const shelf = built.find((b) => b.id === 'shelf-1')!;
-    let n = 0;
-    const id = () => `id-${n++}`;
-    const at = (y: number) => slotAt(base.params, built, 300, y)!;
-    let boards = addDoorsOver(base.params, base.boards, [at(shelf.position.y - 50)], 1, id);
-    boards = addDoorsOver(base.params, boards, [at(shelf.position.y + 50)], 1, id);
-    const before = geometry(buildCustom(base.params, boards).boards);
-    for (const side of ['bottom', 'top'] as const) {
-      const made = splitAtBoard(base.params, boards, 'shelf-1', side)!;
-      const back = setSplit(made.params, made.boards, 0)!;
-      const after = buildCustom(back.params, back.boards);
-      expect(after.errors).toEqual([]);
-      expect(after.boards.filter((b) => b.role === 'door').map((b) => b.position.y + b.size.y).sort())
-        .toEqual(built.length ? Object.entries(before).filter(([k]) => k.startsWith('id-')).map(([, v]) => v[1]! + v[4]!).sort() : []);
-      expect(after.boards.some((b) => /top-lower|bottom-upper|-upper/.test(b.id))).toBe(false);
-      expect(after.boards.filter((b) => b.role === 'shelf')).toHaveLength(1);
-      expect(back.params.split).toBe(0);
-    }
+    expect(splitAtBoard(base.params, base.boards, 'bottom')).toBeNull();
+    expect(splitAtBoard(base.params, base.boards, 'top')).toBeNull();
+    const once = splitAtBoard(base.params, base.boards, 'shelf-1')!;
+    expect(splitAtBoard(once.params, once.boards, 'bottom-upper')).toBeNull();
   });
 });

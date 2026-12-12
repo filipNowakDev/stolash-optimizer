@@ -124,7 +124,7 @@ describe('split into a lower and an upper body', () => {
   it('cuts the sides and doubles the top', () => {
     const boards = cabinet({ split: 400 });
     const ids = boards.map((b) => b.id);
-    expect(ids).toEqual(expect.arrayContaining(['side-left', 'side-left-upper', 'top-lower', 'bottom-upper', 'door-1', 'door-upper-1']));
+    expect(ids).toEqual(expect.arrayContaining(['side-left', 'side-left-upper', 'top-lower', 'bottom-upper']));
     const get = (id: string) => boards.find((b) => b.id === id)!;
     expect(get('side-left').position.y + get('side-left').size.y).toBe(400);
     expect(get('side-left-upper').position.y).toBe(400);

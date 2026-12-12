@@ -529,26 +529,9 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   }
 
   const inset = p.doorMount === 'inset';
-  const whole = inset
+  const height = inset
     ? span(atFace('bottom', 'max', p.reveal), atFace(topId, 'min', -p.reveal))
     : span(atBox(0, p.reveal), atBox(1, -p.reveal));
-  // With two bodies each has its own doors, the gap between them across the joint.
-  const heights =
-    joint === null
-      ? [{ suffix: '', y: whole }]
-      : inset
-        ? [
-            { suffix: '', y: span(atFace('bottom', 'max', p.reveal), atFace('top-lower', 'min', -p.reveal)) },
-            {
-              suffix: '-upper',
-              y: span(atFace('bottom-upper', 'max', p.reveal), atFace(topId, 'min', -p.reveal)),
-            },
-          ]
-        : [
-            { suffix: '', y: span(atBox(0, p.reveal), atFace('top-lower', 'max', -p.doorGap / 2)) },
-            { suffix: '-upper', y: span(atFace('bottom-upper', 'min', p.doorGap / 2), atBox(1, -p.reveal)) },
-          ];
-  const height = whole;
   const front = at(atBox(1), inset ? 'minus' : 'plus');
   const round: Face[] = ['-x', '+x', '-y', '+y'];
   let left = inset ? atFace('side-left', 'max', p.reveal) : atBox(0, p.reveal);
@@ -591,25 +574,23 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   }
 
   const middle = (start + stop) / 2 - p.W / 2;
-  for (const row of heights) {
-    for (let i = 0; i < p.doors; i++) {
-      add(
-        `door${row.suffix}-${i + 1}`,
-        'door',
-        'z',
-        'y',
-        round,
-        {
-          x: span(
-            i === 0 ? left : atBox(0.5, middle + p.doorGap / 2),
-            i === p.doors - 1 ? right : atBox(0.5, middle - p.doorGap / 2),
-          ),
-          y: row.y,
-          z: front,
-        },
-        'front',
-      );
-    }
+  for (let i = 0; i < p.doors; i++) {
+    add(
+      `door-${i + 1}`,
+      'door',
+      'z',
+      'y',
+      round,
+      {
+        x: span(
+          i === 0 ? left : atBox(0.5, middle + p.doorGap / 2),
+          i === p.doors - 1 ? right : atBox(0.5, middle - p.doorGap / 2),
+        ),
+        y: height,
+        z: front,
+      },
+      'front',
+    );
   }
   return result;
 }
