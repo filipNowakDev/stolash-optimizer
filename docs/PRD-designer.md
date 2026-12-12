@@ -167,6 +167,10 @@ Sizes are written width × height for backs and doors, height × depth for sides
 - Rails take the place of the top, one flush with the front and one flush with the rear. With a grooved back the rear rail position needs checking against a real cabinet.
 - The groove itself is a machining operation. Phase 1 lists it as a note on the cabinet and does not put it in the cut list.
 
+### Two bodies (split)
+
+`split` (mm from the floor to the joint, 0 for one body) makes a cabinet of a lower and an upper body in one box: the sides are cut at the joint (`side-left`, `side-left-upper`, …) and the top is doubled (`top-lower` under the joint, `bottom-upper` over it). It works with legs, with sides to the floor and without either, as the joint is measured from the floor. Shelves and doors are made for each body (`shelf-upper-1`, `door-upper-1`); with overlay doors the door gap is across the joint. The back stays in one piece. A blind front cannot be combined with a split.
+
 ### Validation
 
 The cabinet is not generated, and the field says why, when:
@@ -174,7 +178,8 @@ The cabinet is not generated, and the field says why, when:
 - any board dimension is 0 or less,
 - `grooveDepth ≥ T`,
 - doors are inset and `shelfSetback < Tf`,
-- a shelf count does not fit in the clear height.
+- a shelf count does not fit in the clear height,
+- with a split, either body has no clear height left for its top, bottom and shelves, or a blind front is set.
 
 A board too large for the sheet is not a design error. The optimizer already reports it.
 

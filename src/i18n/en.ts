@@ -281,6 +281,8 @@ export const en = {
   'design.invalid.groove': 'Check the back: milling must be shallower than the board, and fit the depth.',
   'design.invalid.setback': 'With inset doors, at least the front thickness.',
   'design.invalid.shelves': 'Enter a whole number of shelves that fits the height.',
+  'design.split': 'Two bodies: height of the joint from the floor, mm (0 for one)',
+  'design.invalid.split': 'Each body needs room for its top, bottom and shelves, and a split box has no blind front.',
   'design.invalid.rails': 'Two rails do not fit the depth.',
   'library.title': 'Box library',
   'library.name': 'Box name',

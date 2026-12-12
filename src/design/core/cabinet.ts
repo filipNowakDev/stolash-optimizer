@@ -118,6 +118,11 @@ export interface CarcassParams {
   plinthSetback: number;
   /** The board of drawers made of board; 0 for the same as the body. */
   Td: number;
+  /**
+   * Height from the floor to the joint of a box made of two bodies, one on the other:
+   * cut sides and a double top. 0 for one body.
+   */
+  split: number;
 }
 
 export type NumericParam = {
@@ -157,6 +162,7 @@ export const FACTORY_CABINET: Readonly<CarcassParams> = {
   base: 'legs',
   plinthSetback: 50,
   Td: 0,
+  split: 0,
 };
 
 /** How much of the front of the carcass is taken by what stands inside it. */
@@ -178,6 +184,10 @@ export type Base = (typeof BASES)[number];
 
 /** Sides running down past the bottom to the floor, with the plinth between them. */
 export const sidesToFloor = (p: { legs: number; base: Base }) => p.legs > 0 && p.base === 'sides';
+
+/** Where the joint of a split box is, in box coordinates; null for one body. */
+export const splitAt = (p: { split?: number; legs: number }) =>
+  p.split !== undefined && p.split > 0 ? p.split - p.legs : null;
 
 /** The plinth board between sides that reach the floor. */
 export const ownPlinth = ({
@@ -219,7 +229,7 @@ export const hingeOf = (door: Board, width: number): 'left' | 'right' =>
 
 export const HAS_GRAIN: Record<MaterialSlot, boolean> = { carcass: true, front: true, back: false };
 
-export type CabinetReason = 'positive' | 'nonNegative' | 'doors' | 'noRoom' | 'groove' | 'setback' | 'shelves' | 'rails';
+export type CabinetReason = 'positive' | 'nonNegative' | 'doors' | 'noRoom' | 'groove' | 'setback' | 'shelves' | 'rails' | 'split';
 
 export interface CabinetError {
   field: NumericParam;
@@ -249,6 +259,13 @@ export function validateCabinet(p: CarcassParams): CabinetError[] {
   if (p.shelfSetback < insideFront(p)) fail('shelfSetback', 'setback');
   if (p.shelves * p.T >= bodyOf(p).H - 2 * p.T && p.shelves > 0) fail('shelves', 'shelves');
   if (p.topStyle === 'rails' && 2 * p.railDepth > carcassDepth(p)) fail('railDepth', 'rails');
+  const joint = splitAt(p);
+  if (joint !== null) {
+    const { H } = bodyOf(p);
+    // Each body needs room for its own top and bottom, and its shelves.
+    const room = (inside: number) => inside - 2 * p.T - p.shelves * p.T;
+    if (p.blind !== 'none' || room(joint) <= 0 || room(H - joint) <= 0) fail('split', 'split');
+  }
   if (errors.length > 0) return errors;
 
   // Whatever the cause, a board that has no size cannot be cut.
@@ -305,13 +322,28 @@ function boards(p: CarcassParams): Board[] {
   const sidesThrough = p.joint === 'sidesThrough' || p.legs > 0;
   const down = sidesToFloor(p);
   const sideY = down ? -p.legs : sidesThrough ? 0 : T;
-  const sideH = (sidesThrough ? H : H - T) - sideY;
-  add('side-left', 'side', [0, sideY, rear], [T, sideH, Dc], 'x', 'y', ['+z']);
-  add('side-right', 'side', [W - T, sideY, rear], [T, sideH, Dc], 'x', 'y', ['+z']);
+  const sideTop = sidesThrough ? H : H - T;
+  const joint = splitAt(p);
+  // One body, or two: from the underside of the lower to the top of the upper.
+  const bodies = joint === null
+    ? [{ suffix: '', low: sideY, high: sideTop, floor: T, ceiling: H - T }]
+    : [
+        { suffix: '', low: sideY, high: sidesThrough ? joint : joint - T, floor: T, ceiling: joint - T },
+        { suffix: '-upper', low: sidesThrough ? joint : joint + T, high: sideTop, floor: joint + T, ceiling: H - T },
+      ];
+  for (const body of bodies) {
+    add(`side-left${body.suffix}`, 'side', [0, body.low, rear], [T, body.high - body.low, Dc], 'x', 'y', ['+z']);
+    add(`side-right${body.suffix}`, 'side', [W - T, body.low, rear], [T, body.high - body.low, Dc], 'x', 'y', ['+z']);
+  }
 
   const flatX = sidesThrough ? T : 0;
   const flatW = sidesThrough ? W - 2 * T : W;
   add('bottom', 'bottom', [flatX, 0, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
+  // The double top: the lower body's top, and the bottom of the upper.
+  if (joint !== null) {
+    add('top-lower', 'top', [flatX, joint - T, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
+    add('bottom-upper', 'bottom', [flatX, joint, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
+  }
   if (p.topStyle === 'panel') {
     add('top', 'top', [flatX, H - T, rear], [flatW, T, Dc], 'y', 'x', ['+z']);
   } else {
@@ -324,21 +356,24 @@ function boards(p: CarcassParams): Board[] {
   const shelfX = p.shelfType === 'adjustable' ? p.shelfClearance : 0;
   // Clear depth in front of the back.
   const Ds = grooved ? Dc - p.grooveOffset - Tb : p.back === 'rebate' ? Dc - Tb : Dc;
-  const spacing = (H - 2 * T - p.shelves * T) / (p.shelves + 1);
   const setback = shelfStandsBack(p);
-  for (let i = 0; i < p.shelves; i++) {
-    const depth = Ds - setback;
-    add(
-      `shelf-${i + 1}`,
-      'shelf',
-      [T + shelfX, T + spacing * (i + 1) + T * i, D - setback - depth],
-      [W - 2 * T - 2 * shelfX, T, depth],
-      'y',
-      'x',
-      ['+z'],
-    );
-    // On pins: drilled for, and not screwed.
-    if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
+  // The shelves are shared out evenly in each body.
+  for (const body of bodies) {
+    const spacing = (body.ceiling - body.floor - p.shelves * T) / (p.shelves + 1);
+    for (let i = 0; i < p.shelves; i++) {
+      const depth = Ds - setback;
+      add(
+        `shelf${body.suffix}-${i + 1}`,
+        'shelf',
+        [T + shelfX, body.floor + spacing * (i + 1) + T * i, D - setback - depth],
+        [W - 2 * T - 2 * shelfX, T, depth],
+        'y',
+        'x',
+        ['+z'],
+      );
+      // On pins: drilled for, and not screwed.
+      if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
+    }
   }
 
   if (p.back === 'overlay') {
@@ -403,17 +438,31 @@ function boards(p: CarcassParams): Board[] {
     const left = p.blind === 'left' ? doorFromBlind(p) : plain;
     const right = W - (p.blind === 'right' ? doorFromBlind(p) : plain);
     const width = (right - left - (p.doors - 1) * p.doorGap) / p.doors;
-    for (let i = 0; i < p.doors; i++) {
-      add(
-        `door-${i + 1}`,
-        'door',
-        [left + i * (width + p.doorGap), frame + p.reveal, front],
-        [width, height, Tf],
-        'z',
-        'y',
-        ['-x', '+x', '-y', '+y'],
-        'front',
-      );
+    // Each body has its own doors, with the door gap across the joint.
+    const rows = joint === null
+      ? [{ suffix: '', y: frame + p.reveal, height }]
+      : inset
+        ? [
+            { suffix: '', y: T + p.reveal, height: joint - 2 * T - 2 * p.reveal },
+            { suffix: '-upper', y: joint + T + p.reveal, height: H - joint - 2 * T - 2 * p.reveal },
+          ]
+        : [
+            { suffix: '', y: p.reveal, height: joint - p.doorGap / 2 - p.reveal },
+            { suffix: '-upper', y: joint + p.doorGap / 2, height: H - joint - p.doorGap / 2 - p.reveal },
+          ];
+    for (const row of rows) {
+      for (let i = 0; i < p.doors; i++) {
+        add(
+          `door${row.suffix}-${i + 1}`,
+          'door',
+          [left + i * (width + p.doorGap), row.y, front],
+          [width, row.height, Tf],
+          'z',
+          'y',
+          ['-x', '+x', '-y', '+y'],
+          'front',
+        );
+      }
     }
   }
   return result;

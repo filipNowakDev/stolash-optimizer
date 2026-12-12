@@ -283,6 +283,8 @@ export const pl: Record<MessageId, string> = {
   'design.invalid.groove': 'Sprawdź plecy: frez musi być płytszy niż płyta i mieścić się w głębokości.',
   'design.invalid.setback': 'Przy drzwiach wpuszczanych co najmniej grubość frontu.',
   'design.invalid.shelves': 'Podaj całkowitą liczbę półek mieszczącą się w wysokości.',
+  'design.split': 'Dwa korpusy: wysokość styku od podłogi, mm (0 – jeden korpus)',
+  'design.invalid.split': 'Każdy korpus potrzebuje miejsca na wieniec, dno i półki; szafa z podziałem nie ma ślepego frontu.',
   'design.invalid.rails': 'Dwie trawersy nie mieszczą się w głębokości.',
   'library.title': 'Biblioteka brył',
   'library.name': 'Nazwa bryły',
