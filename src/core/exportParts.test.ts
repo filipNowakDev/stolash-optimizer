@@ -52,6 +52,23 @@ describe('the exported part list', () => {
     expect(file.text.charCodeAt(0)).not.toBe(0xfeff);
   });
 
+  it('names the sheet by thickness, colour and kind of board', () => {
+    const board = (material: string, thickness: number | null) =>
+      ({ name: 'a', material, thickness, length: 500, width: 300, quantity: 1, edges: {} });
+    const rows = exportParts(
+      [board('Płyta wiórowa laminowana Dąb Sonoma', 18), board('MDF fornirowany Dąb', 19), board('MDF Biały', 18), board('HDF', 3), board('Płyta wiórowa laminowana', null)],
+      'centermebel',
+      { kindNames: ['Płyta wiórowa laminowana', 'MDF', 'MDF fornirowany'] },
+    ).text.trim().split('\r\n').slice(1);
+    expect(rows.map((r) => r.split(';')[0])).toEqual([
+      '18 mm - Dąb Sonoma - Płyta wiórowa laminowana',
+      '19 mm - Dąb - MDF fornirowany',
+      '18 mm - Biały - MDF',
+      '3 mm HDF',
+      'Płyta wiórowa laminowana',
+    ]);
+  });
+
   it('says in Struktura whether the board has a grain', () => {
     const plain = { name: 'boczek', material: 'W960_ST7_18_EG_PLYTA', thickness: 18, length: 2340, width: 200, quantity: 2,
       edges: { left: { label: 'W960_ST7_2308_EG', thickness: null } } };
