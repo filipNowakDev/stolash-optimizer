@@ -134,7 +134,22 @@ export function splitAtBoard(
   const made = setSplit(params, boards, joint + params.legs);
   if (!made) return null;
   const target = side === 'bottom' ? 'bottom-upper' : 'top-lower';
+  // Fronts of the compartments ended in the middle of the board, a gap apart. They now
+  // meet at the joint instead, where the two bodies part.
+  const seam = side === 'bottom' ? { to: 'bottom-upper', side: 'min' as const } : { to: 'top-lower', side: 'max' as const };
+  const gap = params.doorGap / 2;
+  const meet = (end: End, offset: number): End =>
+    isRef(end) && end.to === boardId ? atFace(seam.to, seam.side, offset) : end;
+  const joined = (b: CustomBoard): CustomBoard => {
+    const y = span(b.axes.y);
+    return y && ['door', 'blind'].includes(b.role)
+      ? { ...b, axes: { ...b.axes, y: { from: meet(y.from, gap), to: meet(y.to, -gap) } } }
+      : b;
+  };
   // The new pair takes its place, so the board itself goes and what it held follows.
-  const rest = made.boards.filter((b) => b.id !== boardId).map((b) => repoint(b, boardId, target));
+  const rest = made.boards
+    .filter((b) => b.id !== boardId)
+    .map(joined)
+    .map((b) => repoint(b, boardId, target));
   return buildCustom(made.params, rest).errors.length > 0 ? null : { params: made.params, boards: rest };
 }

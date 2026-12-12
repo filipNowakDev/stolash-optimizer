@@ -3,6 +3,7 @@ import { toCustom, newBox } from './box';
 import { FACTORY_CABINET, type Board } from './cabinet';
 import { buildCustom } from './custom';
 import { setLegs } from './legs';
+import { addDoorsOver, slotAt } from './openings';
 import { canSplit, setSplit, splitAtBoard } from './splitBox';
 import { newWardrobe } from './wardrobe';
 
@@ -95,5 +96,26 @@ describe('turning a board into the joint', () => {
     expect(splitAtBoard(base.params, base.boards, 'top', 'top')).toBeNull();
     const once = splitAtBoard(base.params, base.boards, 'shelf-1', 'top')!;
     expect(splitAtBoard(once.params, once.boards, 'bottom-upper', 'bottom')).toBeNull();
+  });
+});
+
+describe('fronts of compartments at the joint', () => {
+  it('part exactly at the joint, whichever board is the joint', () => {
+    const base = toCustom({ ...newBox('a'), params: { ...FACTORY_CABINET, shelves: 1, shelfType: 'fixed', doors: 0 } }, 'b');
+    const built = buildCustom(base.params, base.boards).boards;
+    const shelf = built.find((b) => b.id === 'shelf-1')!;
+    let n = 0;
+    const id = () => `id-${n++}`;
+    const at = (y: number) => slotAt(base.params, built, 300, y)!;
+    let boards = addDoorsOver(base.params, base.boards, [at(shelf.position.y - 50)], 1, id);
+    boards = addDoorsOver(base.params, boards, [at(shelf.position.y + 50)], 1, id);
+    for (const side of ['bottom', 'top'] as const) {
+      const made = splitAtBoard(base.params, boards, 'shelf-1', side)!;
+      const doors = buildCustom(made.params, made.boards).boards.filter((b) => b.role === 'door').sort((a, b) => a.position.y - b.position.y);
+      expect(doors).toHaveLength(2);
+      const joint = side === 'bottom' ? shelf.position.y : shelf.position.y + shelf.size.y;
+      expect(doors[0]!.position.y + doors[0]!.size.y).toBeCloseTo(joint - 1.5);
+      expect(doors[1]!.position.y).toBeCloseTo(joint + 1.5);
+    }
   });
 });
