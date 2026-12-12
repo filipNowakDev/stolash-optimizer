@@ -118,6 +118,11 @@ export function CarcassForm({ locale, params, errors, drafts, onDrafts, onChange
           {fields
             .filter((field) => applies(field, params))
             .map((field) => (isChoice(field) ? choiceField(field) : numberField(field)))}
+          {id === 'construction' && params.split > 0 && (
+            <button type="button" className="btn col-span-full" onClick={() => onChange({ ...params, split: 0 })}>
+              {t(locale, 'design.removeSplit')}
+            </button>
+          )}
           {id === 'construction' && (
             <LegsField
               locale={locale}
