@@ -62,6 +62,7 @@ const outline = (p: CarcassParams | CustomParams): CustomParams => ({
   base: p.base,
   plinthSetback: p.plinthSetback,
   Td: p.Td,
+  split: 'split' in p ? p.split : 0,
 });
 
 export const newCustomBox = (id: string, start: Readonly<CarcassParams> = FACTORY_CABINET): CustomBox => ({

@@ -1,9 +1,11 @@
 // What holds for a whole custom box: its size and board thicknesses.
+import { useState } from 'react';
 import { t, type Locale } from '../../i18n';
 import type { CustomBox } from '../core/box';
 import type { CustomError, CustomParams } from '../core/custom';
 import { GAP_FIELDS, setGaps } from '../core/gaps';
 import { setLegs } from '../core/legs';
+import { canSplit, setSplit } from '../core/splitBox';
 import { LegsField } from './LegsField';
 import { NumberInput } from './NumberInput';
 
@@ -16,7 +18,8 @@ interface Props {
 
 export function BoxSettings({ locale, box, errors, onChange }: Props) {
   const { params } = box;
-  const fields = (keys: Exclude<keyof CustomParams, 'base'>[]) =>
+  const [splitFits, setSplitFits] = useState(true);
+  const fields = (keys: Exclude<keyof CustomParams, 'base' | 'split'>[]) =>
     keys.map((field) => (
       <NumberInput
         key={`${box.id}:${field}`}
@@ -39,10 +42,27 @@ export function BoxSettings({ locale, box, errors, onChange }: Props) {
         legs={params.legs}
         base={params.base}
         setback={params.plinthSetback}
-        onChange={({ legs = params.legs, base = params.base, plinthSetback = params.plinthSetback }) =>
-          onChange({ ...box, ...setLegs({ ...params, plinthSetback }, box.boards, legs, base) })
-        }
+        onChange={({ legs = params.legs, base = params.base, plinthSetback = params.plinthSetback }) => {
+          const legged = setLegs({ ...params, plinthSetback }, box.boards, legs, base);
+          // The joint is measured from the floor, so it moves with the legs.
+          const again = params.split ? setSplit(legged.params, legged.boards, params.split) : null;
+          onChange({ ...box, ...(again ?? legged) });
+        }}
       />
+      {canSplit(box.boards) && (
+        <NumberInput
+          key={`${box.id}:split`}
+          locale={locale}
+          label={t(locale, 'design.split')}
+          value={params.split ?? 0}
+          error={splitFits ? null : t(locale, 'design.invalid.split')}
+          onChange={(value) => {
+            const made = value >= 0 ? setSplit(params, box.boards, value) : null;
+            setSplitFits(made !== null);
+            if (made) onChange({ ...box, ...made });
+          }}
+        />
+      )}
       <details open={errors.some((e) => e.field?.startsWith('T'))}>
         <summary className="muted cursor-pointer">
           {t(locale, 'panel.thickness')}: {params.T} / {params.Tf} / {params.Tb}
