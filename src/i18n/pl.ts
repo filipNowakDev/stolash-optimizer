@@ -284,6 +284,7 @@ export const pl: Record<MessageId, string> = {
   'design.invalid.setback': 'Przy drzwiach wpuszczanych co najmniej grubość frontu.',
   'design.invalid.shelves': 'Podaj całkowitą liczbę półek mieszczącą się w wysokości.',
   'design.split': 'Dwa korpusy: wysokość styku od podłogi, mm (0 – jeden korpus)',
+  'design.removeSplit': 'Usuń podział korpusów',
   'design.invalid.split': 'Każdy korpus potrzebuje miejsca na wieniec, dno i półki; szafa z podziałem nie ma ślepego frontu.',
   'design.invalid.rails': 'Dwie trawersy nie mieszczą się w głębokości.',
   'library.title': 'Biblioteka brył',

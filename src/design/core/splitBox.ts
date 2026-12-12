@@ -32,7 +32,7 @@ export const canSplit = (boards: CustomBoard[]) =>
 export const isSplit = (boards: CustomBoard[]) => boards.some((b) => b.id === 'top-lower');
 
 /** Puts the two bodies back into one. */
-function join(params: CustomParams, boards: CustomBoard[]): CustomBoard[] {
+function join(params: CustomParams, boards: CustomBoard[], pair?: string): CustomBoard[] {
   const uppers = boards.filter((b) => boards.some((l) => upperId(l.id) === b.id && l.id !== b.id));
   const joined = boards.map((board) => {
     const upper = uppers.find((u) => u.id === upperId(board.id));
@@ -40,10 +40,43 @@ function join(params: CustomParams, boards: CustomBoard[]): CustomBoard[] {
     const top = upper && span(upper.axes.y);
     return upper && lower && top ? { ...board, axes: { ...board.axes, y: { ...lower, to: top.to } } } : board;
   });
-  return ['bottom-upper', 'top-lower', ...uppers.map((u) => u.id)].reduce(
+  return [...(pair ? [pair] : ['bottom-upper', 'top-lower']), ...uppers.filter((u) => u.id !== 'bottom-upper').map((u) => u.id)].reduce(
     (rest, id) => (rest.some((b) => b.id === id) ? removeBoard(params, rest, id) : rest),
     joined,
   );
+}
+
+const FRONTS = ['door', 'blind'];
+/** The doors that were cut in two, which part at the joint of themselves. */
+const CUT_DOOR = /^door-(upper-)?\d+$/;
+const compartmentFront = (b: CustomBoard) => FRONTS.includes(b.role) && !CUT_DOOR.test(b.id);
+
+/**
+ * Takes the split out. Where fronts of compartments meet at the joint, one board stays
+ * there as a fixed shelf, with the fronts ending in the middle of it as they did before
+ * it was a joint; otherwise the box is as it was without the joint.
+ */
+function unsplit(params: CustomParams, boards: CustomBoard[]): CustomBoard[] {
+  const meets = (id: string) =>
+    boards.some((b) => {
+      const y = compartmentFront(b) ? span(b.axes.y) : null;
+      return !!y && [y.from, y.to].some((end) => isRef(end) && end.to === id);
+    });
+  const keep = meets('top-lower') ? 'top-lower' : meets('bottom-upper') ? 'bottom-upper' : null;
+  if (!keep) return join(params, boards);
+
+  // Half a board further in, where the fronts ended before.
+  const half = (keep === 'bottom-upper' ? 1 : -1) * (params.T / 2);
+  const moved = boards.map((b) => {
+    const y = compartmentFront(b) ? span(b.axes.y) : null;
+    const shift = (end: End): End =>
+      isRef(end) && end.to === keep && 'side' in end ? { ...end, offset: end.offset + half } : end;
+    return y ? { ...b, axes: { ...b.axes, y: { from: shift(y.from), to: shift(y.to) } } } : b;
+  });
+  const other = keep === 'top-lower' ? 'bottom-upper' : 'top-lower';
+  // The other half of the pair goes; what held on to the kept board keeps holding on.
+  const rest = join(params, moved.map((b) => (b.id === keep ? { ...b, id: 'shelf-joint' } : repoint(b, keep, 'shelf-joint'))), other);
+  return rest.map((b) => (b.id === 'shelf-joint' ? { ...b, role: 'shelf' as const } : b));
 }
 
 /**
@@ -56,7 +89,7 @@ export function setSplit(
   split: number,
 ): { params: CustomParams; boards: CustomBoard[] } | null {
   const whole = isSplit(boards) ? join(params, boards) : boards;
-  if (!(split > 0)) return { params: { ...params, split: 0 }, boards: whole };
+  if (!(split > 0)) return { params: { ...params, split: 0 }, boards: isSplit(boards) ? unsplit(params, boards) : boards };
   const joint = splitAt({ split, legs: params.legs })!;
   if (!canSplit(whole)) return null;
 
@@ -134,7 +167,22 @@ export function splitAtBoard(
   const made = setSplit(params, boards, joint + params.legs);
   if (!made) return null;
   const target = side === 'bottom' ? 'bottom-upper' : 'top-lower';
+  // Fronts of the compartments ended in the middle of the board, a gap apart. They now
+  // meet at the joint instead, where the two bodies part.
+  const seam = side === 'bottom' ? { to: 'bottom-upper', side: 'min' as const } : { to: 'top-lower', side: 'max' as const };
+  const gap = params.doorGap / 2;
+  const meet = (end: End, offset: number): End =>
+    isRef(end) && end.to === boardId ? atFace(seam.to, seam.side, offset) : end;
+  const joined = (b: CustomBoard): CustomBoard => {
+    const y = span(b.axes.y);
+    return y && ['door', 'blind'].includes(b.role)
+      ? { ...b, axes: { ...b.axes, y: { from: meet(y.from, gap), to: meet(y.to, -gap) } } }
+      : b;
+  };
   // The new pair takes its place, so the board itself goes and what it held follows.
-  const rest = made.boards.filter((b) => b.id !== boardId).map((b) => repoint(b, boardId, target));
+  const rest = made.boards
+    .filter((b) => b.id !== boardId)
+    .map(joined)
+    .map((b) => repoint(b, boardId, target));
   return buildCustom(made.params, rest).errors.length > 0 ? null : { params: made.params, boards: rest };
 }
