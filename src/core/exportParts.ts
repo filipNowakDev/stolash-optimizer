@@ -100,6 +100,22 @@ const CENTERMEBEL_HEADER = [
 const edgeSymbol = (label: string | null, fallback: string | undefined, material: string) =>
   label ?? fallback ?? material;
 
+/**
+ * The board symbol: thickness, colour (decor) and kind of board, as "18 mm - Dąb - Płyta
+ * wiórowa laminowana". A material that is not named by a kind of board, as in a list read
+ * from a file, keeps its own name after the thickness. Thickness comes first, so that boards
+ * of one decor in two thicknesses differ.
+ */
+function sheetSymbol(part: Part, kindNames: string[]): string {
+  const kind = [...kindNames]
+    .sort((a, b) => b.length - a.length)
+    .find((k) => part.material === k || part.material.startsWith(`${k} `));
+  const named = kind
+    ? [part.material.slice(kind.length).trim(), kind]
+    : [part.material];
+  return [part.thickness === null ? '' : `${number(part.thickness)} mm`, ...named].filter(Boolean).join(kind ? ' - ' : ' ');
+}
+
 /** Parts alike in everything that is written are one row, their quantities added. */
 function grouped(parts: Part[], fallback?: string): Part[] {
   const rows = new Map<string, Part>();
@@ -126,6 +142,7 @@ export function exportParts(
     source,
     defaultEdgeLabel,
     grainLock,
+    kindNames = [],
   }: {
     locale?: 'pl' | 'en';
     source?: (id: string) => string;
@@ -133,6 +150,8 @@ export function exportParts(
     defaultEdgeLabel?: string;
     /** Whether a material has a grain to keep, by name; unknown ones have. */
     grainLock?: Record<string, boolean>;
+    /** What kinds of board are called, so that a board named "kind decor" can be told apart. */
+    kindNames?: string[];
   } = {},
 ): PartFile {
   const from = (part: Part) => (part.source && source ? source(part.source) : '');
@@ -156,8 +175,7 @@ export function exportParts(
           ...grouped(parts, defaultEdgeLabel).map((p) => {
             // Symbols have no spaces or semicolons to break the row.
             const row = Array<string>(CENTERMEBEL_HEADER.length).fill('');
-            // The thickness first, so that boards of one decor in two thicknesses differ.
-            row[0] = p.thickness === null ? p.material : `${number(p.thickness)} mm ${p.material}`;
+            row[0] = sheetSymbol(p, kindNames);
             row[1] = number(p.length);
             row[2] = number(p.width);
             row[3] = String(p.quantity);

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { exportParts, PART_FORMATS, toWindows1250, type PartFormat } from '../core/exportParts';
 import type { Part } from '../core/types';
+import { KINDS } from '../design/core/finish';
 import { t, type Locale } from '../i18n';
 import { download } from './export';
 
@@ -22,7 +23,8 @@ export function ExportParts({ locale, parts, sources, defaultEdgeLabel, grainLoc
   const [format, setFormat] = useState<PartFormat>('pro100');
   const run = () => {
     const names = new Map(sources.map((s) => [s.id, s.name]));
-    const file = exportParts(parts, format, { locale, defaultEdgeLabel, grainLock, source: (id) => names.get(id) ?? '' });
+    const kindNames = KINDS.map((kind) => t(locale, `finish.kind.${kind}`));
+    const file = exportParts(parts, format, { locale, defaultEdgeLabel, grainLock, kindNames, source: (id) => names.get(id) ?? '' });
     download(
       new Blob([file.encoding === 'windows-1250' ? toWindows1250(file.text) : file.text], {
         type: `text/csv;charset=${file.encoding}`,
