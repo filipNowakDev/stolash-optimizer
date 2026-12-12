@@ -41,6 +41,24 @@ describe('custom boxes', () => {
     }
   });
 
+  it('writes a split carcass out as boards in the same places', () => {
+    for (const change of [
+      { split: 400, shelves: 2, doors: 2 },
+      { split: 400, doorMount: 'inset' as const },
+      { split: 400, back: 'groove' as const },
+      { split: 400, back: 'rebate' as const },
+      { split: 400, back: 'overlay' as const, backMargin: 4 },
+      { split: 500, legs: 100, base: 'legs' as const },
+      { split: 500, legs: 100, base: 'sides' as const },
+      { split: 400, joint: 'topBottomThrough' as const, topStyle: 'rails' as const },
+    ]) {
+      const variant = { ...FACTORY_CABINET, ...change };
+      const built = buildCustom(variant, carcassBoards(variant));
+      expect(built.errors).toEqual([]);
+      expect(geometry(built.boards)).toEqual(geometry(buildCabinet(variant).boards!));
+    }
+  });
+
   it('keeps following the box size and thickness once converted', () => {
     for (const variant of variants) {
       const resized = { ...variant, W: 900, H: 1000, D: 400, Tf: 19 };

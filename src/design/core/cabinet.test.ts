@@ -107,3 +107,62 @@ describe('carcass template', () => {
     expect(reasons({ shelves: 100 })).toEqual(['shelves:shelves']);
   });
 });
+
+describe('split into a lower and an upper body', () => {
+  const variants: Partial<CarcassParams>[] = [
+    { split: 400 },
+    { split: 400, shelves: 1, doors: 2 },
+    { split: 400, doorMount: 'inset', doors: 1 },
+    { split: 500, legs: 100, base: 'legs' },
+    { split: 500, legs: 100, base: 'sides' },
+    { split: 400, joint: 'topBottomThrough' },
+    { split: 400, topStyle: 'rails' },
+    { split: 400, back: 'groove' },
+    { split: 400, back: 'rebate' },
+  ];
+
+  it('cuts the sides and doubles the top', () => {
+    const boards = cabinet({ split: 400 });
+    const ids = boards.map((b) => b.id);
+    expect(ids).toEqual(expect.arrayContaining(['side-left', 'side-left-upper', 'top-lower', 'bottom-upper', 'door-1', 'door-upper-1']));
+    const get = (id: string) => boards.find((b) => b.id === id)!;
+    expect(get('side-left').position.y + get('side-left').size.y).toBe(400);
+    expect(get('side-left-upper').position.y).toBe(400);
+    expect(get('top-lower').position.y).toBe(382);
+    expect(get('bottom-upper').position.y).toBe(400);
+  });
+
+  it('cuts the back at the joint too', () => {
+    for (const back of ['overlay', 'groove', 'rebate'] as const) {
+      const boards = cabinet({ split: 400, back });
+      const lower = boards.find((b) => b.id === 'back')!;
+      const upper = boards.find((b) => b.id === 'back-upper')!;
+      expect(upper.position.y).toBeGreaterThanOrEqual(lower.position.y + lower.size.y - 18);
+      const whole = cabinet({ back });
+      const full = whole.find((b) => b.id === 'back')!;
+      expect(upper.position.y + upper.size.y).toBeCloseTo(full.position.y + full.size.y);
+      expect(lower.position.y).toBeCloseTo(full.position.y);
+    }
+    expect(cabinet({ split: 400, back: 'none' }).some((b) => b.role === 'back')).toBe(false);
+  });
+
+  it('measures the joint from the floor, over legs too', () => {
+    const boards = cabinet({ split: 500, legs: 100 });
+    const joint = boards.find((b) => b.id === 'bottom-upper')!;
+    expect(joint.position.y).toBe(400);
+  });
+
+  it('keeps boards from overlapping', () => {
+    for (const change of variants) {
+      const boards = cabinet(change).filter((b) => !b.hardware && b.role !== 'back' && b.role !== 'door');
+      for (const [i, a] of boards.entries()) {
+        for (const b of boards.slice(i + 1)) expect(overlap(a, b), `${change} ${a.id} ${b.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('refuses a joint that leaves no room', () => {
+    expect(validateCabinet({ ...FACTORY_CABINET, split: 30 }).map((e) => e.field)).toEqual(['split']);
+    expect(validateCabinet({ ...FACTORY_CABINET, split: 400, blind: 'left' }).map((e) => e.reason)).toEqual(['split']);
+  });
+});

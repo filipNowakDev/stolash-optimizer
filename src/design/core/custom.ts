@@ -17,6 +17,7 @@ import {
   ownPlinth,
   sidesToFloor,
   shelfStandsBack,
+  splitAt,
 } from './cabinet';
 import type { Milling } from './finish';
 import type { Tilt } from './rotate';
@@ -418,19 +419,37 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   const at = (ref: Ref, grow: 'plus' | 'minus' = 'plus'): Placing => ({ at: ref, grow });
 
   const depth = span(atBox(0, rear), atBox(1));
-  const down = sidesToFloor(p);
-  const sideY = sidesThrough
-    ? span(atBox(0), atBox(1))
-    : down
-      ? span(atBox(0), atFace(topId, 'min'))
-    : span(atFace('bottom', 'max'), atFace(topId, 'min'));
-  add('side-left', 'side', 'x', 'y', ['+z'], { x: at(atBox(0)), y: sideY, z: depth });
-  add('side-right', 'side', 'x', 'y', ['+z'], { x: at(atBox(1), 'minus'), y: sideY, z: depth });
+  const joint = splitAt(p);
+  const sideLow = sidesThrough ? atBox(0) : atFace('bottom', 'max');
+  const sideHigh = sidesThrough ? atBox(1) : atFace(topId, 'min');
+  // The sides in one piece, or cut at the joint of two bodies.
+  const sideBodies =
+    joint === null
+      ? [{ suffix: '', y: span(sideLow, sideHigh) }]
+      : [
+          { suffix: '', y: span(sideLow, sidesThrough ? atBox(0, joint) : atFace('top-lower', 'min')) },
+          {
+            suffix: '-upper',
+            y: span(sidesThrough ? atBox(0, joint) : atFace('bottom-upper', 'max'), sideHigh),
+          },
+        ];
+  for (const body of sideBodies) {
+    add(`side-left${body.suffix}`, 'side', 'x', 'y', ['+z'], { x: at(atBox(0)), y: body.y, z: depth });
+    add(`side-right${body.suffix}`, 'side', 'x', 'y', ['+z'], {
+      x: at(atBox(1), 'minus'),
+      y: body.y,
+      z: depth,
+    });
+  }
 
   const between = (clearance: number) =>
     span(atFace('side-left', 'max', clearance), atFace('side-right', 'min', -clearance));
   const flatX = sidesThrough ? between(0) : span(atBox(0), atBox(1));
   add('bottom', 'bottom', 'y', 'x', ['+z'], { x: flatX, y: at(atBox(0)), z: depth });
+  if (joint !== null) {
+    add('top-lower', 'top', 'y', 'x', ['+z'], { x: flatX, y: at(atBox(0, joint), 'minus'), z: depth });
+    add('bottom-upper', 'bottom', 'y', 'x', ['+z'], { x: flatX, y: at(atBox(0, joint)), z: depth });
+  }
   const top = at(atBox(1), 'minus');
   if (p.topStyle === 'panel') {
     add('top', 'top', 'y', 'x', ['+z'], { x: flatX, y: top, z: depth });
@@ -441,48 +460,92 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   }
 
   const shelfRear = p.back === 'none' ? atBox(0) : atFace('back', 'max');
-  // Evenly spaced between the bottom and the top, as the template has them.
-  const stack = {
-    id: 'shelves',
-    low: atFace('bottom', 'max'),
-    high: atFace(topId, 'min'),
-    spaces: Array<number | null>(p.shelves + 1).fill(null),
-    gap: 'T' as const,
-    edge: 'to' as const,
-  };
-  for (let i = 0; i < p.shelves; i++) {
-    add(`shelf-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {
-      x: between(p.shelfType === 'adjustable' ? p.shelfClearance : 0),
-      y: at(stackRef({ ...stack, index: i })),
-      z: span(shelfRear, atBox(1, -shelfStandsBack(p))),
-    });
-    if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
+  // Evenly spaced between the bottom and the top of each body, as the template has them.
+  const shelfBodies =
+    joint === null
+      ? [{ suffix: '', low: atFace('bottom', 'max'), high: atFace(topId, 'min') }]
+      : [
+          { suffix: '', low: atFace('bottom', 'max'), high: atFace('top-lower', 'min') },
+          { suffix: '-upper', low: atFace('bottom-upper', 'max'), high: atFace(topId, 'min') },
+        ];
+  for (const body of shelfBodies) {
+    const stack = {
+      id: `shelves${body.suffix}`,
+      low: body.low,
+      high: body.high,
+      spaces: Array<number | null>(p.shelves + 1).fill(null),
+      gap: 'T' as const,
+      edge: 'to' as const,
+    };
+    for (let i = 0; i < p.shelves; i++) {
+      add(`shelf${body.suffix}-${i + 1}`, 'shelf', 'y', 'x', ['+z'], {
+        x: between(p.shelfType === 'adjustable' ? p.shelfClearance : 0),
+        y: at(stackRef({ ...stack, index: i })),
+        z: span(shelfRear, atBox(1, -shelfStandsBack(p))),
+      });
+      if (p.shelfType === 'adjustable') result.at(-1)!.removable = true;
+    }
   }
 
   if (p.back === 'overlay') {
     const inset = span(atBox(0, p.backMargin), atBox(1, -p.backMargin));
-    add('back', 'back', 'z', 'y', [], { x: inset, y: inset, z: at(atBox(0)) }, 'back');
+    const pieces =
+      joint === null
+        ? [{ suffix: '', y: inset }]
+        : [
+            { suffix: '', y: span(atBox(0, p.backMargin), atBox(0, joint)) },
+            { suffix: '-upper', y: span(atBox(0, joint), atBox(1, -p.backMargin)) },
+          ];
+    for (const piece of pieces) {
+      add(`back${piece.suffix}`, 'back', 'z', 'y', [], { x: inset, y: piece.y, z: at(atBox(0)) }, 'back');
+    }
   } else if (p.back === 'groove' || p.back === 'rebate') {
     const into = (p.back === 'groove' ? p.grooveDepth : p.rebateWidth) - p.backClearance / 2;
-    add(
-      'back',
-      'back',
-      'z',
-      'y',
-      [],
-      {
-        x: span(atFace('side-left', 'max', -into), atFace('side-right', 'min', into)),
-        y: span(atFace('bottom', 'max', -into), atFace(topId, 'min', into)),
-        z: at(atBox(0, p.back === 'groove' ? p.grooveOffset : 0)),
-      },
-      'back',
-    );
+    const pieces =
+      joint === null
+        ? [{ suffix: '', y: span(atFace('bottom', 'max', -into), atFace(topId, 'min', into)) }]
+        : [
+            { suffix: '', y: span(atFace('bottom', 'max', -into), atFace('top-lower', 'min', into)) },
+            { suffix: '-upper', y: span(atFace('bottom-upper', 'max', -into), atFace(topId, 'min', into)) },
+          ];
+    for (const piece of pieces) {
+      add(
+        `back${piece.suffix}`,
+        'back',
+        'z',
+        'y',
+        [],
+        {
+          x: span(atFace('side-left', 'max', -into), atFace('side-right', 'min', into)),
+          y: piece.y,
+          z: at(atBox(0, p.back === 'groove' ? p.grooveOffset : 0)),
+        },
+        'back',
+      );
+    }
   }
 
   const inset = p.doorMount === 'inset';
-  const height = inset
+  const whole = inset
     ? span(atFace('bottom', 'max', p.reveal), atFace(topId, 'min', -p.reveal))
     : span(atBox(0, p.reveal), atBox(1, -p.reveal));
+  // With two bodies each has its own doors, the gap between them across the joint.
+  const heights =
+    joint === null
+      ? [{ suffix: '', y: whole }]
+      : inset
+        ? [
+            { suffix: '', y: span(atFace('bottom', 'max', p.reveal), atFace('top-lower', 'min', -p.reveal)) },
+            {
+              suffix: '-upper',
+              y: span(atFace('bottom-upper', 'max', p.reveal), atFace(topId, 'min', -p.reveal)),
+            },
+          ]
+        : [
+            { suffix: '', y: span(atBox(0, p.reveal), atFace('top-lower', 'max', -p.doorGap / 2)) },
+            { suffix: '-upper', y: span(atFace('bottom-upper', 'min', p.doorGap / 2), atBox(1, -p.reveal)) },
+          ];
+  const height = whole;
   const front = at(atBox(1), inset ? 'minus' : 'plus');
   const round: Face[] = ['-x', '+x', '-y', '+y'];
   let left = inset ? atFace('side-left', 'max', p.reveal) : atBox(0, p.reveal);
@@ -525,23 +588,25 @@ export function carcassBoards(p: CarcassParams): CustomBoard[] {
   }
 
   const middle = (start + stop) / 2 - p.W / 2;
-  for (let i = 0; i < p.doors; i++) {
-    add(
-      `door-${i + 1}`,
-      'door',
-      'z',
-      'y',
-      round,
-      {
-        x: span(
-          i === 0 ? left : atBox(0.5, middle + p.doorGap / 2),
-          i === p.doors - 1 ? right : atBox(0.5, middle - p.doorGap / 2),
-        ),
-        y: height,
-        z: front,
-      },
-      'front',
-    );
+  for (const row of heights) {
+    for (let i = 0; i < p.doors; i++) {
+      add(
+        `door${row.suffix}-${i + 1}`,
+        'door',
+        'z',
+        'y',
+        round,
+        {
+          x: span(
+            i === 0 ? left : atBox(0.5, middle + p.doorGap / 2),
+            i === p.doors - 1 ? right : atBox(0.5, middle - p.doorGap / 2),
+          ),
+          y: row.y,
+          z: front,
+        },
+        'front',
+      );
+    }
   }
   return result;
 }

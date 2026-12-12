@@ -14,7 +14,7 @@ type ChoiceKey = keyof typeof CHOICES;
 type Field = ChoiceKey | NumericParam;
 
 const GROUPS: { id: 'construction' | 'back' | 'shelves' | 'fronts' | 'blind'; fields: Field[] }[] = [
-  { id: 'construction', fields: ['joint', 'topStyle', 'railDepth', 'T'] },
+  { id: 'construction', fields: ['joint', 'topStyle', 'railDepth', 'T', 'split'] },
   { id: 'back', fields: ['back', 'Tb', 'backMargin', 'rebateWidth', 'grooveDepth', 'grooveOffset', 'backClearance'] },
   { id: 'shelves', fields: ['shelves', 'shelfType', 'shelfClearance', 'shelfSetback'] },
   { id: 'fronts', fields: ['doors', 'doorMount', 'Tf', 'reveal', 'doorGap'] },

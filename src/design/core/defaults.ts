@@ -4,7 +4,7 @@
 // designs already there alone.
 import { setBack, type BackSpec, type BackStyle } from './back';
 import { newBox, newCornerBox, newCustomBox, newOpenCabinet, type Box, type CustomBox } from './box';
-import { DEFAULT_LEGS, FACTORY_CABINET, type Base, type CarcassParams } from './cabinet';
+import { DEFAULT_LEGS, FACTORY_CABINET, setbackFor, type Base, type CarcassParams } from './cabinet';
 import { newComposition, type Composition } from './composition';
 import type { Joint } from './drilling';
 import type { Finish } from './finish';
@@ -88,7 +88,7 @@ function cabinet(d: Defaults): CarcassParams {
     innerSetback: d.innerSetback,
     legs: d.onLegs ? d.legs : 0,
     base: d.base,
-    plinthSetback: d.plinthSetback,
+    plinthSetback: setbackFor(d.base, d.plinthSetback),
   };
 }
 

@@ -1,6 +1,6 @@
 // Whether a box has a plinth under it, how high, and what the sides do there.
 import { t, type Locale } from '../../i18n';
-import { BASES, type Base } from '../core/cabinet';
+import { BASES, setbackFor, type Base } from '../core/cabinet';
 import { useDefaults } from './defaultsContext';
 import { NumberInput } from './NumberInput';
 
@@ -31,7 +31,10 @@ export function LegsField({ locale, legs, base, setback, onChange }: Props) {
             <select
               className="input w-full"
               value={base}
-              onChange={(event) => onChange({ base: event.target.value as Base })}
+              onChange={(event) => {
+                const next = event.target.value as Base;
+                onChange({ base: next, plinthSetback: setbackFor(next, setback) });
+              }}
             >
               {BASES.map((value) => (
                 <option key={value} value={value}>
