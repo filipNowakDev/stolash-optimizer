@@ -171,6 +171,8 @@ Sizes are written width × height for backs and doors, height × depth for sides
 
 `split` (mm from the floor to the joint, 0 for one body) makes a cabinet of a lower and an upper body in one box: the sides are cut at the joint (`side-left`, `side-left-upper`, …) and the top is doubled (`top-lower` under the joint, `bottom-upper` over it). It works with legs, with sides to the floor and without either, as the joint is measured from the floor. Shelves and doors are made for each body (`shelf-upper-1`, `door-upper-1`); with overlay doors the door gap is across the joint. The back is cut at the joint too (`back`, `back-upper`): with an overlay back at the joint, with a grooved or rebated one each piece reaches into the slot of its own body's top or bottom. A blind front cannot be combined with a split.
 
+With sides to the floor the plinth is flush with the front edge of the sides, so overlay fronts stand proud of it by their thickness: choosing that base (or the default) sets the plinth setback to 0 unless it was changed by hand. Legs keep 50 mm.
+
 ### Validation
 
 The cabinet is not generated, and the field says why, when:

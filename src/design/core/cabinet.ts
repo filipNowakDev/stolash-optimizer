@@ -189,6 +189,18 @@ export const sidesToFloor = (p: { legs: number; base: Base }) => p.legs > 0 && p
 export const splitAt = (p: { split?: number; legs: number }) =>
   p.split !== undefined && p.split > 0 ? p.split - p.legs : null;
 
+/**
+ * The plinth setback that goes with a base. Sides to the floor have their plinth flush
+ * with the front edge of the sides (the fronts stand proud of it by their thickness);
+ * legs have it set back. A setback chosen by hand is kept.
+ */
+export const setbackFor = (base: Base, setback: number) =>
+  base === 'sides' && setback === FACTORY_CABINET.plinthSetback
+    ? 0
+    : base === 'legs' && setback === 0
+      ? FACTORY_CABINET.plinthSetback
+      : setback;
+
 /** The plinth board between sides that reach the floor. */
 export const ownPlinth = ({
   W,

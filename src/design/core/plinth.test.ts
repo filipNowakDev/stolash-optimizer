@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBox, newBox, newOpenCabinet, toCustom, type Box, type CarcassBox } from './box';
-import { FACTORY_CABINET } from './cabinet';
+import { FACTORY_CABINET, ownPlinth, setbackFor } from './cabinet';
 import { compartmentAt, resize } from './compartments';
 import { buildCustom } from './custom';
 import { addBox, newComposition, placedBoards, resolve, type Composition, type PlacedBox } from './composition';
@@ -319,5 +319,15 @@ describe('banding of the plinth', () => {
 
   it('leaves bare the joints of a long run', () => {
     expect(run(['front'], 400)).toEqual([['-x'], ['+x']]);
+  });
+});
+
+describe('plinth between sides to the floor', () => {
+  it('is flush with the front of the sides unless a setback was chosen', () => {
+    expect(setbackFor('sides', 50)).toBe(0);
+    expect(setbackFor('sides', 30)).toBe(30);
+    expect(setbackFor('legs', 0)).toBe(50);
+    expect(setbackFor('legs', 50)).toBe(50);
+    expect(ownPlinth({ W: 600, D: 560, T: 18, legs: 100, plinthSetback: 0 }).position.z + 18).toBe(560);
   });
 });
