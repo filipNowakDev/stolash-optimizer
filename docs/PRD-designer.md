@@ -173,6 +173,8 @@ Sizes are written width × height for backs and doors, height × depth for sides
 
 With sides to the floor the plinth is flush with the front edge of the sides, so overlay fronts stand proud of it by their thickness: choosing that base (or the default) sets the plinth setback to 0 unless it was changed by hand. Legs keep 50 mm.
 
+A custom box that has the boards `side-left`, `side-right`, `bottom` and `top` (a converted carcass, an open cabinet, the wardrobe) has the same option in its settings (`splitBox.ts`). It cuts `side-left`, `side-right`, `divider`, `back` and the doors `door-N` at the joint, adds `top-lower` and `bottom-upper`, and 0 joins them again. Shelves are not moved: they keep their places, so check that none lies in the double top. The joint follows the legs. A joint that leaves no room is refused.
+
 ### Validation
 
 The cabinet is not generated, and the field says why, when:

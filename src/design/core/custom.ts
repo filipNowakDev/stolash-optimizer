@@ -82,7 +82,10 @@ export interface CustomBoard {
 export type CustomParams = Pick<
   CarcassParams,
   'W' | 'H' | 'D' | 'T' | 'Tf' | 'Tb' | 'reveal' | 'doorGap' | 'shelfClearance' | 'shelfSetback' | 'innerSetback' | 'legs' | 'base' | 'plinthSetback' | 'Td'
->;
+> & {
+  /** Height of the joint of two bodies from the floor; 0 or absent for one body. */
+  split?: number;
+};
 
 export const AXES: Axis[] = ['x', 'y', 'z'];
 const SIZE_OF = { x: 'W', y: 'H', z: 'D' } as const;
