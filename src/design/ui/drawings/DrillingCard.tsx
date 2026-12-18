@@ -45,8 +45,29 @@ export function runnerRows(boards: Board[], drilling: Drilling) {
     .map(([height, from]) => ({ height, from: [...from].sort((a, b) => a - b) }));
 }
 
+/** Hinge plate screws in the sides: where up each side they go, and how far from the front. */
+export function plateRows(boards: Board[], drilling: Drilling) {
+  const side = new Map(boards.map((b) => [b.id, b] as const));
+  const found = new Map<string, { heights: Set<number>; from: Set<number> }>();
+  for (const hole of drilling.holes.filter((h) => h.kind === 'plate')) {
+    const board = side.get(hole.board);
+    if (!board) continue;
+    const row = found.get(board.id) ?? { heights: new Set<number>(), from: new Set<number>() };
+    row.heights.add(Math.round(hole.at.y * 10) / 10);
+    row.from.add(Math.round((board.position.z + board.size.z - hole.at.z) * 10) / 10);
+    found.set(board.id, row);
+  }
+  return [...found.entries()].map(([id, row]) => ({
+    id,
+    heights: [...row.heights].sort((a, b) => a - b),
+    from: [...row.from].sort((a, b) => a - b),
+  }));
+}
+
 export const hasCard = (boards: Board[], drilling: Drilling) =>
-  frontHoles(boards, drilling).length > 0 || runnerRows(boards, drilling).length > 0;
+  frontHoles(boards, drilling).length > 0 ||
+  runnerRows(boards, drilling).length > 0 ||
+  plateRows(boards, drilling).length > 0;
 
 interface Props {
   locale: Locale;
@@ -63,10 +84,12 @@ export function DrillingCard({ locale, title, whose, boards, drilling, labels }:
   const mm = (value: number) => formatNumber(locale, value, 1);
   const fronts = frontHoles(boards, drilling);
   const runners = runnerRows(boards, drilling);
+  const plates = plateRows(boards, drilling);
 
   const wide = Math.max(1, ...fronts.map((f) => f.board.size.x));
   const tall = fronts.reduce((sum, f) => sum + f.board.size.y, 0);
-  const room = 232 - (runners.length > 0 ? 8 + runners.length * 4 : 0);
+  const lines = (runners.length > 0 ? 6 + runners.length : 0) + (plates.length > 0 ? 2 + plates.length : 0);
+  const room = 232 - lines * 4;
   const scale = Math.min(0.5, (AREA.right - AREA.left) / wide, (room - fronts.length * 24) / Math.max(1, tall));
 
   let cursor = AREA.top;
@@ -87,13 +110,18 @@ export function DrillingCard({ locale, title, whose, boards, drilling, labels }:
         // Seen from behind, so the front's right edge is on the left of the drawing.
         const across = (hole: Hole) => board.position.x + board.size.x - hole.at.x;
         const up = (hole: Hole) => hole.at.y - board.position.y;
-        const rows = unique(holes.map(up));
-        const cols = unique(holes.map(across));
-        const first = holes[0]!;
+        // Positions are given for the centres; the screws of a hinge cup follow from it.
+        const main = holes.filter((h) => h.kind !== 'cupScrew');
+        const rows = unique(main.map(up));
+        const cols = unique(main.map(across));
+        const kinds = [...new Set(holes.map((h) => `${t(locale, KIND_NAMES[h.kind as keyof typeof KIND_NAMES])} Ø${mm(h.d)}`))];
+        const [nearest, farthest] = [Math.min(...cols), Math.max(...cols)];
+        const showLeft = cols.length > 1 || nearest <= board.size.x / 2;
+        const showRight = cols.length > 1 || nearest > board.size.x / 2;
         return (
           <g key={board.id}>
             <text x={AREA.left} y={top - 5} fontWeight="bold">
-              {labels.get(board.id) ?? board.id} · {mm(board.size.x)} × {mm(board.size.y)}
+              {labels.get(board.id) ?? board.id} · {mm(board.size.x)} × {mm(board.size.y)} · {kinds.join(', ')}
             </text>
             <text x={AREA.left} y={top - 1.5}>
               {t(locale, 'drawings.card.rear')}
@@ -118,31 +146,45 @@ export function DrillingCard({ locale, title, whose, boards, drilling, labels }:
               </g>
             ))}
             <Up y1={top} y2={base} at={AREA.left + w + 6} from={AREA.left + w} text={mm(board.size.y)} />
-            <text x={AREA.left + w + 12} y={top + 3}>
-              {t(locale, 'drawings.card.fromBottom')}
-            </text>
-            <text x={AREA.left} y={base + 5}>
-              {t(locale, 'drawings.card.left', { mm: mm(Math.min(...cols)) })}
-            </text>
-            <text x={AREA.left + w} y={base + 5} textAnchor="end">
-              {t(locale, 'drawings.card.right', { mm: mm(board.size.x - Math.max(...cols)) })}
-            </text>
-            <text x={AREA.left + w + 12} y={top + 7}>
-              {`${t(locale, KIND_NAMES[first.kind as keyof typeof KIND_NAMES])}: Ø ${mm(first.d)}`}
-            </text>
+            {showLeft && (
+              <text x={AREA.left} y={base + 5}>
+                {t(locale, 'drawings.card.left', { mm: mm(nearest) })}
+              </text>
+            )}
+            {showRight && (
+              <text x={AREA.left + w} y={base + 5} textAnchor="end">
+                {t(locale, 'drawings.card.right', { mm: mm(board.size.x - farthest) })}
+              </text>
+            )}
           </g>
         );
       })}
-      {runners.length > 0 && (
-        <g transform={`translate(8 ${Math.max(cursor + 4, 40)})`}>
-          <text fontWeight="bold">{t(locale, 'drawings.card.runners')}</text>
-          {runners.map((row, i) => (
-            <text key={row.height} y={4 + i * 4}>
-              {t(locale, 'drawings.card.runnerRow', { height: mm(row.height), list: row.from.map(mm).join(' · ') })}
-            </text>
-          ))}
-        </g>
-      )}
+      <g transform={`translate(8 ${Math.max(cursor + 4, 40)})`}>
+        {plates.length > 0 && (
+          <>
+            <text fontWeight="bold">{t(locale, 'drawings.card.plates')}</text>
+            {plates.map((row, i) => (
+              <text key={row.id} y={4 + i * 4}>
+                {t(locale, 'drawings.card.plateRow', {
+                  side: labels.get(row.id) ?? row.id,
+                  heights: row.heights.map(mm).join(' · '),
+                  from: row.from.map(mm).join(' · '),
+                })}
+              </text>
+            ))}
+          </>
+        )}
+        {runners.length > 0 && (
+          <g transform={`translate(0 ${plates.length > 0 ? 8 + plates.length * 4 : 0})`}>
+            <text fontWeight="bold">{t(locale, 'drawings.card.runners')}</text>
+            {runners.map((row, i) => (
+              <text key={row.height} y={4 + i * 4}>
+                {t(locale, 'drawings.card.runnerRow', { height: mm(row.height), list: row.from.map(mm).join(' · ') })}
+              </text>
+            ))}
+          </g>
+        )}
+      </g>
       <TitleBlock lines={[title, whose]} />
       <text x={8} y={PORTRAIT.height - 22}>
         {t(locale, 'drawings.card.note')}

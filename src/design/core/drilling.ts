@@ -326,15 +326,17 @@ function hinges(boards: Board[], width: number, found: Drilling): Hole[] {
     const edge = left ? low(door, 'x') : high(door, 'x');
     const inward = left ? 1 : -1;
     const weight = doorWeight(door);
-    const n = hingeCount(door.size.y, weight, door.size.x);
+    // Heights set by hand replace the chart's count and the even spread.
+    const manual = (door.hingeAt ?? []).filter((at) => Number.isFinite(at)).sort((a, b) => a - b);
+    const n = manual.length > 0 ? manual.length : hingeCount(door.size.y, weight, door.size.x);
     if (beyondChart(door.size.y, weight)) found.heavy.push(door.id);
     const first = low(door, 'y') + hinge.fromEnd;
-    const step = (door.size.y - 2 * hinge.fromEnd) / (n - 1);
+    const step = n > 1 ? (door.size.y - 2 * hinge.fromEnd) / (n - 1) : 0;
     const rear = low(door, 'z');
     const inner = (side: Board) => (left ? high(side, 'x') : low(side, 'x'));
     const placed: number[] = [];
     for (let i = 0; i < n; i++) {
-      const ideal = first + i * step;
+      const ideal = manual.length > 0 ? low(door, 'y') + manual[i]! : first + i * step;
       // The upright whose inner face is nearest the hinged edge.
       const side = door.onFixed
         ? undefined
@@ -358,7 +360,11 @@ function hinges(boards: Board[], width: number, found: Drilling): Hole[] {
           at <= high(door, 'y') - clear.end &&
           placed.every((other) => Math.abs(at - other) >= clear.apart) &&
           hingeFits(boards, found, side, inward as 1 | -1, z, at);
-        const offsets = Array.from({ length: clear.reach }, (_, k) => k + 1).flatMap((k) => [k, -k]);
+        // A height chosen by hand is kept; it is reported if something is in the way.
+        const offsets =
+          manual.length > 0
+            ? []
+            : Array.from({ length: clear.reach }, (_, k) => k + 1).flatMap((k) => [k, -k]);
         const move = [0, ...offsets].find((k) => free(ideal + k));
         if (move === undefined) {
           if (!found.clashes.includes(door.id)) found.clashes.push(door.id);

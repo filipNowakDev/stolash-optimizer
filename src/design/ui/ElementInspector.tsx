@@ -10,6 +10,7 @@ import { hingeOf, type Axis, type Board, type Face, type MaterialSlot } from '..
 import { withFront } from '../core/fronts';
 import { surfacesOf } from './batch';
 import { FrontFields } from './FrontFields';
+import { HingeFields } from './HingeFields';
 import { namesFor } from './names';
 import { deleteBoard, setRemovable } from '../core/compartments';
 import {
@@ -368,6 +369,16 @@ export function ElementInspector({ locale, box, selected, onSelect, onChange }: 
             <option value="right">{t(locale, 'panel.hinge.right')}</option>
           </select>
         </label>
+      )}
+
+      {board.role === 'door' && !board.onFixed && (
+        <HingeFields
+          locale={locale}
+          board={board}
+          built={buildCustom(params, boards).boards}
+          width={params.W}
+          change={change}
+        />
       )}
 
       <Section title={t(locale, 'panel.placement')} open>

@@ -53,6 +53,8 @@ export interface Board {
   hardware?: boolean;
   /** Which side a door hangs on. Absent, it hangs on the side of the box it is nearer. */
   hinge?: 'left' | 'right';
+  /** Hinge centres set by hand, mm up from the door's bottom edge; absent, the hinges are spread automatically. */
+  hingeAt?: number[];
   /** Part of a drawer that sits behind a door. */
   inner?: boolean;
   /** A shelf resting on pins: it is inside a compartment and divides nothing. */

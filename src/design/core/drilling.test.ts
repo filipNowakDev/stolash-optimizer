@@ -111,6 +111,28 @@ describe('drilling a cabinet', () => {
     expect(drilled.clashes).toEqual([]);
   });
 
+  it('puts hinges at the heights set by hand, and plates beside them', () => {
+    const door = cabinet.find((b) => b.role === 'door')!;
+    const boards = cabinet.map((b) => (b === door ? { ...b, hingeAt: [300, 100, 500] } : b));
+    const drilled = drill(boards, 600, 'confirmat');
+    const cups = drilled.holes.filter((h) => h.kind === 'cup').map((h) => h.at.y - door.position.y);
+    // Three hinges, whatever the chart says, in order and where asked.
+    expect(cups).toEqual([100, 300, 500]);
+    const plates = drilled.holes.filter((h) => h.kind === 'plate').map((h) => h.at.y);
+    expect(plates).toHaveLength(6);
+    expect(drilled.clashes).toEqual([]);
+  });
+
+  it('keeps a hinge height set by hand, and reports it when a shelf is in the way', () => {
+    const door = cabinet.find((b) => b.role === 'door')!;
+    const shelf = cabinet.find((b) => b.role === 'shelf')!;
+    const at = shelf.position.y + 5 - door.position.y;
+    const boards = cabinet.map((b) => (b === door ? { ...b, hingeAt: [at, door.size.y - 100] } : b));
+    const drilled = drill(boards, 600, 'confirmat');
+    expect(drilled.holes.find((h) => h.kind === 'cup')!.at.y).toBeCloseTo(door.position.y + at);
+    expect(drilled.clashes).toContain(door.id);
+  });
+
   it('keeps hinges clear of the runners of drawers behind the door', () => {
     const open = newOpenCabinet('o');
     const field = compartmentAt(open.params, buildCustom(open.params, open.boards).boards, 300, 300)!;
