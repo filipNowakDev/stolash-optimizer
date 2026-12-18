@@ -92,6 +92,21 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
   const chain = (values: number[]) =>
     values.slice(1).map((to, i) => [values[i]!, to] as const).filter(([a, b]) => b - a > 25);
 
+  // The gaps between fronts, and the height of each drawer's own box.
+  const gaps = (values: number[]) =>
+    values.slice(1).map((to, i) => [values[i]!, to] as const).filter(([a, b]) => b - a <= 25);
+  const byDrawer = new Map<string, Board[]>();
+  for (const b of boards) {
+    if (b.drawer && b.role !== 'drawerFront') byDrawer.set(b.drawer, [...(byDrawer.get(b.drawer) ?? []), b]);
+  }
+  const drawerHeights = [...byDrawer.values()].map(
+    (parts) =>
+      [
+        Math.min(...parts.map((b) => b.position.y)),
+        Math.max(...parts.map((b) => b.position.y + b.size.y)),
+      ] as const,
+  );
+
   return (
     <Sheet label={title}>
       <text x={x(west + wide / 2)} y={8} textAnchor="middle" fontWeight="bold">
@@ -205,6 +220,55 @@ export function AssemblySheet({ locale, title, whose, size, boards, elements, fr
             strokeDasharray={board.thicknessAxis === 'x' ? undefined : '2 1'}
           />
         ))}
+      {fronts && (
+        <>
+          {/* The drawers and the fronts, seen from the side. */}
+          {boards
+            .filter((b) => b.drawer && b.role !== 'drawerFront')
+            .map((board) => (
+              <rect
+                key={`side-drawer-${board.id}`}
+                x={z(board.position.z)}
+                y={sideY(board.position.y + board.size.y)}
+                width={board.size.z * scale}
+                height={board.size.y * scale}
+                {...THIN}
+                strokeDasharray={board.hardware ? '1.5 1' : undefined}
+              />
+            ))}
+          {faces.map((board) => (
+            <rect
+              key={`side-face-${board.id}`}
+              x={z(board.position.z)}
+              y={sideY(board.position.y + board.size.y)}
+              width={Math.max(board.size.z, 1) * scale}
+              height={board.size.y * scale}
+              {...THICK}
+            />
+          ))}
+          {chain(rows).map(([a, b]) => (
+            <Up key={`sf-${a}`} y1={sideY(b)} y2={sideY(a)} at={side - 5} from={side} text={mm(b - a)} />
+          ))}
+          {gaps(rows).map(([a, b]) => (
+            <g key={`gap-${a}`}>
+              <line x1={side - 9} y1={sideY((a + b) / 2)} x2={side} y2={sideY((a + b) / 2)} {...THIN} />
+              <text x={side - 9.5} y={sideY((a + b) / 2) + TEXT * 0.35} textAnchor="end">
+                {mm(b - a)}
+              </text>
+            </g>
+          ))}
+          {drawerHeights.map(([a, b]) => (
+            <Up
+              key={`dh-${a}`}
+              y1={sideY(b)}
+              y2={sideY(a)}
+              at={z(size.D) + 6}
+              from={z(size.D)}
+              text={mm(b - a)}
+            />
+          ))}
+        </>
+      )}
       <Across x1={z(0)} x2={z(size.D)} at={sideBase + 7} from={sideBase} text={mm(size.D)} />
 
       {balloons.map(({ element, at, place }) => (
