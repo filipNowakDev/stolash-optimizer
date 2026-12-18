@@ -11,6 +11,7 @@ import { CutPlanTable } from '../CutPlanTable';
 import { frontCuts, hardwareRows, withStock } from '../hardware';
 import { HardwareTable } from '../HardwareTable';
 import { AssemblySheet } from './AssemblySheet';
+import { DrillingCard, hasCard } from './DrillingCard';
 import { PartSheet, ROWS } from './PartSheet';
 
 export interface BoxDrawing {
@@ -36,15 +37,16 @@ function worked({ boards, size, names }: BoxDrawing, { joint, grid, adjust }: Dr
   // The box is named in the title of every sheet, not in each part.
   const found = elements(boards, drilling, { ...names, prefix: '' });
   const fronts = boards.some((b) => b.material === 'front' || b.drawer);
-  return { drilling, found, fronts };
+  const card = hasCard(boards, drilling);
+  return { drilling, found, fronts, card };
 }
 
 const holePages = (holes: number) => Math.ceil(holes / (2 * ROWS));
 
 /** How many sheets the box takes. */
 export function boxPages(drawing: BoxDrawing, how: Drill): number {
-  const { found, fronts } = worked(drawing, how);
-  return (fronts ? 2 : 1) + 1 + found.reduce((sum, e) => sum + 1 + holePages(e.holes.length), 0);
+  const { found, fronts, card } = worked(drawing, how);
+  return (fronts ? 2 : 1) + (card ? 1 : 0) + 1 + found.reduce((sum, e) => sum + 1 + holePages(e.holes.length), 0);
 }
 
 interface Props {
@@ -59,7 +61,7 @@ interface Props {
 export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props) {
   const { name, note, size, boards } = drawing;
   const mm = (value: number) => formatNumber(locale, value, 1);
-  const { drilling, found, fronts } = worked(drawing, how);
+  const { drilling, found, fronts, card } = worked(drawing, how);
   // In a composition the lengths are planned over everything, on the first sheets.
   const cuts = frontCuts(locale, boards, name);
   const shopping = withStock(locale, hardwareRows(locale, boards, size.W, how.joint), note ? [] : cuts);
@@ -71,7 +73,7 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
     `${t(locale, 'drawings.box')}: ${name} (${mm(size.W)} × ${mm(size.H)} × ${mm(size.D)} mm)`,
     ...(note ? [note] : []),
   ].join(' · ');
-  const first = (fronts ? 2 : 1) + 2;
+  const first = (fronts ? 2 : 1) + (card ? 1 : 0) + 2;
   const starts = found.reduce<number[]>(
     (list, _, i) => [...list, i === 0 ? first : list[i - 1]! + 1 + holePages(found[i - 1]!.holes.length)],
     [],
@@ -97,6 +99,16 @@ export function BoxSheets({ locale, drawing, drill: how, project, sheet }: Props
           boards={boards}
           elements={found}
           fronts
+        />
+      )}
+      {card && (
+        <DrillingCard
+          locale={locale}
+          title={t(locale, 'drawings.card')}
+          whose={`${whose} · ${sheet((fronts ? 2 : 1) + 1)}`}
+          boards={boards}
+          drilling={drilling}
+          labels={labels}
         />
       )}
 
