@@ -11,7 +11,11 @@ Found by comparing our drawings with truhlarskakalkulacka.cz (from screenshots; 
 
 ## Drawers
 
-- **Blum Legrabox** (heights M/F/C, with its drilling) and Tandembox are missing from `core/drawerTypes.ts`.
+- **Blum Legrabox** (all variants, with its drilling) and Tandembox are missing from `core/drawerTypes.ts`. What is known, and what is not:
+  - Read on blum.com (`/gb/en/products/boxsystems/legrabox/programme/`): drawer side heights N 66.5, M 90.5, K 128.5, C 177, F 241 mm; the design variants LEGRABOX pure and LEGRABOX free; the high fronted pull-out and inner (behind a door) forms; load classes 40 kg with nominal lengths 270-600 and 70 kg with 450-650. Internal cabinet depth is at least NL + 3 mm.
+  - Catalogue 2024/2025, publications.blum.com/2024/catalogue/en/N/ (N is the printed page): standard cabinet N 200-201, M 202-205, K 206-209, pure 210-217, free 218-223, cabinet profile fixing positions 248. Chipboard screws Ø 4 x 15 mm and system screws Ø 6 x 14.5 mm. Fronts are fixed with EXPANDO, EXPANDO T (thin fronts) or screwed on.
+  - Still to read from the planning drawings, per height and variant: space requirement in the cabinet, the sizes of the chipboard base and back, the front fixing holes, the base holes, and which runner screws go at which nominal length (page 248 lists the positions 19, 28, 37, 69, 197, 229, 243, 261, 293, 357 but the page text does not say which belong to which length). The numbers in the 2024 page images are a separate text layer and are not in the pictures; the 2022/23 edition has them in the pictures (`publications.blum.com/2022/catalogue/en/files/assets/common/page-html5-substrates/page0NNN_4.jpg`).
+  - Dimensions already in `core/blum.ts` are MERIVOBOX only. Do not copy those to LEGRABOX.
 - **Board-box runners** only get a line, no hole positions (`drilling.ts`, `drawers()`).
 - **ULTRABOX back and base holes** are not worked out (only MERIVOBOX has them).
 - **Usable height** of each drawer ("wysokość przechowywania") is not computed for Blum or REJS; the side view shows the outer height of the drawer box.
