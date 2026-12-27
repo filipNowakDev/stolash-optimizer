@@ -11,11 +11,12 @@ Found by comparing our drawings with truhlarskakalkulacka.cz (from screenshots; 
 
 ## Drawers
 
-- **Blum Legrabox** (all variants, with its drilling) and Tandembox are missing from `core/drawerTypes.ts`. What is known, and what is not:
-  - Read on blum.com (`/gb/en/products/boxsystems/legrabox/programme/`): drawer side heights N 66.5, M 90.5, K 128.5, C 177, F 241 mm; the design variants LEGRABOX pure and LEGRABOX free; the high fronted pull-out and inner (behind a door) forms; load classes 40 kg with nominal lengths 270-600 and 70 kg with 450-650. Internal cabinet depth is at least NL + 3 mm.
-  - Catalogue 2024/2025, publications.blum.com/2024/catalogue/en/N/ (N is the printed page): standard cabinet N 200-201, M 202-205, K 206-209, pure 210-217, free 218-223, cabinet profile fixing positions 248. Chipboard screws Ø 4 x 15 mm and system screws Ø 6 x 14.5 mm. Fronts are fixed with EXPANDO, EXPANDO T (thin fronts) or screwed on.
-  - Still to read from the planning drawings, per height and variant: space requirement in the cabinet, the sizes of the chipboard base and back, the front fixing holes, the base holes, and which runner screws go at which nominal length (page 248 lists the positions 19, 28, 37, 69, 197, 229, 243, 261, 293, 357 but the page text does not say which belong to which length). The numbers in the 2024 page images are a separate text layer and are not in the pictures; the 2022/23 edition has them in the pictures (`publications.blum.com/2022/catalogue/en/files/assets/common/page-html5-substrates/page0NNN_4.jpg`).
-  - Dimensions already in `core/blum.ts` are MERIVOBOX only. Do not copy those to LEGRABOX.
+- **Blum LEGRABOX** is in (`core/legrabox.ts`, catalogue 2024/2025 pages 200-223 and 248): N, M, K standard; C, F pure; C free; 40 kg and 70 kg; 11 drawer types. Runner screws at the page 248 positions, front EXPANDO holes (Ø10, 14 from each cabinet wall). Still open:
+  - Tandembox is not added.
+  - **To confirm against the catalogue before real drilling**: the front holes are placed 51 mm and so on above the *floor of the drawer space* (`floor + up`). The catalogue measures them from the lower edge of the front ("min 51"); with a front lower than the box floor the two differ. The height of the runner screw row (38 above the floor, from the "min 38" dimension) was read from the drawings. Which of the free C patterns (alternative 4a: 51, 83, 147, 179) applies is not chosen: the first pattern (51, 83, 179) is used.
+  - Not drilled: the chipboard back fixing holes (heights are in `LEGRABOX.heights[].backFix`, lateral position 9 from the side) and the base holes (24 / 128 / 48.5 pattern); steel back and screw-on front (14 / 23.4) variants; inner drawers have no front holes (design element) and the space above the screw for "inner" is used only when the drawer is internal.
+  - The "space above the screw" numbers (N 42, M 68, K 106, C 155, F 219; inner M 66, K 104, C 153) are read from the drawings, together with the 38 below. Treat the total as to confirm.
+  - Free C is made from NL 350, standard C and F from 270 / 400; lengths per kind are in `LEGRABOX_KINDS`.
 - **Board-box runners** only get a line, no hole positions (`drilling.ts`, `drawers()`).
 - **ULTRABOX back and base holes** are not worked out (only MERIVOBOX has them).
 - **Usable height** of each drawer ("wysokość przechowywania") is not computed for Blum or REJS; the side view shows the outer height of the drawer box.

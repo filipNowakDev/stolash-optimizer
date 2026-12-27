@@ -4,6 +4,13 @@ import { atBox, atFace, type CustomBoard, type Placing, type Ref } from './custo
 import type { DrawerType } from './drawerType';
 import { withInnerFront } from './innerFront';
 import {
+  LEGRABOX,
+  LEGRABOX_KINDS,
+  legraboxName,
+  type LegraboxKind,
+  type LegraboxLoad,
+} from './legrabox';
+import {
   needsSync,
   ULTRABOX,
   ULTRABOX_HEIGHTS,
@@ -202,10 +209,72 @@ const ultrabox = (height: UltraboxHeight, mechanism: UltraboxMechanism): DrawerT
   };
 };
 
+/**
+ * Blum LEGRABOX: bought metal sides, a wooden base and back. Numbers in
+ * legrabox.ts. One type for each kind and load class (40 or 70 kg).
+ */
+const legrabox = ({ variant, height, lengths }: LegraboxKind, load: LegraboxLoad): DrawerType => {
+  const { back: backHeight, side: sideHeight, above, inner, baseAbove } = LEGRABOX.heights[height];
+  const { thickness, baseLess, backLess, baseShort, depthMore, sideThickness, sideIn, sideAbove, screw } =
+    LEGRABOX;
+  const kind = `${variant === 'standard' ? '' : `${variant} `}${height}`;
+  return {
+    id: `legrabox-${variant === 'standard' ? '' : `${variant}-`}${height}${load === 70 ? '-70' : ''}`,
+    name: `LEGRABOX ${kind}${load === 70 ? ' 70 kg' : ''}`,
+    maker: 'Blum',
+    lengths: [...lengths[load]],
+    behind: depthMore,
+    below: baseAbove,
+    narrowest: (opening) => opening - baseLess,
+    // From the floor up: the runner screw, then the space above it.
+    room: (floor, ceiling, _under, _params, internal) =>
+      ceiling - floor - screw - (internal && inner !== null ? inner : above),
+    minRoom: 0,
+    // Blum makes no internal drawer of heights N and F.
+    internal: inner !== null,
+    // Nothing is chosen for the front of an internal drawer: it comes as a design element.
+    innerFronts: [],
+    innerNote: 'fill.note.noChoice',
+    build({ length, under, lower, side, add }) {
+      const at = (ref: Ref, grow: 'plus' | 'minus' = 'plus'): Placing => ({ at: ref, grow });
+      const wide = (less: number): Placing => ({
+        from: side('left', less / 2),
+        to: side('right', less / 2),
+      });
+      const base = lower(under);
+      const own = { thickness };
+      const long = length - baseShort;
+      add('drawerBottom', 'y', 'x', [], {
+        x: wide(baseLess),
+        y: at(base),
+        z: { from: { length: long }, to: atBox(1) },
+      }, 'carcass', own);
+      add('drawerBack', 'z', 'x', ['+y'], {
+        x: wide(backLess),
+        y: { from: lower(under + thickness), to: { length: backHeight } },
+        z: at(atBox(1, -long), 'minus'),
+      }, 'carcass', own);
+      // The metal sides: the inner face of each is `sideIn` from the cabinet wall.
+      const name = legraboxName(variant, height, load, length);
+      for (const hand of ['left', 'right'] as const) {
+        add('drawerSide', 'x', 'z', [], {
+          x: at(side(hand, sideIn - sideThickness), hand === 'left' ? 'plus' : 'minus'),
+          // Its lower edge is below the base.
+          y: { from: lower(under - (baseAbove - sideAbove)), to: { length: sideHeight } },
+          z: { from: { length }, to: atBox(1) },
+        }, 'carcass', { thickness: sideThickness, hardware: true, name });
+      }
+    },
+  };
+};
+
 /** In the order they are offered. */
 export const DRAWER_TYPES: DrawerType[] = [
   boardBox,
   ...MERIVOBOX_HEIGHTS.map(merivobox),
+  ...LEGRABOX_KINDS.flatMap((kind) =>
+    ([40, 70] as const).filter((load) => kind.lengths[load].length > 0).map((load) => legrabox(kind, load)),
+  ),
   ...ULTRABOX_HEIGHTS.map((h) => ultrabox(h, 'soft')),
   ...ULTRABOX_HEIGHTS.map((h) => ultrabox(h, 'push')),
 ];

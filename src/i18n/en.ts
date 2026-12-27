@@ -691,7 +691,7 @@ export const en = {
   'drawings.card.plateRow': '{side}: {heights} mm; {from} mm',
   'drawings.card.runners': 'Runner screw holes in the cabinet sides (height from the bottom; from the front edge)',
   'drawings.card.runnerRow': 'Height {height} mm: {list} mm',
-  'drawings.card.note': 'Drilled by drawer type (MERIVOBOX, ULTRABOX). Fronts are seen from behind.',
+  'drawings.card.note': 'Drilled by drawer type (MERIVOBOX, LEGRABOX, ULTRABOX). Fronts are seen from behind.',
   'drawings.kind.frontFix': 'front fixing',
   'drawings.kind.cup': 'hinge cup',
   'drawings.kind.cupScrew': 'cup screw',

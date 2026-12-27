@@ -693,7 +693,7 @@ export const pl: Record<MessageId, string> = {
   'drawings.card.plateRow': '{side}: {heights} mm; {from} mm',
   'drawings.card.runners': 'Otwory mocujące prowadnic w bokach korpusu (wysokość od dołu; od przedniej krawędzi)',
   'drawings.card.runnerRow': 'Wysokość {height} mm: {list} mm',
-  'drawings.card.note': 'Wiercenie według typu szuflady (MERIVOBOX, ULTRABOX). Strony tylne frontów oglądane od tyłu.',
+  'drawings.card.note': 'Wiercenie według typu szuflady (MERIVOBOX, LEGRABOX, ULTRABOX). Strony tylne frontów oglądane od tyłu.',
   'drawings.kind.frontFix': 'mocowanie frontu',
   'drawings.kind.cup': 'puszka zawiasu',
   'drawings.kind.cupScrew': 'wkręt puszki',

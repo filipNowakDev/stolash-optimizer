@@ -6,6 +6,7 @@
 import { handleHoles } from './fronts';
 import { hingeOf, type Axis, type Board, type Face } from './cabinet';
 import { MERIVOBOX } from './blum';
+import { LEGRABOX, legraboxRunner, readLegraboxName } from './legrabox';
 import { readUltraboxName, ULTRABOX } from './rejs';
 import { beyondChart, doorWeight, hingeCount } from './hinges';
 
@@ -408,22 +409,35 @@ function drawers(boards: Board[], found: Drilling) {
     const metal = own.find((b) => b.role === 'drawerSide' && b.hardware);
     const merivo = metal && /MERIVOBOX ([NMKE])\b.*NL (\d+)/.exec(metal.name ?? '');
     const ultra = readUltraboxName(metal?.name);
-    const bought = merivo || ultra;
+    const lego = readLegraboxName(metal?.name);
+    const bought = merivo || ultra || lego;
     // From the cabinet side to the base's edge, and from the space's floor to the base.
-    const half = merivo ? MERIVOBOX.widthLess / 2 : ultra ? ULTRABOX.baseLess / 2 : 13;
+    const half = merivo
+      ? MERIVOBOX.widthLess / 2
+      : ultra
+        ? ULTRABOX.baseLess / 2
+        : lego
+          ? LEGRABOX.baseLess / 2
+          : 13;
     const walls = own.filter((b) => b.role === 'drawerSide');
     // The inside faces of the cabinet at this drawer.
     const left = bought ? low(base, 'x') - half : Math.min(...walls.map((w) => low(w, 'x'))) - half;
     const right = bought ? high(base, 'x') + half : Math.max(...walls.map((w) => high(w, 'x'))) + half;
-    const baseAbove = ultra ? ULTRABOX.baseAbove : MERIVOBOX.baseAbove;
+    const baseAbove = lego
+      ? LEGRABOX.heights[lego.height].baseAbove
+      : ultra
+        ? ULTRABOX.baseAbove
+        : MERIVOBOX.baseAbove;
     const floor = bought ? low(base, 'y') - baseAbove : low(base, 'y');
     const mid = bought
       ? floor
       : (Math.min(...walls.map((w) => low(w, 'y'))) + Math.max(...walls.map((w) => high(w, 'y')))) / 2;
-    const length = merivo ? Number(merivo[2]) : (ultra?.length ?? 0);
+    const length = merivo ? Number(merivo[2]) : (ultra?.length ?? lego?.length ?? 0);
     // Where the runner screws go from the front of the side, and how high.
     const rail = ULTRABOX.runner;
-    const depths = merivo
+    const depths = lego
+      ? legraboxRunner(lego.load, lego.length)
+      : merivo
       ? [...(length >= runner.longFrom ? runner.long : runner.short)]
       : ultra
         ? [
@@ -432,9 +446,11 @@ function drawers(boards: Board[], found: Drilling) {
               (length >= rail.longFrom ? rail.apart.long : rail.apart.short),
           ]
         : [];
-    const heights = ultra
-      ? [...rail.rows[ultra.sync ? 'sync' : 'plain']]
-      : [runner.up];
+    const heights = lego
+      ? [LEGRABOX.screw]
+      : ultra
+        ? [...rail.rows[ultra.sync ? 'sync' : 'plain']]
+        : [runner.up];
 
     for (const [x, sign] of [
       [left, 1],
@@ -458,10 +474,28 @@ function drawers(boards: Board[], found: Drilling) {
             board: side.id,
             face: face('x', sign),
             at: point({ x, y: floor + up, z: high(side, 'z') - set - back }),
-            d: runner.d,
-            depth: runner.depth,
+            d: lego ? LEGRABOX.drill.runner.d : runner.d,
+            depth: lego ? LEGRABOX.drill.runner.depth : runner.depth,
             kind: 'runner',
           });
+    }
+    if (lego) {
+      // The board front of an outer drawer: EXPANDO brackets, 14 from each cabinet wall.
+      const panel = own.find((b) => b.role === 'drawerFront');
+      const { d, depth, fromWall } = LEGRABOX.drill.front;
+      if (panel)
+        for (const x of [left + fromWall, right - fromWall])
+          for (const up of LEGRABOX.heights[lego.height].front)
+            found.holes.push({
+              board: panel.id,
+              face: '-z',
+              at: point({ x, y: floor + up, z: low(panel, 'z') }),
+              d,
+              depth,
+              kind: 'frontFix',
+            });
+      // The back and base holes of a LEGRABOX are not worked out yet.
+      continue;
     }
     if (ultra) {
       // The board front of an outer drawer; inner ones have the bought metal front.
